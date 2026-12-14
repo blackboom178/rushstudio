@@ -429,10 +429,9 @@ pub enum SignedOut {
 impl SignedOut {
     pub fn describe(&self) -> String {
         match self {
-            SignedOut::NoCookie => format!(
-                "signed out (no session: put the .ROBLOSECURITY value in {} with mode 600)",
-                session::cookie_file().display()
-            ),
+            // RushStudio never asks people for their session cookie; point
+            // them at browser sign-in instead (upstream named the cookie file).
+            SignedOut::NoCookie => "signed out (use Account → Sign in with your browser)".to_string(),
             SignedOut::Rejected(why) => why.clone(),
         }
     }
