@@ -12,7 +12,7 @@ output. Nothing ran on a physical phone or tablet (see "Not tested").
 | Build | Command | Result |
 |---|---|---|
 | Desktop (Linux) dev | `cargo build --bin rustudio` | ✅ Finished; binary starts and renders |
-| Android arm64 APK | `tools/android/build-apk.sh --arm64 --profile release-android-fast` (SDK 35, build-tools 35.0.0, NDK r27c, JDK 21) | ✅ `target/android/rushstudio-0.11.2-arm64-v8a.apk`, 39,611,519 bytes, SHA-256 `b6e93d119359aeb381aea3a500d420775d6c92ad9ca0990b9f6d90be364483c7`, `apksigner verify` OK (debug key) |
+| Android arm64 APK | `tools/android/build-apk.sh --arm64 --profile release-android-fast` (SDK 35, build-tools 35.0.0, NDK r27c, JDK 21) | ✅ `target/android/rushstudio-0.11.2-arm64-v8a.apk` (rush.2), 39,615,615 bytes, SHA-256 `9d0a418d1c7463a83630f2c81079ec9285f9aa21d888664ed2bd8b39abd3138a`, `apksigner verify` OK (debug key) |
 | iOS IPA | — | ⛔ Not attempted: needs macOS/Xcode or an iOS SDK (BUILD_IOS.md) |
 
 APK checks (`aapt2 dump badging`, `apksigner`, `llvm-nm`):
@@ -34,7 +34,7 @@ APK checks (`aapt2 dump badging`, `apksigner`, `llvm-nm`):
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib rush::` (RushStudio layer) | ✅ **21 passed**, 0 failed |
+| `cargo test -p rustudio --lib rush::` (RushStudio layer) | ✅ **25 passed**, 0 failed (rush.2, incl. 4 orientation tests) |
 | `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1002 passed**, 0 failed, 22 ignored (upstream's ignores) |
 | `cargo test -p rustudio-core -p rustudio-addons` | ✅ core **398 passed** (12 ignored); addons **34 passed** |
 
@@ -122,6 +122,15 @@ A scripted `--click` in the touch UI did not select a part, so there is no
 screenshot of the panel with a part selected. The panel's part logic is
 exercised through the same document APIs as the tests.
 
+## 4b. Landscape (900×420 phone-landscape window)
+
+Home (brand and mode on one row, three template cards visible), introduction
+(scrolls within the screen), editor with the Behaviors panel as a right-hand
+sheet, and Academy were captured and checked. The landscape-editor policy is
+unit-tested (`rush::orientation`: editor landscape, home free, fixed user
+choice wins, turning it off restores the user choice, no repeated native
+calls). The actual rotation needs a device; it's on the checklist below.
+
 ## 5. Not tested (needs hardware or tools not available here)
 
 Run this checklist on at least one budget Android phone, one recent Android
@@ -135,6 +144,7 @@ phone, an Android tablet, an iPhone and an iPad:
 - [ ] Undo/redo after behavior add, settings save and remove
 - [ ] Play/Stop on device; touch joystick; the 7 behaviors that are not yet runtime-verified
 - [ ] Save, close, reopen (behaviors still listed); Android SAF save/open; iOS Files
+- [ ] With auto-rotate **off**: open a place, and the editor turns landscape; go Home, and it returns to the phone's orientation. Menu → Display → Portrait keeps it portrait; Menu → RushStudio → Landscape Editor off restores free rotation
 - [ ] Rotate the device mid-edit; background and resume; low-memory kill and recovery
 - [ ] Soft keyboard in the Text fields of behavior settings
 - [ ] Browser sign-in (Quick Login) and publish

@@ -39,6 +39,7 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
 | Identity | `crates/rustudio-core/src/branding.rs` | Name, brand, tagline, app id, links, disclaimer, attribution, update feeds, `ALLOW_COOKIE_PASTE`. The only place to rebrand |
 | Theme | `crates/rustudio-addons/builtins/rush-{dark,light}`, `rustudio_settings::DEFAULT_UI_THEME`, `src/addons/mod.rs` | RushStudio Dark is the default theme; tokens are mirrored in `src/rush/tokens.rs` and a test keeps them in sync |
 | Editor state | `src/app.rs` (`Editor::rush: RushState`) | Mode, onboarding, Academy and Behaviors panel state |
+| Orientation | `src/rush/orientation.rs`, called from `rush_overlays` | Landscape editor policy. Calls `android_ffi` / `ios_ffi::set_orientation` directly so the saved user choice stays Auto |
 | Overlays | `src/app.rs` (`ed.rush_overlays(&ctx)` next to `about_ui`, all three UI paths) | Onboarding, Academy, tutorial coach, desktop Behaviors window |
 | First run | `src/app.rs` (after `show_start_page`) | Opens onboarding on plain runs. Waits for the upstream setup wizard on mobile |
 | Start page | `src/start_page.rs` (`Do::Rush`), `src/start_page/mobile.rs` | Home hero and Rush templates on the Home and Templates tabs |

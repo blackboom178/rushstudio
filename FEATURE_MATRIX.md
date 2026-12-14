@@ -16,7 +16,7 @@ desktop (software GPU). **Nothing has been run on a physical phone yet.**
 | 5 | Splash screen | Partial | iOS launch background recolored; Android shows the window background then the app. No separate animated splash, and the spec says not to add artificial delays |
 | 6 | Design system, tokens | New ✓ | `src/rush/tokens.rs` plus the RushStudio Dark/Light themes; contrast and touch-target tests |
 | 6 | Light theme | New ✓ | `RushStudio Light` (pick in Settings → Theme or in the setup wizard) |
-| 7 | Responsive phone/tablet, orientation, safe areas, keyboard | Upstream ✓ | Upstream mobile UI handles insets, IME, portrait/landscape. RushStudio screens use available width and wrap |
+| 7 | Responsive phone/tablet, orientation, safe areas, keyboard | Upstream ✓ + New ✓ | Upstream handles insets, IME and rotation. RushStudio adds the **landscape editor** (editor goes landscape even with auto-rotate off; home rotates freely; user choice wins) and landscape layouts for home, intro and coach (screenshots at 900×420) |
 | 8 | Onboarding | New ✓ | 4 cards, skip, shown once, replay from menus and Academy |
 | 8 | Interactive tutorial | New ✓ | Academy "Create your first game": 8 steps checked live (project open, select, insert, Move, Scale, Properties, Play, Save) with a coach card |
 | 9 | Home: header, create/open/import/continue | New ✓ | Home hero on the mobile start page |

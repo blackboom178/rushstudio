@@ -1,5 +1,34 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.2 (2026-12-14), Rushverse
+
+### Added
+- **Landscape editor** (`src/rush/orientation.rs`): on Android and iOS the
+  editor turns to landscape (either side) while a place is open, editing or
+  playing, and rotates freely again on the home screen, even when the
+  phone's auto-rotate is off. It only acts while Menu → Display →
+  Orientation is **Auto**. Picking Landscape, Portrait or Rotation Lock
+  always wins. Toggle: Menu → RushStudio → Landscape Editor (default on).
+  It talks to the native shell directly, so the user's saved choice stays
+  "Auto" and never becomes a permanent lock.
+- Easy | Pro segmented control on the home screen.
+- Template previews: small pseudo-3D scenes (slabs on a perspective grid)
+  instead of flat bars.
+- Rush Behaviors: category-coloured icon tiles, fixed-height cards, a
+  two-column library on wide panels, and the library shown in the empty
+  state ("Select a part first" when tapped).
+
+### Changed
+- Home hero on landscape phones: brand and mode on one row, shorter action
+  tiles, the three template cards on one row, all on the first screen.
+- Template cards are laid out at an explicit width (fixes cards overflowing
+  their slot in a row).
+- The introduction adapts to short screens: icon beside the title, a scrolling
+  body, and side-by-side mode cards and start buttons.
+- The Academy coach card moves to bottom-centre in landscape (clear of the
+  joystick) and under the tools bar in portrait.
+
+
 RushStudio is a modified version of Rustudio 0.11.2
 (<https://github.com/rustudio-org/rustudio>, GPL-3.0-only). Per GPL-3.0 §5(a),
 this file records the modifications and their date.
