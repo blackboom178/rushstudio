@@ -12346,6 +12346,16 @@ impl Editor {
                                                 close = true;
                                             }
                                         });
+                                        let mut land = self.rush.landscape_editor;
+                                        let land_t = if land { 1.0 } else { 0.0 };
+                                        if menu_toggle(ui, inner_w, "Landscape Editor", &mut land, land_t) {
+                                            self.rush_set_landscape_editor(land);
+                                            self.show_mobile_toast(
+                                                "device-mobile-rotated",
+                                                if land { "Editor turns landscape" } else { "Editor follows your phone" },
+                                                ActionToastTone::Neutral,
+                                            );
+                                        }
                                         ui.add_space(3.0);
                                         section_hdr(ui, "FILE");
                                         ui.add_enabled_ui(edit, |ui| {

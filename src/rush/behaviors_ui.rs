@@ -32,6 +32,8 @@ enum Cmd {
     OpenCode(Ref),
     SetProp(&'static str, Variant, &'static str),
     InsertPart,
+    /// A library card was tapped with no part selected.
+    NeedPart,
 }
 
 impl Editor {
@@ -97,9 +99,10 @@ impl Editor {
         egui::ScrollArea::vertical().id_salt("rush_behaviors_scroll").auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = t::SPACE_SM;
             let Some(part) = self.rush_target_part() else {
-                ui.add_space(t::SPACE_LG);
+                let tight = ui.available_height() < 420.0;
+                ui.add_space(if tight { t::SPACE_SM } else { t::SPACE_LG });
                 ui.vertical_centered(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(44.0), egui::Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(if tight { 30.0 } else { 44.0 }), egui::Sense::hover());
                     rustudio_engine::ti::paint(ui.painter(), r, "bolt", t::accent());
                     ui.label(RichText::new("Give a part a job").size(t::TYPE_HEADING).strong().color(t::text()));
                     ui.label(RichText::new("Select one part to make it a checkpoint, a coin, a moving platform, lava and more. No code needed.").size(t::TYPE_LABEL).color(t::text_dim()));
@@ -108,6 +111,21 @@ impl Editor {
                         cmds.push(Cmd::InsertPart);
                     }
                 });
+                ui.add_space(t::SPACE_LG);
+                t::heading(ui, "What you can add");
+                let avail = ui.available_width();
+                let cols = if avail >= 420.0 { 2 } else { 1 };
+                let cw = ((avail - t::SPACE_SM * (cols as f32 - 1.0)) / cols as f32).floor();
+                for row in behaviors::all().chunks(cols) {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = t::SPACE_SM;
+                        for b in row {
+                            if behavior_card(ui, cw, b).clicked() {
+                                cmds.push(Cmd::NeedPart);
+                            }
+                        }
+                    });
+                }
                 return;
             };
             let part_name = self.game.doc.dom.get_by_ref(part).map(|i| i.name.clone()).unwrap_or_default();
@@ -119,9 +137,11 @@ impl Editor {
                     keep = false;
                 }
                 ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
-                    rustudio_engine::ti::paint(ui.painter(), r, b.icon, t::accent());
-                    ui.label(RichText::new(b.name).size(t::TYPE_TITLE).strong().color(t::text()));
+                    icon_tile(ui, 40.0, b.icon, category_color(b.category));
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(b.name).size(t::TYPE_TITLE).strong().color(t::text()));
+                        ui.label(RichText::new(b.category.label()).size(t::TYPE_CAPTION).color(category_color(b.category)));
+                    });
                 });
                 ui.label(RichText::new(b.summary).size(t::TYPE_LABEL).color(t::text_dim()));
                 ui.add_space(t::SPACE_SM);
@@ -186,8 +206,7 @@ impl Editor {
                     t::card_frame().show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
-                            let (r, _) = ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
-                            rustudio_engine::ti::paint(ui.painter(), r, b.icon, t::accent());
+                            icon_tile(ui, 32.0, b.icon, category_color(b.category));
                             ui.label(RichText::new(b.name).size(t::TYPE_BODY).strong().color(t::text()));
                             if *modified {
                                 ui.label(RichText::new("code edited").size(t::TYPE_CAPTION).color(t::warning()))
@@ -253,30 +272,21 @@ impl Editor {
                 }
             });
             let filter = self.rush.behaviors.category;
-            for b in behaviors::all().iter().filter(|b| filter.is_none_or(|c| c == b.category)) {
-                let resp = egui::Frame::new()
-                    .fill(t::elevated())
-                    .stroke(t::hairline())
-                    .corner_radius(t::radius(t::RADIUS_MD))
-                    .inner_margin(egui::Margin::symmetric(t::SPACE_MD as i8, t::SPACE_SM as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.set_min_height(t::TOUCH_COMPACT - 16.0);
-                        ui.horizontal(|ui| {
-                            let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), egui::Sense::hover());
-                            rustudio_engine::ti::paint(ui.painter(), r, b.icon, t::accent());
-                            ui.vertical(|ui| {
-                                ui.label(RichText::new(b.name).size(t::TYPE_BODY).strong().color(t::text()));
-                                ui.label(RichText::new(b.summary).size(t::TYPE_CAPTION).color(t::text_dim()));
-                            });
-                        });
-                    })
-                    .response
-                    .interact(egui::Sense::click());
-                if resp.clicked() {
-                    crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
-                    self.rush.behaviors.editing = Some((b, b.defaults(), None));
-                }
+            let list: Vec<&'static Behavior> = behaviors::all().iter().filter(|b| filter.is_none_or(|c| c == b.category)).collect();
+            let avail = ui.available_width();
+            let cols = if avail >= 420.0 { 2 } else { 1 };
+            let gap = t::SPACE_SM;
+            let cw = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).floor();
+            for row in list.chunks(cols) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for b in row {
+                        if behavior_card(ui, cw, b).clicked() {
+                            crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
+                            self.rush.behaviors.editing = Some((b, b.defaults(), None));
+                        }
+                    }
+                });
             }
         });
 
@@ -290,9 +300,13 @@ impl Editor {
             self.insert_part(rustudio_render::render::MeshKind::Block);
             return;
         }
+        if let Cmd::NeedPart = c {
+            self.show_mobile_toast("hand-click", "Select a part first", crate::mobile_ui::ActionToastTone::Neutral);
+            return;
+        }
         let Some(part) = self.rush_target_part() else { return };
         match c {
-            Cmd::InsertPart => {}
+            Cmd::InsertPart | Cmd::NeedPart => {}
             Cmd::Add(b, v) => {
                 self.game.doc.insert(part, b.script(&v));
                 let tweaks: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = b
@@ -357,6 +371,51 @@ impl Editor {
             }
         }
     }
+}
+
+/// Category accent: hazards red, movement sky, progress green, interaction
+/// amber, economy gold. Used for icon tiles only, never for text on fills.
+fn category_color(c: Category) -> egui::Color32 {
+    match c {
+        Category::Hazards => t::danger(),
+        Category::Movement => egui::Color32::from_rgb(56, 189, 248),
+        Category::Progress => t::success(),
+        Category::Interaction => egui::Color32::from_rgb(245, 158, 11),
+        Category::Economy => egui::Color32::from_rgb(250, 204, 21),
+    }
+}
+
+/// A rounded tile with a tinted wash and the icon in the category color.
+fn icon_tile(ui: &mut egui::Ui, size: f32, icon: &str, color: egui::Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+    ui.painter().rect_filled(r, t::radius(t::RADIUS_MD), color.gamma_multiply(0.16));
+    rustudio_engine::ti::paint(ui.painter(), r.shrink(size * 0.24), icon, color);
+}
+
+/// Library card: fixed height so a two-column grid lines up; the summary is
+/// cut to two lines.
+fn behavior_card(ui: &mut egui::Ui, w: f32, b: &Behavior) -> egui::Response {
+    let h = 72.0;
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), egui::Sense::click());
+    let p = ui.painter();
+    let pressed = resp.is_pointer_button_down_on();
+    p.rect_filled(r, t::radius(t::RADIUS_MD), if pressed || resp.hovered() { t::border().gamma_multiply(0.6) } else { t::elevated() });
+    p.rect_stroke(r, t::radius(t::RADIUS_MD), t::hairline(), egui::StrokeKind::Inside);
+    let color = category_color(b.category);
+    let tile = egui::Rect::from_min_size(egui::pos2(r.left() + 10.0, r.center().y - 18.0), Vec2::splat(36.0));
+    p.rect_filled(tile, t::radius(t::RADIUS_MD), color.gamma_multiply(0.16));
+    rustudio_engine::ti::paint(p, tile.shrink(9.0), b.icon, color);
+    let tx = tile.right() + 10.0;
+    let tw = (r.right() - tx - 10.0).max(40.0);
+    let name = p.layout_no_wrap(b.name.to_string(), egui::FontId::proportional(t::TYPE_BODY), t::text());
+    let mut job = egui::text::LayoutJob::simple(b.summary.to_string(), egui::FontId::proportional(t::TYPE_CAPTION), t::text_dim(), tw);
+    job.wrap.max_rows = 2;
+    let sum = p.layout_job(job);
+    let total = name.size().y + 2.0 + sum.size().y;
+    let top = r.center().y - total * 0.5;
+    p.galley(egui::pos2(tx, top), name.clone(), t::text());
+    p.galley(egui::pos2(tx, top + name.size().y + 2.0), sum, t::text_dim());
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 fn toggle_row(ui: &mut egui::Ui, label: &str, help: &str, on: bool) -> bool {

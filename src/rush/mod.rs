@@ -8,6 +8,7 @@
 //! - [`academy`]: Rush Academy lessons and the live tutorial coach
 //! - [`home`]: the RushStudio home hero on the start page
 //! - [`onboarding`]: first-run introduction
+//! - [`orientation`]: landscape editor on phones and tablets
 //!
 //! Everything here drives the existing editor (`Editor`) through its normal
 //! document, selection and undo APIs; nothing replaces the engine.
@@ -18,6 +19,7 @@ pub mod behaviors_ui;
 pub mod home;
 pub mod mode;
 pub mod onboarding;
+pub mod orientation;
 pub mod templates;
 pub mod tokens;
 
@@ -36,6 +38,9 @@ pub struct RushState {
     pub behaviors: behaviors_ui::BehaviorsPanel,
     /// Desktop: the Rush Behaviors floating window.
     pub behaviors_window: bool,
+    pub orientation: orientation::OrientationState,
+    /// Cached `orientation::enabled()` (read once, updated on toggle).
+    pub landscape_editor: bool,
 }
 
 impl Default for RushState {
@@ -47,6 +52,8 @@ impl Default for RushState {
             academy: Default::default(),
             behaviors: Default::default(),
             behaviors_window: false,
+            orientation: Default::default(),
+            landscape_editor: true,
         }
     }
 }
@@ -69,6 +76,12 @@ impl Editor {
         }
     }
 
+    /// Turns the landscape-editor policy on or off (saved).
+    pub fn rush_set_landscape_editor(&mut self, on: bool) {
+        self.rush.landscape_editor = on;
+        orientation::set_enabled(on);
+    }
+
     /// Creates a new place from a RushStudio template and opens it.
     pub fn rush_new_from_template(&mut self, t: RushTemplate) {
         let doc = t.build();
@@ -82,8 +95,14 @@ impl Editor {
     pub fn rush_overlays(&mut self, ctx: &egui::Context) {
         if !self.rush.mode_loaded {
             self.rush.mode = mode::current();
+            self.rush.landscape_editor = orientation::enabled();
             self.rush.mode_loaded = true;
         }
+        // Landscape editor on phones/tablets (only while the user's own
+        // orientation choice is Auto).
+        let user_mode = rustudio_core::rustudio_settings::rotation_lock_mode();
+        let place_open = !self.start.visible;
+        self.rush.orientation.tick(user_mode, self.rush.landscape_editor, place_open);
         if self.ui.setup_open {
             // The first-run setup wizard (theme, layout, sign-in) goes first.
             return;

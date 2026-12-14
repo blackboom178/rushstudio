@@ -447,12 +447,19 @@ impl Editor {
         let next = self.rush.academy.first_open_step(li);
         let (done, total) = self.rush.academy.progress(li);
         let screen = ctx.content_rect();
-        let w = (screen.width() - 24.0).min(320.0);
+        let landscape = screen.width() > screen.height();
+        let w = (screen.width() - 24.0).min(if landscape { 360.0 } else { 320.0 });
         let mut close = false;
         let mut mark: Option<usize> = None;
         egui::Area::new(egui::Id::new("rush_coach"))
             .order(egui::Order::Foreground)
-            .anchor(Align2::LEFT_BOTTOM, Vec2::new(12.0, -96.0))
+            // Landscape: bottom centre (the joystick sits bottom-left and the
+            // altitude pad / panels dock on the right). Portrait: under the
+            // tools bar, clear of the bottom panels dock.
+            .anchor(
+                if landscape { Align2::CENTER_BOTTOM } else { Align2::CENTER_TOP },
+                if landscape { Vec2::new(0.0, -14.0) } else { Vec2::new(0.0, 104.0) },
+            )
             .show(ctx, |ui| {
                 egui::Frame::new()
                     .fill(t::surface())
