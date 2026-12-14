@@ -75,8 +75,7 @@ impl Value {
             Variant::Int32(n) => Value::Num(*n as f64),
             Variant::Int64(n) => Value::Num(*n as f64),
             Variant::Bool(b) => Value::Bool(*b),
-            Variant::String(s) => Value::Text(s.clone()),
-            _ => return None,
+            other => Value::Text(attr_string(other)?),
         })
     }
 }
@@ -239,19 +238,27 @@ pub fn source_hash(src: &str) -> String {
     h.to_hex()[..16].to_string()
 }
 
-/// The behavior a script was generated from, if it carries the marker.
-pub fn kind_of(attrs: &Attributes) -> Option<&'static Behavior> {
-    match attrs.get(ATTR_KIND) {
-        Some(Variant::String(id)) => by_id(id),
+/// A string attribute's text. Attributes written in the editor are
+/// `Variant::String`, but `rbx_types` decodes string attributes read from
+/// `.rbxl` / `.rbxm` files as `Variant::BinaryString`; both count.
+pub fn attr_string(v: &Variant) -> Option<String> {
+    match v {
+        Variant::String(s) => Some(s.clone()),
+        Variant::BinaryString(b) => std::str::from_utf8(b.as_ref()).ok().map(str::to_owned),
         _ => None,
     }
 }
 
+/// The behavior a script was generated from, if it carries the marker.
+pub fn kind_of(attrs: &Attributes) -> Option<&'static Behavior> {
+    attrs.get(ATTR_KIND).and_then(attr_string).and_then(|id| by_id(&id))
+}
+
 /// True when the script's code no longer matches what RushStudio generated.
 pub fn is_modified(source: &str, attrs: &Attributes) -> bool {
-    match attrs.get(ATTR_HASH) {
-        Some(Variant::String(h)) => *h != source_hash(source),
-        _ => true,
+    match attrs.get(ATTR_HASH).and_then(attr_string) {
+        Some(h) => h != source_hash(source),
+        None => true,
     }
 }
 
@@ -990,6 +997,24 @@ mod tests {
         let edited = format!("{src}\nprint(\"mine\")\n");
         assert!(is_modified(&edited, &attrs));
         assert!(is_modified(&src, &Attributes::new()), "unknown scripts count as modified");
+    }
+
+    #[test]
+    fn markers_read_back_from_binary_string_attributes() {
+        // What rbx_types hands back after a save + reopen.
+        let b = by_id("teleporter").unwrap();
+        let src = b.source();
+        let mut a = Attributes::new();
+        for (k, v) in b.attributes(&b.defaults(), &src).iter() {
+            let v = match v {
+                Variant::String(s) => Variant::BinaryString(s.as_bytes().to_vec().into()),
+                other => other.clone(),
+            };
+            a.insert(k.clone(), v);
+        }
+        assert_eq!(kind_of(&a).map(|b| b.id), Some("teleporter"));
+        assert!(!is_modified(&src, &a));
+        assert_eq!(b.read(&a).get("Target"), Some(&Value::Text("TeleportTarget".into())));
     }
 
     #[test]

@@ -330,9 +330,16 @@ mod tests {
 
     #[test]
     fn templates_round_trip_through_rbxl() {
+        // RUSH_TEMPLATE_OUT=<dir> also writes each template as an .rbxl, for
+        // playing it in the real engine (`rustudio <file> --play ...`).
+        let out_dir = std::env::var_os("RUSH_TEMPLATE_OUT").map(std::path::PathBuf::from);
         for t in RushTemplate::ALL {
             let doc = t.build();
             let bytes = doc.encode_all(false).expect("encode");
+            if let Some(dir) = &out_dir {
+                let name = format!("{:?}.rbxl", t).to_lowercase();
+                std::fs::write(dir.join(name), &bytes).expect("write template");
+            }
             let back = Document::from_place_bytes(&bytes, "reopened".into()).expect("decode");
             assert_eq!(scripts(&back).len(), scripts(&doc).len(), "{t:?} scripts survive save + reopen");
             // Attributes (behavior settings) survive too.

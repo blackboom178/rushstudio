@@ -1,0 +1,77 @@
+# RushStudio architecture
+
+RushStudio = **upstream Rustudio engine and editor** + **a RushStudio product
+layer**. The product layer drives the editor through its public APIs and never
+forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  Platform shells                                                     │
+│  tools/android (NativeActivity, Java)    tools/ios (Swift + XcodeGen)│
+│  crates/rustudio-android (cdylib)        crates/rustudio-ios (static)│
+└──────────────┬───────────────────────────────────────────────────────┘
+               │ android_main / rustudio_ios_main → rustudio::run
+┌──────────────▼───────────────────────────────────────────────────────┐
+│  App crate  (src/)                                                    │
+│  ┌──────────────── RushStudio layer (src/rush/) ──────────────────┐  │
+│  │ tokens · mode (Easy/Pro) · behaviors (+ui) · templates ·        │  │
+│  │ home · onboarding · academy                                     │  │
+│  └───────▲───────────────▲──────────────────▲──────────────────────┘  │
+│          │ Editor methods │ start page hooks │ mobile HUD hooks        │
+│  app.rs (Editor) · mobile_ui.rs · start_page/ · studio_actions.rs ·   │
+│  explorer · properties · script_editor · plugin_host · assistant/mcp  │
+└──────────────┬───────────────────────────────────────────────────────┘
+               │
+┌──────────────▼───────────────────────────────────────────────────────┐
+│ rustudio-core: Document (DOM, undo, files), settings, branding,      │
+│                mobile_layout                                         │
+│ rustudio-engine: Luau runtime, API domains, GUI, theme tokens        │
+│ rustudio-render (wgpu) · rustudio-physics · rustudio-player          │
+│ rustudio-account (Roblox session, publish) · rustudio-net            │
+│ rustudio-addons (themes incl. rushverse.rush-dark / rush-light)      │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+## Where RushStudio hooks in
+
+| Hook | File | What |
+|---|---|---|
+| Identity | `crates/rustudio-core/src/branding.rs` | Name, brand, tagline, app id, links, disclaimer, attribution, update feeds, `ALLOW_COOKIE_PASTE`. The only place to rebrand |
+| Theme | `crates/rustudio-addons/builtins/rush-{dark,light}`, `rustudio_settings::DEFAULT_UI_THEME`, `src/addons/mod.rs` | RushStudio Dark is the default theme; tokens are mirrored in `src/rush/tokens.rs` and a test keeps them in sync |
+| Editor state | `src/app.rs` (`Editor::rush: RushState`) | Mode, onboarding, Academy and Behaviors panel state |
+| Overlays | `src/app.rs` (`ed.rush_overlays(&ctx)` next to `about_ui`, all three UI paths) | Onboarding, Academy, tutorial coach, desktop Behaviors window |
+| First run | `src/app.rs` (after `show_start_page`) | Opens onboarding on plain runs. Waits for the upstream setup wizard on mobile |
+| Start page | `src/start_page.rs` (`Do::Rush`), `src/start_page/mobile.rs` | Home hero and Rush templates on the Home and Templates tabs |
+| Mobile HUD | `src/mobile_ui.rs` | `MobileDrawer::Behaviors`; the per-frame Easy/Pro presentation of the saved layout (`rush::mode::present`); the RUSHSTUDIO section in the menu |
+| Layout schema | `crates/rustudio-core/src/mobile_layout.rs` | `MobileAction::DrawerBehaviors` |
+| Menus (desktop) | `src/studio_ui.rs`, `src/studio_actions.rs` | Rush Academy, Rush Behaviors, Easy/Pro, replay introduction |
+| Android identity | `tools/android/*` | `com.rushverse.rushstudio`, `RushStudioActivity`; JNI symbols renamed in `crates/rustudio-android/src/lib.rs` |
+| iOS identity | `tools/ios/*` | Bundle id, product name, display name, UTI, icon |
+
+## Key design decisions
+
+1. **Easy/Pro is presentation only.** `mode::present()` filters a per-frame
+   copy of the HUD layout. The saved layout and the document are never
+   written. HUD customize mode always edits the real layout.
+2. **Rush Behaviors are ordinary Scripts.** Settings live in the script's
+   Attributes and are read at run time, so a settings change never
+   regenerates code. A source hash (`RushSourceHash`) detects hand edits.
+   Regenerating edited code needs explicit confirmation.
+3. **Templates are built, not downloaded.** Each Rush template starts from
+   upstream's offline Baseplate DOM and adds parts with behavior scripts. Unit
+   tests round-trip every template through `.rbxl`.
+4. **Internal names stay upstream** (`rustudio-*` crates, `RUSTUDIO_*` env
+   vars, `rustudio` binary and data folders, Swift `Rustudio*` classes).
+   Users don't see them. Renaming them would make every upstream merge
+   conflict and would orphan saved data. Only user-visible strings and
+   platform identifiers were rebranded.
+5. **The updater is off** until Rushverse runs a release feed: a fork must
+   not offer upstream builds.
+6. **No raw-cookie sign-in UI.** Quick Login (approve a code on roblox.com)
+   is the only sign-in offered.
+
+## Data stored on device by the RushStudio layer
+
+All in the existing settings file (`rustudio_settings`, atomic writes):
+`rush_editor_mode`, `rush_onboarding_done`, `rush_academy` (completed step
+indices per lesson). No telemetry, no network calls.

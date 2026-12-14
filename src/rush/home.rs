@@ -80,7 +80,7 @@ impl Editor {
 
             // Mode switch.
             ui.add_space(t::SPACE_XS);
-            ui.horizontal(|ui| {
+            ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 36.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.label(RichText::new("Editing mode").size(t::TYPE_LABEL).color(t::text_dim()));
                 ui.add_space(t::SPACE_SM);
                 for m in [EditorMode::Easy, EditorMode::Pro] {
@@ -183,7 +183,8 @@ fn chip(ui: &mut egui::Ui, icon: &str, label: &str) -> egui::Response {
 /// A template card; returns true when "Create" was tapped.
 fn template_card(ui: &mut egui::Ui, w: f32, tpl: RushTemplate) -> bool {
     let mut create = false;
-    ui.allocate_ui(Vec2::new(w, 0.0), |ui| {
+    ui.allocate_ui_with_layout(Vec2::new(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_width(w);
         t::card_frame().show(ui, |ui| {
             ui.set_width(w - t::SPACE_MD * 2.0);
             // Artwork band: an abstract preview drawn in the brand palette.
