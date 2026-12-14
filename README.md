@@ -19,6 +19,12 @@ on top of it. See [What RushStudio adds](#what-rushstudio-adds).
 > made, endorsed or supported by Roblox Corporation. "Roblox" and "Roblox
 > Studio" are trademarks of Roblox Corporation.
 
+<p align="center">
+  <img src="docs/images/rush-home.png" width="230" alt="RushStudio home">
+  <img src="docs/images/rush-editor-easy.png" width="230" alt="Editor in Easy Mode with Rush Behaviors">
+  <img src="docs/images/rush-obby-play.png" width="330" alt="Classic Obby template in Play">
+</p>
+
 ## What RushStudio adds
 
 | Area | What you get | Where |
@@ -57,9 +63,10 @@ cargo test -p rustudio --lib rush::        # RushStudio's own tests
 
 Read [TEST_REPORT.md](TEST_REPORT.md) and
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before you ship. In short: the
-desktop build and the RushStudio tests are verified, but no Android APK or iOS IPA
-has been produced from this tree yet, because those need the Android SDK/NDK
-and macOS/Xcode respectively.
+desktop build, all unit tests (1,002 app + 398 core + 34 addons) and an
+arm64 Android APK are verified, and the Obby and Simulator templates were played
+in the engine. Nothing has run on a physical device yet, and no iOS IPA has been
+built (that needs macOS/Xcode).
 
 ## Links
 

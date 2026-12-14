@@ -31,7 +31,7 @@ desktop (software GPU). **Nothing has been run on a physical phone yet.**
 | 12 | Sensitivity settings | Upstream ✓ | Camera sensitivity in settings |
 | 13 | Easy Mode / Pro Mode | New ✓ | Presentation-only filter; never mutates layout or project (tested) |
 | 13 | Easy plain-language property actions | New ✓ | Stay in place / Solid / See-through in the Behaviors panel |
-| 14 | Rush Behaviors (all 16 listed) | New ✓ | All 16 compile as Luau (tested). Runtime behaviour in Play is partly verified, see TEST_REPORT.md |
+| 14 | Rush Behaviors (all 16 listed) | New ✓ / Partial | All 16 compile with the real Luau compiler. 9 verified running in Play (Score Counter, Timer, Checkpoint and respawn, Coin, Moving and Disappearing Platform, Damage Block, Win Zone, Upgrade Pad). 7 not yet exercised in Play (TEST_REPORT.md §3) |
 | 14 | Generated code visible and editable in Pro; no silent overwrite | New ✓ | Source hash and confirm-to-replace |
 | 15 | Explorer (touch) | Upstream ✓ | Search, multi-select, drag reparent, context menus |
 | 16 | Property inspector | Upstream ✓ | Upstream Properties panel with typed editors and undo |
@@ -48,7 +48,7 @@ desktop (software GPU). **Nothing has been run on a physical phone yet.**
 | 25 | Graphics quality presets, FPS limits, idle throttling | Upstream ✓ | Upstream Performance settings |
 | 25 | Profiling on budget phones | Not done | No device available |
 | 26 | Settings | Upstream ✓ / Partial | Upstream settings dialog. RushStudio options (mode, Academy, intro) are in the menus, not a new settings page |
-| 27 | Android build configuration | New ✓ | Package, icons, manifest, `release-android-fast`. See BUILD_ANDROID.md for the build result |
+| 27 | Android build configuration and APK | New ✓ | arm64 APK built and inspected (package, label, activity, JNI exports, signature). Debug-signed; not yet run on a device |
 | 28 | iOS build configuration | Partial | Sources rebranded; no IPA built (no macOS/Xcode) |
 | 30 | Tests | New ✓ | See TEST_REPORT.md |
 | 31 | Licensing | New ✓ | GPL notices kept, CHANGELOG modification log, THIRD_PARTY_NOTICES |
