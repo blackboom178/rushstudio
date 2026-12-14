@@ -655,9 +655,10 @@ impl Editor {
                         } else {
                             match self.start.mobile_tab {
                                 MobileTab::Recent => {
-                                    if portrait {
-                                        self.mobile_quick_actions(ui, compact, todo);
-                                        ui.add_space(12.0);
+                                    // RushStudio home: brand, create actions,
+                                    // offline templates, mode switch.
+                                    for o in self.rush_home_hero(ui, compact) {
+                                        todo.push(Do::Rush(o));
                                     }
                                     self.mobile_recent_view(ui, compact, todo);
                                 }
@@ -666,6 +667,12 @@ impl Editor {
                                         self.mobile_quick_actions(ui, compact, todo);
                                         ui.add_space(12.0);
                                     }
+                                    for o in self.rush_template_section(ui) {
+                                        todo.push(Do::Rush(o));
+                                    }
+                                    crate::rush::tokens::heading(ui, "Roblox templates");
+                                    crate::rush::tokens::caption(ui, "Downloaded from Roblox when online; Baseplate, Classic Baseplate and Flat Terrain also work offline.");
+                                    ui.add_space(8.0);
                                     self.mobile_templates_view(ui, compact, todo);
                                 }
                                 MobileTab::Mine => self.mobile_experience_view(
@@ -745,7 +752,7 @@ impl Editor {
                             crate::icons::logo(ui, 26.0);
                             ui.add_space(6.0);
                             ui.label(
-                                RichText::new("rustudio")
+                                RichText::new(rustudio_core::branding::PRODUCT_NAME)
                                     .size(17.5)
                                     .strong()
                                     .color(theme::text()),
@@ -756,7 +763,7 @@ impl Editor {
                     crate::icons::logo(ui, if compact { 24.0 } else { 26.0 });
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("rustudio")
+                        RichText::new(rustudio_core::branding::PRODUCT_NAME)
                             .size(if compact { 16.0 } else { 17.5 })
                             .strong()
                             .color(theme::text()),
@@ -1006,7 +1013,7 @@ impl Editor {
     /// and soft edge fade if overflowing on ultra-compact viewports.
     fn mobile_section_tabs(&mut self, ui: &mut egui::Ui, compact: bool, has_groups: bool) {
         let mut tabs: Vec<(MobileTab, &'static str)> = vec![
-            (MobileTab::Recent, "Recent"),
+            (MobileTab::Recent, "Home"),
             (MobileTab::Templates, "Templates"),
             (MobileTab::Mine, "Mine"),
             (MobileTab::Shared, "Shared"),
@@ -1187,7 +1194,7 @@ impl Editor {
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 let items = [
-                    (MobileTab::Recent, "clock", "Recent"),
+                    (MobileTab::Recent, "home", "Home"),
                     (MobileTab::Templates, "layout-grid", "Templates"),
                     (MobileTab::Mine, "world", "My Experiences"),
                     (MobileTab::Shared, "share", "Shared"),

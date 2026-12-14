@@ -604,7 +604,7 @@ impl Upload {
         AssetUploadRequest {
             asset_type: if self.native_mesh.is_some() { "Mesh" } else { self.kind.api_name() },
             display_name: name,
-            description: "Imported through Rustudio",
+            description: "Imported through RushStudio",
             group_id,
             asset_id: None,
             expected_price: Some(0),

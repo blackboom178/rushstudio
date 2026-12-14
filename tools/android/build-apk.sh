@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a signed Android APK for Rustudio using the Android SDK/NDK directly
+# Builds a signed Android APK for RushStudio (Rushverse; based on Rustudio) using the Android SDK/NDK directly
 # (no Gradle required).
 #
 #   tools/android/build-apk.sh                 # arm64-v8a release APK (real devices)
@@ -8,7 +8,7 @@
 #   tools/android/build-apk.sh --universal     # arm64-v8a + x86_64 APK
 #   tools/android/build-apk.sh --profile agent # faster incremental build profile
 #
-# Output: target/android/rustudio-<version>-<abi>.apk
+# Output: target/android/rushstudio-<version>-<abi>.apk
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -178,13 +178,13 @@ mkdir -p \
     "$STAGE/res/mipmap-xhdpi" \
     "$STAGE/res/mipmap-xxhdpi" \
     "$STAGE/res/mipmap-xxxhdpi"
-cp "$ROOT/assets/icons/rustudio-48.png"  "$STAGE/res/mipmap-mdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-64.png"  "$STAGE/res/mipmap-hdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-128.png" "$STAGE/res/mipmap-xhdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-128.png" "$STAGE/res/mipmap-xxhdpi/ic_launcher.png"
-cp "$ROOT/assets/icons/rustudio-256.png" "$STAGE/res/mipmap-xxxhdpi/ic_launcher.png"
+cp "$ROOT/assets/icons/rushstudio-48.png"  "$STAGE/res/mipmap-mdpi/ic_launcher.png"
+cp "$ROOT/assets/icons/rushstudio-72.png"  "$STAGE/res/mipmap-hdpi/ic_launcher.png"
+cp "$ROOT/assets/icons/rushstudio-96.png" "$STAGE/res/mipmap-xhdpi/ic_launcher.png"
+cp "$ROOT/assets/icons/rushstudio-144.png" "$STAGE/res/mipmap-xxhdpi/ic_launcher.png"
+cp "$ROOT/assets/icons/rushstudio-192.png" "$STAGE/res/mipmap-xxxhdpi/ic_launcher.png"
 
-# 4. Stage bundled runtime resources (extracted on launch by RustudioActivity).
+# 4. Stage bundled runtime resources (extracted on launch by RushStudioActivity).
 cp "$ROOT/api-dump.json" "$STAGE/assets/resources/api-dump.json"
 if [ -d "$ROOT/plugins" ]; then
     cp -R "$ROOT/plugins" "$STAGE/assets/resources/plugins"
@@ -196,7 +196,7 @@ javac \
     --release 11 \
     -classpath "$ANDROID_JAR" \
     -d "$STAGE/classes" \
-    "$ROOT"/tools/android/java/io/github/rippelz/rustudio/*.java
+    "$ROOT"/tools/android/java/com/rushverse/rushstudio/*.java
 
 "$BUILD_TOOLS/d8" \
     --min-api "$API_LEVEL" \
@@ -251,10 +251,10 @@ if [ ! -f "$KEYSTORE" ]; then
         -keyalg RSA \
         -keysize 2048 \
         -validity 10000 \
-        -dname "CN=Rustudio Debug,O=Rustudio,C=US" >/dev/null 2>&1
+        -dname "CN=RushStudio Debug,O=Rushverse,C=IN" >/dev/null 2>&1
 fi
 
-FINAL_APK="$OUT/rustudio-${VERSION}-${OUT_SUFFIX}.apk"
+FINAL_APK="$OUT/rushstudio-${VERSION}-${OUT_SUFFIX}.apk"
 "$BUILD_TOOLS/apksigner" sign \
     --ks "$KEYSTORE" \
     --ks-pass "pass:$KS_PASS" \

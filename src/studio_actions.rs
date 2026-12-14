@@ -193,6 +193,9 @@ impl Editor {
                 None,
             ),
             "about" | "exit" | "beta_features" | "studio_settings" | "debug_report" | "check_updates" | "setup_screen" => (true, None),
+            "rush_academy" | "rush_onboarding" => (true, None),
+            "rush_behaviors" => (true, Some(self.rush.behaviors_window)),
+            "rush_toggle_mode" => (true, Some(self.rush.mode == crate::rush::EditorMode::Pro)),
             "debug_logging" => (true, Some(crate::debug_report::is_debug_logging_enabled())),
             "logs_folder" => (!cfg!(target_arch = "wasm32"), None),
             "auto_saves" => (!cfg!(target_arch = "wasm32"), Some(self.autosave.browser_open)),
@@ -644,6 +647,23 @@ impl Editor {
             a if a.starts_with("device") => self.run_action(a),
             a if a.starts_with("toolbox:") => self.toolbox_action(a),
             "about" => self.ui.about = true,
+            "rush_academy" => self.rush.academy.open = true,
+            "rush_behaviors" => {
+                if rustudio_core::rustudio_settings::mobile_ui() {
+                    self.mobile_ui.open_drawer = Some(crate::mobile_ui::MobileDrawer::Behaviors);
+                } else {
+                    self.rush.behaviors_window = !self.rush.behaviors_window;
+                }
+            }
+            "rush_toggle_mode" => {
+                let next = match self.rush.mode {
+                    crate::rush::EditorMode::Easy => crate::rush::EditorMode::Pro,
+                    crate::rush::EditorMode::Pro => crate::rush::EditorMode::Easy,
+                };
+                self.rush_set_mode(next);
+                self.info(format!("{} on", next.label()));
+            }
+            "rush_onboarding" => self.rush.onboarding.open(),
             "debug_report" => self.ui.debug_report.open_dialog(false),
             "check_updates" => self.ui.check_updates_requested = true,
             "setup_screen" => self.ui.setup_open = true,
@@ -1489,14 +1509,14 @@ impl Editor {
         if self.start.visible {
             if let Some(j) = self.cloud.join.as_ref().filter(|j| j.error.is_none()) {
                 let target = if j.name.is_empty() { format!("Place {}", j.place) } else { j.name.clone() };
-                return format!("Opening {target}… - Rustudio");
+                return format!("Opening {target}… - RushStudio");
             }
-            return "Rustudio".into();
+            return "RushStudio".into();
         }
         let doc = &self.game.doc;
         let name = if doc.title.is_empty() { "Untitled" } else { &doc.title };
         let dirty = if doc.dirty() { "• " } else { "" };
-        format!("{dirty}{name}{details} - Rustudio")
+        format!("{dirty}{name}{details} - RushStudio")
     }
 
     /// The menu bar: Studio's menus in Studio's order.
@@ -1947,7 +1967,7 @@ impl Editor {
         let mut open = true;
         let mut close_clicked = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let win_w = (ctx.content_rect().width() - 24.0).clamp(280.0, 380.0);
-        egui::Window::new("About rustudio")
+        egui::Window::new(format!("About {}", rustudio_core::branding::PRODUCT_NAME))
             .id(egui::Id::new("about_rustudio_modal"))
             .open(&mut open)
             .collapsible(false)
@@ -1972,7 +1992,7 @@ impl Editor {
                     let title_font = egui::FontId::proportional(20.0);
                     let pill_font = egui::FontId::proportional(11.5);
                     let title_w = ui.fonts_mut(|f| {
-                        f.layout_no_wrap("rustudio".into(), title_font.clone(), theme::text())
+                        f.layout_no_wrap(rustudio_core::branding::PRODUCT_NAME.into(), title_font.clone(), theme::text())
                             .size()
                             .x
                     });
@@ -1986,7 +2006,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.add_space(lead);
                         ui.label(
-                            RichText::new("rustudio")
+                            RichText::new(rustudio_core::branding::PRODUCT_NAME)
                                 .size(20.0)
                                 .strong()
                                 .color(theme::text()),
@@ -2014,15 +2034,48 @@ impl Editor {
 
                     ui.add_space(8.0);
                     ui.label(
-                        RichText::new("A native editor for Roblox places.")
+                        RichText::new(format!("by {}", rustudio_core::branding::BRAND))
+                            .size(12.5)
+                            .strong()
+                            .color(theme::accent()),
+                    );
+                    ui.label(
+                        RichText::new(rustudio_core::branding::TAGLINE)
                             .size(13.0)
                             .color(theme::text()),
                     );
+                    ui.add_space(4.0);
                     ui.label(
-                        RichText::new("Independent open-source project — not made by Roblox.")
+                        RichText::new(rustudio_core::branding::DISCLAIMER)
                             .small()
                             .color(theme::text_dim()),
                     );
+                    ui.add_space(2.0);
+                    ui.label(
+                        RichText::new(rustudio_core::branding::ATTRIBUTION)
+                            .small()
+                            .color(theme::text_dim()),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.hyperlink_to(
+                            RichText::new("Rushverse on YouTube").small(),
+                            rustudio_core::branding::YOUTUBE_URL,
+                        );
+                        ui.label(RichText::new("·").small().color(theme::text_dim()));
+                        ui.hyperlink_to(
+                            RichText::new(format!(
+                                "{} {} source",
+                                rustudio_core::branding::UPSTREAM_NAME,
+                                rustudio_core::branding::UPSTREAM_VERSION
+                            ))
+                            .small(),
+                            rustudio_core::branding::UPSTREAM_REPO,
+                        );
+                        if let Some(src) = rustudio_core::branding::SOURCE_REPO {
+                            ui.label(RichText::new("·").small().color(theme::text_dim()));
+                            ui.hyperlink_to(RichText::new("RushStudio source").small(), src);
+                        }
+                    });
                 });
 
                 ui.add_space(14.0);

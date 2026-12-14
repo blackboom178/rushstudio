@@ -1,0 +1,138 @@
+//! RushStudio by Rushverse: the product layer on top of the Rustudio editor.
+//!
+//! - [`tokens`]: design tokens (spacing, radii, type, touch sizes, palette)
+//! - [`mode`]: Easy / Pro presentation modes
+//! - [`behaviors`]: Rush Behaviors (configurable gameplay → generated Luau)
+//! - [`behaviors_ui`]: the Rush Behaviors panel
+//! - [`templates`]: offline game templates (Baseplate, Obby, Simulator)
+//! - [`academy`]: Rush Academy lessons and the live tutorial coach
+//! - [`home`]: the RushStudio home hero on the start page
+//! - [`onboarding`]: first-run introduction
+//!
+//! Everything here drives the existing editor (`Editor`) through its normal
+//! document, selection and undo APIs; nothing replaces the engine.
+
+pub mod academy;
+pub mod behaviors;
+pub mod behaviors_ui;
+pub mod home;
+pub mod mode;
+pub mod onboarding;
+pub mod templates;
+pub mod tokens;
+
+use crate::app::Editor;
+
+pub use home::HomeAction;
+pub use mode::EditorMode;
+pub use templates::RushTemplate;
+
+/// Per-session RushStudio UI state.
+pub struct RushState {
+    pub mode: EditorMode,
+    mode_loaded: bool,
+    pub onboarding: onboarding::OnboardingState,
+    pub academy: academy::AcademyState,
+    pub behaviors: behaviors_ui::BehaviorsPanel,
+    /// Desktop: the Rush Behaviors floating window.
+    pub behaviors_window: bool,
+}
+
+impl Default for RushState {
+    fn default() -> Self {
+        Self {
+            mode: EditorMode::Easy,
+            mode_loaded: false,
+            onboarding: Default::default(),
+            academy: Default::default(),
+            behaviors: Default::default(),
+            behaviors_window: false,
+        }
+    }
+}
+
+impl Editor {
+    /// Switches Easy / Pro. Presentation only: the document is untouched.
+    pub fn rush_set_mode(&mut self, m: EditorMode) {
+        self.rush.mode = m;
+        self.rush.mode_loaded = true;
+        mode::set(m);
+        rustudio_core::rustudio_settings::flush();
+        // Close a drawer that the new mode hides.
+        if m == EditorMode::Easy {
+            if let Some(d) = self.mobile_ui.open_drawer {
+                let hidden = crate::rush::mode::hidden_in_easy(drawer_action(d));
+                if hidden {
+                    self.mobile_ui.open_drawer = None;
+                }
+            }
+        }
+    }
+
+    /// Creates a new place from a RushStudio template and opens it.
+    pub fn rush_new_from_template(&mut self, t: RushTemplate) {
+        let doc = t.build();
+        self.set_document(doc);
+        self.info(format!("New game from the {} template", t.name()));
+        self.rush.academy.note_project_created();
+    }
+
+    /// Per-frame RushStudio overlays (onboarding, Academy, tutorial coach).
+    /// Call once per frame after the main UI.
+    pub fn rush_overlays(&mut self, ctx: &egui::Context) {
+        if !self.rush.mode_loaded {
+            self.rush.mode = mode::current();
+            self.rush.mode_loaded = true;
+        }
+        if self.ui.setup_open {
+            // The first-run setup wizard (theme, layout, sign-in) goes first.
+            return;
+        }
+        self.rush_onboarding_ui(ctx);
+        self.rush_academy_ui(ctx);
+        self.rush_coach_ui(ctx);
+        if self.rush.behaviors_window && !self.start.visible {
+            let mut open = true;
+            egui::Window::new("Rush Behaviors")
+                .id(egui::Id::new("rush_behaviors_window"))
+                .open(&mut open)
+                .default_size([360.0, 520.0])
+                .show(ctx, |ui| self.rush_behaviors_ui(ui));
+            self.rush.behaviors_window = open;
+        }
+    }
+
+    /// Runs a home-screen action.
+    pub fn rush_home_action(&mut self, ctx: &egui::Context, a: HomeAction) {
+        match a {
+            HomeAction::NewFromTemplate(t) => self.rush_new_from_template(t),
+            HomeAction::OpenAcademy => self.rush.academy.open = true,
+            HomeAction::ShowOnboarding => self.rush.onboarding.open(),
+            HomeAction::SetMode(m) => self.rush_set_mode(m),
+            HomeAction::OpenYouTube => ctx.open_url(egui::OpenUrl::new_tab(rustudio_core::branding::YOUTUBE_URL)),
+            HomeAction::About => self.ui.about = true,
+        }
+    }
+}
+
+fn drawer_action(d: crate::mobile_ui::MobileDrawer) -> rustudio_core::mobile_layout::MobileAction {
+    use crate::mobile_ui::MobileDrawer as D;
+    use rustudio_core::mobile_layout::MobileAction as A;
+    match d {
+        D::Explorer => A::DrawerExplorer,
+        D::Properties => A::DrawerProps,
+        D::Output => A::DrawerOutput,
+        D::Toolbox => A::DrawerToolbox,
+        D::Terrain => A::DrawerTerrain,
+        D::Scripts => A::DrawerScripts,
+        D::Anim => A::DrawerAnim,
+        D::BeeAnimate => A::DrawerBeeAnimate,
+        D::Plugins => A::DrawerPlugins,
+        D::Assets => A::DrawerAssets,
+        D::Assistant => A::DrawerAssistant,
+        D::Rigs => A::DrawerRigs,
+        D::Profiler => A::DrawerProfiler,
+        D::Controller => A::DrawerController,
+        D::Behaviors => A::DrawerBehaviors,
+    }
+}

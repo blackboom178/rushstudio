@@ -1,0 +1,42 @@
+# RushStudio design tokens (light). Source of truth: src/rush/tokens.rs (`RUSH_LIGHT`).
+id = "rushverse.rush-light"
+name = "RushStudio Light"
+appearance = "light"
+
+[colors]
+bg = "#f6f6fa"
+panel = "#ffffff"
+panel_alt = "#eeeef4"
+panel_dark = "#f0f0f6"
+menu_bar = "#ffffff"
+active_tab = "#e6e1ff"
+divider = "#dcdce6"
+text = "#14161f"
+text_dim = "#5b6170"
+accent = "#6a45f5"
+select = "#6a45f5"
+select_bg = "#e4dcff"
+hover_bg = "#eeeef4"
+hover_3d = "#8b6cff"
+faint_bg = "#f2f2f7"
+info = "#6a45f5"
+warn = "#b45309"
+error = "#dc2626"
+success = "#15803d"
+selection_text = "#ffffff"
+device_bar_bg = "#e9e9f0"
+device_pill_bg = "#ffffff"
+device_pill_open_bg = "#14161f"
+device_frame_body = "#000000"
+device_frame_body_grey = "#0b0b0e"
+device_side_button = "#2a2e3b"
+device_bezel_feature = "#1a1d26"
+device_chip_bg = "#e6e1ff"
+
+[metrics]
+corner_radius_window = 8
+corner_radius_widget = 6
+item_spacing = [6.0, 4.0]
+button_padding = [8.0, 3.0]
+tab_bar_height = 26.0
+dock_separator_width = 2.0

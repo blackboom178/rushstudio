@@ -233,6 +233,8 @@ impl Editor {
             pad(ui, 14.0, 12.0, |ui| {
                 ui.label(RichText::new("Add account").size(13.0).strong().color(theme::text()));
                 ui.add_space(8.0);
+                let mut field_lost_focus = false;
+                if rustudio_core::branding::ALLOW_COOKIE_PASTE {
                 let field = ui.horizontal(|ui| {
                     let paste_w = if touch { 52.0 } else { 0.0 };
                     let te = ui.add(
@@ -261,12 +263,20 @@ impl Editor {
                 {
                     field.request_focus();
                 }
+                field_lost_focus = field.lost_focus();
                 ui.add_space(6.0);
                 ui.label(
                     RichText::new("From a browser signed in to roblox.com")
                         .size(11.5)
                         .color(theme::text_dim()),
                 );
+                } else {
+                    ui.label(
+                        RichText::new("Sign in with your browser: you approve a short code on roblox.com. RushStudio never asks for your password or session cookie.")
+                            .size(11.5)
+                            .color(theme::text_dim()),
+                    );
+                }
                 if let Some(e) = &a.add_error {
                     ui.add_space(6.0);
                     ui.label(RichText::new(e).size(12.0).color(theme::error()));
@@ -363,20 +373,20 @@ impl Editor {
                     }
                 }
                 ui.add_space(10.0);
-                let mut go = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let mut go = field_lost_focus && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 let row = egui::vec2(ui.available_width(), 26.0);
                 ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
                     let ready = !a.busy() && !a.cookie_input.trim().is_empty();
                     let label = if a.busy() { "Signing in…" } else { "Sign in" };
-                    go |= ui
+                    if rustudio_core::branding::ALLOW_COOKIE_PASTE { go |= ui
                         .add_enabled(
                             ready,
                             egui::Button::new(RichText::new(label).color(theme::text_on(theme::accent())))
                                 .fill(theme::accent())
                                 .min_size(egui::vec2(76.0, 26.0)),
                         )
-                        .clicked();
+                        .clicked(); }
                     if (signed || !accounts.is_empty() || a.quick.is_some())
                         && ui
                             .add(egui::Button::new("Cancel").fill(egui::Color32::TRANSPARENT).min_size(egui::vec2(64.0, 26.0)))

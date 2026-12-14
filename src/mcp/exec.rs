@@ -607,7 +607,7 @@ impl Editor {
             None => {
                 #[cfg(target_arch = "wasm32")]
                 {
-                    return Err("Edit-mode Luau eval isn't available in Rustudio Web yet. Use set_properties / set_source / create_instance in edit mode, or start play and pass target \"server\" or \"client\".".into());
+                    return Err("Edit-mode Luau eval isn't available in RushStudio Web yet. Use set_properties / set_source / create_instance in edit mode, or start play and pass target \"server\" or \"client\".".into());
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 {
@@ -1781,7 +1781,7 @@ impl Editor {
             Op::PixelInspect { uv, include_shader_probe, requested, start_seq } => {
                 if self.app_suspended {
                     return Some(ToolResult::error(
-                        "inspect_pixel is unavailable while Rustudio is in the background",
+                        "inspect_pixel is unavailable while RushStudio is in the background",
                     ));
                 }
                 if !*requested {
@@ -1826,7 +1826,7 @@ impl Editor {
                 r
             }
             Op::Shot { .. } => ToolResult::error(if self.app_suspended {
-                "The screenshot didn't come back because Rustudio is in the background; bring Rustudio to the foreground and retry"
+                "The screenshot didn't come back because RushStudio is in the background; bring RushStudio to the foreground and retry"
             } else {
                 "The screenshot didn't come back"
             }),
@@ -1848,7 +1848,7 @@ impl Editor {
             Op::UploadBatch { .. } => ToolResult::error("Batch asset upload timed out"),
             Op::Profile { .. } => ToolResult::error("Profile capture timed out"),
             Op::PixelInspect { .. } => ToolResult::error(if self.app_suspended {
-                "Pixel inspect timed out because Rustudio is in the background"
+                "Pixel inspect timed out because RushStudio is in the background"
             } else {
                 "Pixel inspect timed out waiting for the viewport frame"
             }),
@@ -1857,7 +1857,7 @@ impl Editor {
 
     fn mcp_inspect_pixel(&mut self, a: &J) -> R<Step> {
         if self.app_suspended {
-            return Err("Rustudio is in the background; bring it to the foreground and retry".into());
+            return Err("RushStudio is in the background; bring it to the foreground and retry".into());
         }
         let disp = self
             .game

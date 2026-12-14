@@ -22,6 +22,7 @@ pub mod android_bridge;
 pub mod anim_editor;
 pub mod bee_animate;
 pub mod mobile_ui;
+pub mod rush;
 pub mod virtual_keyboard;
 pub mod virtual_mouse;
 pub mod setup_screen;
@@ -597,7 +598,7 @@ pub fn run() -> eframe::Result<()> {
         std::env::consts::ARCH,
     );
     log::info!(
-        "Rustudio {} ({}) on {}/{}",
+        "RushStudio {} ({}) on {}/{}",
         env!("CARGO_PKG_VERSION"),
         option_env!("RUSTUDIO_GIT_SHA")
             .or(option_env!("RUSTUDIO_GIT"))
@@ -1396,8 +1397,8 @@ pub fn run() -> eframe::Result<()> {
         height: 64,
     };
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("rustudio")
-        .with_app_id("rustudio")
+        .with_title(rustudio_core::branding::PRODUCT_NAME)
+        .with_app_id("rushstudio")
         .with_icon(icon);
     if !harness.run.no_ui && window_chrome::enabled() {
         viewport = viewport.with_decorations(false);

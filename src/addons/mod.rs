@@ -201,7 +201,7 @@ fn state() -> &'static RwLock<AddonsState> {
             config,
             registry,
             enabled,
-            active_ui_theme_id: DEFAULT_UI_THEME_ID.to_string(),
+            active_ui_theme_id: rustudio_addons::RUSH_DARK_THEME_ID.to_string(),
             active_script_theme_id: STUDIO_SETTINGS_SCRIPT_THEME_ID.to_string(),
             active_icon_pack_id: rs::DEFAULT_ICON_PACK.to_string(),
             active_font_pack_id: rs::DEFAULT_FONT_PACK.to_string(),

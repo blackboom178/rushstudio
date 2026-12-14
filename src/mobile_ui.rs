@@ -44,10 +44,12 @@ pub enum MobileDrawer {
     Rigs,
     Profiler,
     Controller,
+    /// RushStudio: visual gameplay behaviors for the selected part.
+    Behaviors,
 }
 
 impl MobileDrawer {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Explorer,
         Self::Properties,
         Self::Output,
@@ -62,6 +64,7 @@ impl MobileDrawer {
         Self::Rigs,
         Self::Profiler,
         Self::Controller,
+        Self::Behaviors,
     ];
 
     pub fn label(self) -> &'static str {
@@ -80,6 +83,7 @@ impl MobileDrawer {
             Self::Rigs => "Rigs",
             Self::Profiler => "Perf",
             Self::Controller => "Pad",
+            Self::Behaviors => "Behaviors",
         }
     }
 
@@ -99,6 +103,7 @@ impl MobileDrawer {
             Self::Rigs => "Rig Builder",
             Self::Profiler => "MicroProfiler",
             Self::Controller => "Controller Emulator",
+            Self::Behaviors => "Rush Behaviors",
         }
     }
 
@@ -118,6 +123,7 @@ impl MobileDrawer {
             Self::Rigs => "user-plus",
             Self::Profiler => "activity",
             Self::Controller => "rs-virtual-controller",
+            Self::Behaviors => "bolt",
         }
     }
 
@@ -144,6 +150,7 @@ impl MobileDrawer {
             MobileAction::DrawerRigs => Some(Self::Rigs),
             MobileAction::DrawerProfiler => Some(Self::Profiler),
             MobileAction::DrawerController => Some(Self::Controller),
+            MobileAction::DrawerBehaviors => Some(Self::Behaviors),
             _ => None,
         }
     }
@@ -6296,7 +6303,8 @@ impl Editor {
             | MobileAction::DrawerAssistant
             | MobileAction::DrawerRigs
             | MobileAction::DrawerProfiler
-            | MobileAction::DrawerController => {
+            | MobileAction::DrawerController
+            | MobileAction::DrawerBehaviors => {
                 if let Some(d) = MobileDrawer::from_action(action) {
                     android_bridge::haptic(HapticKind::Tick);
                     let prev = self.mobile_ui.open_drawer;
@@ -6642,7 +6650,13 @@ impl Editor {
         }
 
         // Clone widget metadata list so we can mutate `self` when an action fires.
-        let widgets = self.mobile_ui.layout.widgets.clone();
+        // RushStudio Easy/Pro: a per-frame presentation of the saved layout
+        // (never written back). Customize mode edits the real layout.
+        let widgets = if customizing {
+            self.mobile_ui.layout.widgets.clone()
+        } else {
+            crate::rush::mode::present(&self.mobile_ui.layout.widgets, self.rush.mode)
+        };
         let mut pending_action: Option<MobileAction> = None;
         let mut pending_dropdown: Option<(String, Pos2)> = None;
         let mut pending_play = false;
@@ -8300,6 +8314,11 @@ impl Editor {
         let Some((label, items)) = found else {
             self.mobile_ui.open_dropdown = None;
             return;
+        };
+        let items = if self.mobile_ui.customize_mode {
+            items
+        } else {
+            crate::rush::mode::present_dropdown(&items, self.rush.mode)
         };
 
         let w = 204.0;
@@ -10441,6 +10460,7 @@ impl Editor {
                                     ui.allocate_rect(rect, egui::Sense::hover());
                                 }
                                 MobileDrawer::Controller => self.controller_emulator_ui(ui),
+                                MobileDrawer::Behaviors => self.rush_behaviors_ui(ui),
                             }
                         });
                 });
@@ -12306,6 +12326,27 @@ impl Editor {
                                         let can_cloud = edit
                                             && self.game.doc.kind
                                                 == rustudio_core::doc::DocKind::Place;
+                                        section_hdr(ui, "RUSHSTUDIO");
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = gap;
+                                            let next = match self.rush.mode {
+                                                crate::rush::EditorMode::Easy => crate::rush::EditorMode::Pro,
+                                                crate::rush::EditorMode::Pro => crate::rush::EditorMode::Easy,
+                                            };
+                                            let label = match self.rush.mode {
+                                                crate::rush::EditorMode::Easy => "Easy → Pro",
+                                                crate::rush::EditorMode::Pro => "Pro → Easy",
+                                            };
+                                            if menu_tile(ui, col_w, th, "adjustments", label) {
+                                                self.rush_set_mode(next);
+                                                self.show_mobile_toast("adjustments", next.label(), ActionToastTone::Neutral);
+                                            }
+                                            if menu_tile(ui, col_w, th, "school", "Rush Academy") {
+                                                self.rush.academy.open = true;
+                                                close = true;
+                                            }
+                                        });
+                                        ui.add_space(3.0);
                                         section_hdr(ui, "FILE");
                                         ui.add_enabled_ui(edit, |ui| {
                                             ui.horizontal(|ui| {

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- RushStudio provisional mark (Rushverse). Replace with official Rushverse artwork when supplied. -->
+  <rect x="0" y="0" width="1024" height="1024" rx="232" fill="#7955FF"/>
+  <g fill="#FFFFFF">
+    <!-- speed bars -->
+    <rect x="150" y="372" width="150" height="56" rx="28" opacity="0.55"/>
+    <rect x="196" y="484" width="104" height="56" rx="28" opacity="0.75"/>
+    <rect x="242" y="596" width="58" height="56" rx="28" opacity="0.9"/>
+    <!-- R: stem + bowl -->
+    <path d="M352 236 H604 C716 236 796 312 796 414 C796 500 742 566 664 586 L800 788 H662 L540 596 H484 V788 H352 Z
+             M484 348 V488 H596 C640 488 664 458 664 418 C664 378 640 348 596 348 Z" fill-rule="evenodd"/>
+  </g>
+</svg>

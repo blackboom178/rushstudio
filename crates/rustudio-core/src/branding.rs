@@ -1,0 +1,98 @@
+//! RushStudio product identity: the one place user-facing names, identifiers
+//! and links live, so a rebrand (or an official Rushverse asset drop) touches
+//! this file and the icon set in `assets/icons/rushstudio*` only.
+//!
+//! RushStudio is a modified version of Rustudio (GPL-3.0-only,
+//! <https://github.com/rustudio-org/rustudio>). Internal crate names
+//! (`rustudio-*`), environment variables (`RUSTUDIO_*`) and on-disk data
+//! folders keep their upstream names on purpose: renaming them would make
+//! every future upstream merge conflict and orphan users' saved data, and
+//! none of them are product branding a user sees.
+
+/// The product's display name.
+pub const PRODUCT_NAME: &str = "RushStudio";
+/// The publisher / brand.
+pub const BRAND: &str = "Rushverse";
+/// The developer shown in About and store metadata.
+pub const DEVELOPER: &str = "Rushverse";
+/// The product tagline.
+pub const TAGLINE: &str = "Create Without Limits.";
+/// One-line description used by About and store listings.
+pub const DESCRIPTION: &str = "Build Roblox-compatible games from your phone or tablet.";
+
+/// Reverse-DNS application identifier (Android package / iOS bundle id).
+/// Must stay in sync with `tools/android/AndroidManifest.xml`,
+/// `tools/android/java/com/rushverse/rushstudio/*` and `tools/ios/*`.
+pub const APP_ID: &str = "com.rushverse.rushstudio";
+
+/// The official Rushverse YouTube channel.
+pub const YOUTUBE_URL: &str = "https://www.youtube.com/channel/UC2CHfG5si-u3ONFhpgBTq6A";
+
+/// The open-source project RushStudio is built on (GPL attribution).
+pub const UPSTREAM_NAME: &str = "Rustudio";
+pub const UPSTREAM_REPO: &str = "https://github.com/rustudio-org/rustudio";
+pub const UPSTREAM_VERSION: &str = "0.11.2";
+
+/// Where RushStudio's own source code is published. GPL-3.0 requires that the
+/// corresponding source accompanies every distributed binary; set this to the
+/// public RushStudio repository before shipping a build. `None` = not yet
+/// published (About then points at the upstream repo plus the modifications
+/// note in CHANGELOG.md).
+pub const SOURCE_REPO: Option<&str> = None;
+
+/// Release feed for in-app update checks. `None` disables the updater: a
+/// RushStudio build must never offer to "update" itself to an upstream
+/// Rustudio release (different package, different product).
+pub const UPDATE_FEED: Option<&str> = None;
+/// Android beta manifest for in-app APK updates (same rule as [`UPDATE_FEED`]).
+pub const ANDROID_UPDATE_FEED: Option<&str> = None;
+
+/// Whether the UI offers pasting a raw `.ROBLOSECURITY` cookie. RushStudio
+/// keeps this off: it never asks users for their session cookie. Sign-in uses
+/// Roblox's own Quick Login (the user approves a code on roblox.com). See
+/// KNOWN_LIMITATIONS.md for the plan to move to registered Open Cloud OAuth.
+pub const ALLOW_COOKIE_PASTE: bool = false;
+
+/// Required unofficial-product disclaimer.
+pub const DISCLAIMER: &str = "RushStudio is an independent, unofficial app by Rushverse. \
+It is not made, endorsed or supported by Roblox Corporation. \
+\"Roblox\" and \"Roblox Studio\" are trademarks of Roblox Corporation.";
+
+/// Required upstream attribution line (GPL-3.0 §5: prominent modification notice).
+pub const ATTRIBUTION: &str = "Based on Rustudio by the Rustudio contributors (GPL-3.0). \
+Modified by Rushverse.";
+
+/// The window / task-switcher title for a document name.
+pub fn window_title(doc_name: Option<&str>) -> String {
+    match doc_name {
+        Some(n) if !n.trim().is_empty() => format!("{n} — {PRODUCT_NAME}"),
+        _ => PRODUCT_NAME.to_string(),
+    }
+}
+
+/// `"RushStudio 0.11.2"` style version label.
+pub fn version_label() -> String {
+    format!("{PRODUCT_NAME} {}", env!("CARGO_PKG_VERSION"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_is_consistent() {
+        assert_eq!(PRODUCT_NAME, "RushStudio");
+        assert!(APP_ID.starts_with("com.rushverse."));
+        assert!(YOUTUBE_URL.starts_with("https://www.youtube.com/"));
+        assert!(DISCLAIMER.contains("not made, endorsed or supported by Roblox"));
+        assert!(ATTRIBUTION.contains("Rustudio"));
+        assert!(UPDATE_FEED.is_none(), "never point at upstream's release feed");
+    }
+
+    #[test]
+    fn window_title_formats() {
+        assert_eq!(window_title(None), "RushStudio");
+        assert_eq!(window_title(Some("  ")), "RushStudio");
+        assert_eq!(window_title(Some("Obby")), "Obby — RushStudio");
+    }
+}

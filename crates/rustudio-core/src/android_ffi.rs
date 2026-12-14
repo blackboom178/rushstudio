@@ -1,4 +1,4 @@
-//! JNI bridge to the Android host activity (`io.github.rippelz.rustudio.RustudioActivity`).
+//! JNI bridge to the Android host activity (`com.rushverse.rushstudio.RushStudioActivity`).
 //!
 //! Only compiled for `target_os = "android"`. Initialized once in
 //! `crates/rustudio-android/src/lib.rs` (`android_main`) with the JVM and
@@ -14,7 +14,7 @@ use jni_sys::{jclass, jfloatArray, jint, jobject, jstring, JNIEnv, JavaVM, JNI_E
 struct AndroidRuntime {
     vm: *mut JavaVM,
     activity: jobject,
-    /// Cached global reference to `RustudioActivity`'s `jclass` so JNI calls
+    /// Cached global reference to `RushStudioActivity`'s `jclass` so JNI calls
     /// never repeat `GetObjectClass` + `DeleteLocalRef`.
     class: jclass,
     files_dir: PathBuf,
@@ -50,7 +50,7 @@ unsafe impl Sync for AndroidRuntime {}
 static RUNTIME: RwLock<Option<Arc<AndroidRuntime>>> = RwLock::new(None);
 static SMALLEST_WIDTH_DP_BITS: AtomicU32 = AtomicU32::new(0);
 static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
-/// Push-updated from `RustudioActivity`'s `OnApplyWindowInsetsListener` /
+/// Push-updated from `RushStudioActivity`'s `OnApplyWindowInsetsListener` /
 /// `OnGlobalLayoutListener` (and seeded on `init`/`resumed`) so per-frame
 /// inset/IME queries are pure atomic loads with zero JNI overhead.
 static SAFE_INSETS_DP_BITS: [AtomicU32; 4] = [
@@ -72,7 +72,7 @@ static HAS_CLIPBOARD_TEXT: AtomicBool = AtomicBool::new(false);
 ///
 /// # Safety
 /// `vm` must be a valid `*mut JavaVM` and `activity` must be a valid JNI object
-/// reference (local or global) to `RustudioActivity`.
+/// reference (local or global) to `RushStudioActivity`.
 pub unsafe fn init(
     vm: *mut c_void,
     activity: *mut c_void,
@@ -349,7 +349,7 @@ fn call_string(method: &str) -> Option<String> {
     .flatten()
 }
 
-/// Called from `RustudioActivity` via JNI whenever safe cutouts or IME height change.
+/// Called from `RushStudioActivity` via JNI whenever safe cutouts or IME height change.
 pub fn on_window_metrics(l: f32, t: f32, r: f32, b: f32, ime_h: f32) {
     SAFE_INSETS_DP_BITS[0].store(l.max(0.0).to_bits(), Ordering::Relaxed);
     SAFE_INSETS_DP_BITS[1].store(t.max(0.0).to_bits(), Ordering::Relaxed);
@@ -358,28 +358,28 @@ pub fn on_window_metrics(l: f32, t: f32, r: f32, b: f32, ime_h: f32) {
     IME_HEIGHT_DP_BITS.store(ime_h.max(0.0).to_bits(), Ordering::Relaxed);
 }
 
-/// Called from `RustudioActivity` via JNI when the OS soft keyboard closes externally.
+/// Called from `RushStudioActivity` via JNI when the OS soft keyboard closes externally.
 pub fn on_input_blurred() {
     INPUT_BLURRED.store(true, Ordering::Release);
 }
 
-/// Called from `RustudioActivity` via JNI when an IME event is enqueued.
+/// Called from `RushStudioActivity` via JNI when an IME event is enqueued.
 pub fn on_ime_events_dirty() {
     HAS_IME_EVENTS.store(true, Ordering::Release);
 }
 
-/// Called from `RustudioActivity` via JNI when an incoming `ACTION_VIEW` file arrives.
+/// Called from `RushStudioActivity` via JNI when an incoming `ACTION_VIEW` file arrives.
 pub fn on_pending_open_dirty() {
     HAS_PENDING_OPEN.store(true, Ordering::Release);
 }
 
-/// Called from `RustudioActivity` via JNI when hardware keyboard state changes.
+/// Called from `RushStudioActivity` via JNI when hardware keyboard state changes.
 pub fn on_hardware_keyboard_changed(active: bool) {
     HAS_HARDWARE_KEYBOARD.store(active, Ordering::Relaxed);
     HARDWARE_KEYBOARD_CHECKED.store(true, Ordering::Release);
 }
 
-/// Called from `RustudioActivity` via JNI when primary clipboard availability
+/// Called from `RushStudioActivity` via JNI when primary clipboard availability
 /// changes (from `OnPrimaryClipChangedListener`, `onWindowFocusChanged(true)`,
 /// or `clipboardSet`). Avoids blocking `android_main` or triggering Android 12+
 /// clipboard-read toast notifications just to check whether Paste is enabled.
@@ -462,7 +462,7 @@ pub fn reset_ime_composition() {
     call_void("resetImeComposition");
 }
 
-/// Engages or releases Android API 26+ hardware pointer capture on `RustudioActivity`.
+/// Engages or releases Android API 26+ hardware pointer capture on `RushStudioActivity`.
 pub fn set_pointer_capture(capture: bool) {
     let _ = with_activity(|env, act, cls| unsafe {
         let (Some(get_mid), Some(call)) = ((**env).GetMethodID, (**env).CallVoidMethod) else {
@@ -477,7 +477,7 @@ pub fn set_pointer_capture(capture: bool) {
     });
 }
 
-/// Drains queued IME events from `RustudioActivity`'s `ImeBridgeView`.
+/// Drains queued IME events from `RushStudioActivity`'s `ImeBridgeView`.
 /// Zero-JNI fast path when no IME events were enqueued since the last frame.
 pub fn take_ime_events() -> Vec<String> {
     if !HAS_IME_EVENTS.swap(false, Ordering::AcqRel) {
@@ -696,7 +696,7 @@ pub fn finish_activity() {
 }
 
 /// Returns the user-accessible external logs directory
-/// (`Android/data/io.github.rippelz.rustudio/files/Logs`).
+/// (`Android/data/com.rushverse.rushstudio/files/Logs`).
 pub fn logs_dir() -> Option<PathBuf> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| call_string("getExternalLogsDir").map(PathBuf::from))

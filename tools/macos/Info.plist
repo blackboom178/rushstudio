@@ -11,7 +11,7 @@
 	<key>CFBundleIconFile</key>
 	<string>rustudio</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.rippelz.rustudio</string>
+	<string>com.rushverse.rushstudio</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -55,7 +55,7 @@
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>io.github.rippelz.rustudio.model</string>
+				<string>com.rushverse.rushstudio.model</string>
 			</array>
 		</dict>
 	</array>
@@ -83,7 +83,7 @@
 		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>io.github.rippelz.rustudio.model</string>
+			<string>com.rushverse.rushstudio.model</string>
 			<key>UTTypeDescription</key>
 			<string>Roblox Model</string>
 			<key>UTTypeConformsTo</key>

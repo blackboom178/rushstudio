@@ -1,11 +1,12 @@
-//! Rustudio logo, bundled primitive artwork, and Tabler class glyphs.
+//! RushStudio logo (provisional Rushverse mark, assets/icons/rushstudio.svg), bundled primitive artwork, and Tabler class glyphs.
 
 use egui::{Painter, Rect, Sense, Vec2};
 
 /// The same embedded artwork is used in the chrome and native window icon.
-const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rustudio-256.png");
-/// Compact 64x64 December logo variant (~8 KB) used for the corner logo and window icon.
-const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rustudio-christmas-64.png");
+const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rushstudio-256.png");
+/// December variant: RushStudio has no festive artwork yet, so the regular mark is used
+/// (the snow easter egg still runs).
+const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rushstudio-64.png");
 
 /// Recolor the regular app icon for the menu. Preserve its silhouette and
 /// use the original shading as opacity so the eyes and tile edges stay visible.
@@ -17,11 +18,14 @@ pub fn paint_menu_logo(p: &Painter, badge: Rect) {
         rustudio_engine::theme::text()
     };
     paint_logo_texture(p, r, "rustudio-menu-logo", tint, || {
-        let mut icon = image::load_from_memory(LOGO_PNG).expect("embedded Rustudio icon").to_rgba8();
+        let mut icon = image::load_from_memory(LOGO_PNG).expect("embedded RushStudio icon").to_rgba8();
         for pixel in icon.pixels_mut() {
+            // Keep only the white mark (the "R" and speed bars) and drop the
+            // coloured tile: whiteness = how far the darkest channel is lifted.
             let [r, g, b, a] = pixel.0;
-            let value = r.max(g).max(b);
-            pixel.0 = [255, 255, 255, ((a as u16 * value as u16) / 255) as u8];
+            let low = r.min(g).min(b) as f32;
+            let w = ((low - 140.0) / 115.0).clamp(0.0, 1.0);
+            pixel.0 = [255, 255, 255, (a as f32 * w) as u8];
         }
         image::imageops::resize(&icon, 64, 64, image::imageops::FilterType::Lanczos3).into_raw()
     });
@@ -73,7 +77,7 @@ pub fn logo(ui: &mut egui::Ui, size: f32) {
 pub fn logo_rgba(size: u32) -> Vec<u8> {
     let bytes = if crate::christmas::is_active() { CHRISTMAS_LOGO_PNG } else { LOGO_PNG };
     let image = image::load_from_memory(bytes)
-        .expect("embedded Rustudio icon must be a valid PNG")
+        .expect("embedded RushStudio icon must be a valid PNG")
         .to_rgba8();
     if image.width() == size && image.height() == size {
         return image.into_raw();

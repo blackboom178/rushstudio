@@ -80,7 +80,7 @@ fn main() {
                         ""
                     };
                     overlay.set_inner_html(&format!(
-                        "<div class=\"error-box\"><h2>Rustudio Web encountered an error</h2><pre></pre>{actions_html}</div>"
+                        "<div class=\"error-box\"><h2>RushStudio Web encountered an error</h2><pre></pre>{actions_html}</div>"
                     ));
                     if let Some(pre) = overlay.query_selector("pre").ok().flatten() {
                         pre.set_text_content(Some(&msg));
@@ -469,7 +469,7 @@ fn main() {
                     .map(|w| w.is_secure_context())
                     .unwrap_or(false);
                 log::error!(
-                    "Failed to start Rustudio Web (secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}): {err:?}"
+                    "Failed to start RushStudio Web (secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}): {err:?}"
                 );
                 if let Some(loading) = document.get_element_by_id("loading_overlay") {
                     let hint = if !webgl2_ok && !webgpu_present {
@@ -502,12 +502,12 @@ fn main() {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("Rustudio Web (Native Preview)")
+            .with_title("RushStudio Web (Native Preview)")
             .with_inner_size([1280.0, 800.0]),
         ..Default::default()
     };
     eframe::run_native(
-        "Rustudio Web",
+        "RushStudio Web",
         options,
         Box::new(|cc| Ok(Box::new(rustudio_web::WebShellApp::new(cc)))),
     )

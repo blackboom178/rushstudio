@@ -2,6 +2,9 @@
 
 pub const DEFAULT_UI_THEME_ID: &str = "rustudio.studio-dark";
 pub const STUDIO_LIGHT_THEME_ID: &str = "rustudio.studio-light";
+/// RushStudio's default UI theme (Rushverse provisional palette).
+pub const RUSH_DARK_THEME_ID: &str = "rushverse.rush-dark";
+pub const RUSH_LIGHT_THEME_ID: &str = "rushverse.rush-light";
 pub const HIGH_CONTRAST_THEME_ID: &str = "rustudio.high-contrast";
 pub const RETRO_2013_ADDON_ID: &str = "rustudio.retro-2013";
 pub const CATPPUCCIN_MOCHA_ADDON_ID: &str = "rustudio.catppuccin-mocha";
@@ -52,6 +55,34 @@ pub const BUILTIN_ADDONS: &[BuiltinAddon] = &[
             (
                 "themes/studio-dark-script.toml",
                 include_bytes!("../builtins/studio-dark/themes/studio-dark-script.toml"),
+            ),
+        ],
+        default_enabled: true,
+    },
+    BuiltinAddon {
+        manifest_toml: include_str!("../builtins/rush-dark/addon.toml"),
+        files: &[
+            (
+                "themes/rush-dark-ui.toml",
+                include_bytes!("../builtins/rush-dark/themes/rush-dark-ui.toml"),
+            ),
+            (
+                "themes/rush-dark-script.toml",
+                include_bytes!("../builtins/rush-dark/themes/rush-dark-script.toml"),
+            ),
+        ],
+        default_enabled: true,
+    },
+    BuiltinAddon {
+        manifest_toml: include_str!("../builtins/rush-light/addon.toml"),
+        files: &[
+            (
+                "themes/rush-light-ui.toml",
+                include_bytes!("../builtins/rush-light/themes/rush-light-ui.toml"),
+            ),
+            (
+                "themes/rush-light-script.toml",
+                include_bytes!("../builtins/rush-light/themes/rush-light-script.toml"),
             ),
         ],
         default_enabled: true,
@@ -338,6 +369,17 @@ mod tests {
                 assert!(!pack.snippets.is_empty());
             }
         }
+    }
+
+    #[test]
+    fn rush_themes_register_cleanly() {
+        let reg = AddonRegistry::discover(&DiscoveryConfig::builtins_only());
+        let dark = &reg.find_ui_theme(RUSH_DARK_THEME_ID).expect("rush dark").theme;
+        assert_eq!(dark.appearance, Appearance::Dark);
+        let light = &reg.find_ui_theme(RUSH_LIGHT_THEME_ID).expect("rush light").theme;
+        assert_eq!(light.appearance, Appearance::Light);
+        assert!(reg.find_script_theme(RUSH_DARK_THEME_ID).is_some());
+        assert!(reg.find_script_theme(RUSH_LIGHT_THEME_ID).is_some());
     }
 
     #[test]

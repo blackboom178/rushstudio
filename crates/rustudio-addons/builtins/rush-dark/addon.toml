@@ -1,0 +1,12 @@
+schema = 1
+id = "rushverse.rush-dark"
+name = "RushStudio Dark"
+version = "1.0.0"
+author = "Rushverse"
+description = "RushStudio's default theme: deep navy surfaces, violet accent, high-contrast text. Provisional Rushverse palette (replace with official brand colors when supplied)."
+min_rustudio = "0.8.0"
+platforms = ["desktop", "web"]
+
+[contributes]
+ui_themes = ["themes/rush-dark-ui.toml"]
+script_themes = ["themes/rush-dark-script.toml"]

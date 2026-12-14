@@ -266,6 +266,8 @@ pub(super) enum Do {
     Account,
     Settings,
     Copy(String),
+    /// RushStudio home hero / template section.
+    Rush(crate::rush::home::HeroOut),
 }
 
 const CARD_W: f32 = 176.0;
@@ -1085,6 +1087,23 @@ impl Editor {
                 Do::Account => self.game.account.open = !self.game.account.open,
                 Do::Settings => self.ui.studio_settings.open = !self.ui.studio_settings.open,
                 Do::Copy(s) => ctx.copy_text(s),
+                Do::Rush(out) => {
+                    use crate::rush::home::HeroOut;
+                    match out {
+                        HeroOut::Rush(a) => self.rush_home_action(&ctx, a),
+                        HeroOut::OpenFile(p) => {
+                            self.start.open_error = None;
+                            self.start.open_log_cursor = Some(self.game.log.len());
+                            self.request(PendingAction::Open(p));
+                        }
+                        HeroOut::OpenFolder => {
+                            self.start.open_error = None;
+                            self.start.open_log_cursor = Some(self.game.log.len());
+                            self.request(PendingAction::OpenFolder);
+                        }
+                        HeroOut::BrowseTemplates => self.start.mobile_tab = MobileTab::Templates,
+                    }
+                }
             }
         }
         if self.game.doc.id != self.start.doc_id {
@@ -1196,7 +1215,7 @@ impl Editor {
             S,
             I("Send Debug Report…", "", "debug_report"),
             I("Debug Logging", "", "debug_logging"),
-            I("About Rustudio", "", "about"),
+            I("About RushStudio", "", "about"),
         ];
 
         let mut chosen = None;
@@ -1212,7 +1231,7 @@ impl Editor {
             if close {
                 chosen = Some("exit".into());
             }
-            crate::window_chrome::caption(ui, rect, "Rustudio");
+            crate::window_chrome::caption(ui, rect, "RushStudio");
         });
         match chosen.as_deref() {
             Some("new") => todo.push(Do::Template(self.start.default_template())),
@@ -1320,7 +1339,7 @@ impl Editor {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.add_space(10.0);
             crate::icons::logo(ui, 40.0);
-            ui.label(RichText::new("Rustudio").size(22.0).strong().color(theme::text()));
+            ui.label(RichText::new("RushStudio").size(22.0).strong().color(theme::text()));
         });
         ui.add_space(11.0);
         let btn_h = if touch { 38.0 } else { 34.0 };
@@ -1432,7 +1451,7 @@ impl Editor {
             let welcome = self.game.account.profile()
                 .filter(|p| self.game.account.signed_in() && !p.name.is_empty())
                 .map(|p| format!("Welcome, {}", p.name))
-                .unwrap_or_else(|| "Welcome to Rustudio".to_owned());
+                .unwrap_or_else(|| "Welcome to RushStudio".to_owned());
             let width = (ui.available_width() - 164.0).max(80.0);
             ui.allocate_ui_with_layout(Vec2::new(width, 32.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.add(egui::Label::new(RichText::new(welcome).size(26.0).strong().color(theme::text())).truncate());

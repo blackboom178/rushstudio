@@ -1,0 +1,43 @@
+# RushStudio design tokens (dark). Source of truth for these values:
+# src/rush/tokens.rs (`RUSH_DARK`). Keep both in sync.
+id = "rushverse.rush-dark"
+name = "RushStudio Dark"
+appearance = "dark"
+
+[colors]
+bg = "#0c0e14"
+panel = "#141720"
+panel_alt = "#1c202b"
+panel_dark = "#10131a"
+menu_bar = "#0c0e14"
+active_tab = "#252a3a"
+divider = "#2a2e3b"
+text = "#f5f5f7"
+text_dim = "#9ca3af"
+accent = "#7955ff"
+select = "#8b6cff"
+select_bg = "#2a2350"
+hover_bg = "#1c202b"
+hover_3d = "#c4b5fd"
+faint_bg = "#11141c"
+info = "#a78bfa"
+warn = "#f59e0b"
+error = "#ef4444"
+success = "#22c55e"
+selection_text = "#ffffff"
+device_bar_bg = "#0c0e14"
+device_pill_bg = "#1c202b"
+device_pill_open_bg = "#ececf1"
+device_frame_body = "#000000"
+device_frame_body_grey = "#0b0b0e"
+device_side_button = "#2a2e3b"
+device_bezel_feature = "#1a1d26"
+device_chip_bg = "#252a3a"
+
+[metrics]
+corner_radius_window = 8
+corner_radius_widget = 6
+item_spacing = [6.0, 4.0]
+button_padding = [8.0, 3.0]
+tab_bar_height = 26.0
+dock_separator_width = 2.0

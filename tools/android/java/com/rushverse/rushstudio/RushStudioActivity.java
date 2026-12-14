@@ -1,4 +1,4 @@
-package io.github.rippelz.rustudio;
+package com.rushverse.rushstudio;
 
 import android.app.ActivityManager;
 import android.app.AlertDialog;
@@ -66,12 +66,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class RustudioActivity extends NativeActivity {
-    private static final String TAG = "RustudioActivity";
+public class RushStudioActivity extends NativeActivity {
+    private static final String TAG = "RushStudioActivity";
     private static final int REQ_FILE_DIALOG = 41001;
     private static final int REQ_FOLDER_DIALOG = 41002;
     private static final int REQ_SAVE_DIALOG = 41003;
-    private static final String ACTION_INSTALL_STATUS = "io.github.rippelz.rustudio.ACTION_INSTALL_STATUS";
+    private static final String ACTION_INSTALL_STATUS = "com.rushverse.rushstudio.ACTION_INSTALL_STATUS";
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
@@ -181,7 +181,7 @@ public class RustudioActivity extends NativeActivity {
                 return;
             }
             try {
-                captureView = new View(RustudioActivity.this);
+                captureView = new View(RushStudioActivity.this);
                 captureView.setBackgroundColor(0);
                 captureView.setFocusable(true);
                 captureView.setFocusableInTouchMode(true);
@@ -687,7 +687,7 @@ public class RustudioActivity extends NativeActivity {
                 return;
             }
             try {
-                imeView = new ImeBridgeView(RustudioActivity.this, imeQueue);
+                imeView = new ImeBridgeView(RushStudioActivity.this, imeQueue);
                 ViewGroup.LayoutParams lp = new ViewGroup.LayoutParams(1, 1);
                 addContentView(imeView, lp);
             } catch (Throwable t) {
@@ -1776,7 +1776,7 @@ public class RustudioActivity extends NativeActivity {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Rustudio", text != null ? text : ""));
+                    cm.setPrimaryClip(ClipData.newPlainText("RushStudio", text != null ? text : ""));
                 }
             } catch (Exception ignored) {
             }
@@ -1839,7 +1839,7 @@ public class RustudioActivity extends NativeActivity {
                 Intent view = new Intent(Intent.ACTION_VIEW, uri);
                 if (isWeb) {
                     // Use Chrome Custom Tabs protocol extras (no AndroidX dependency) so
-                    // Quick Sign-In stays in Rustudio's task stack without backgrounding.
+                    // Quick Sign-In stays in RushStudio's task stack without backgrounding.
                     Bundle extras = new Bundle();
                     extras.putBinder("android.support.customtabs.extra.SESSION", null);
                     view.putExtras(extras);
@@ -1889,7 +1889,7 @@ public class RustudioActivity extends NativeActivity {
         runOnUiThread(() -> {
             try {
                 new AlertDialog.Builder(this)
-                    .setTitle(title != null ? title : "Rustudio")
+                    .setTitle(title != null ? title : "RushStudio")
                     .setMessage(body != null ? body : "")
                     .setPositiveButton("OK", null)
                     .show();
@@ -2106,7 +2106,7 @@ public class RustudioActivity extends NativeActivity {
         }
         runOnUiThread(() -> {
             try {
-                Toast.makeText(RustudioActivity.this, message, Toast.LENGTH_LONG).show();
+                Toast.makeText(RushStudioActivity.this, message, Toast.LENGTH_LONG).show();
             } catch (Exception e) {
                 Log.w(TAG, "showToast failed", e);
             }
@@ -2622,7 +2622,7 @@ public class RustudioActivity extends NativeActivity {
                     }
                     session.fsync(out);
                 }
-                Intent callbackIntent = new Intent(this, RustudioActivity.class);
+                Intent callbackIntent = new Intent(this, RushStudioActivity.class);
                 callbackIntent.setAction(ACTION_INSTALL_STATUS);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

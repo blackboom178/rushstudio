@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.rippelz.rustudio"
+    package="com.rushverse.rushstudio"
     android:versionCode="@VERSION_CODE@"
     android:versionName="@VERSION_NAME@">
 
@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -21,7 +20,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="Rustudio"
+        android:label="RushStudio"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:hasCode="true"
@@ -32,8 +31,8 @@
         android:allowBackup="true">
 
         <activity
-            android:name="io.github.rippelz.rustudio.RustudioActivity"
-            android:label="Rustudio"
+            android:name="com.rushverse.rushstudio.RushStudioActivity"
+            android:label="RushStudio"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="fullUser"
@@ -74,13 +73,13 @@
         </activity>
 
         <service
-            android:name="io.github.rippelz.rustudio.KeepAliveService"
+            android:name="com.rushverse.rushstudio.KeepAliveService"
             android:exported="false"
             android:stopWithTask="true"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the active Rustudio 3D editor session, unsaved place state, and Team Create connection alive while switching between apps." />
+                android:value="Keeps the active RushStudio 3D editor session, unsaved place state, and Team Create connection alive while switching between apps." />
         </service>
     </application>
 </manifest>

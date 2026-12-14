@@ -93,7 +93,8 @@ pub enum OptKind {
 }
 
 /// Default UI theme addon id (`rustudio.studio-dark`).
-pub const DEFAULT_UI_THEME: &str = "rustudio.studio-dark";
+/// RushStudio ships its own default theme (Rushverse palette); Studio Dark stays available.
+pub const DEFAULT_UI_THEME: &str = "rushverse.rush-dark";
 /// Default script theme id (`studio-settings` = use Studio Settings colors).
 pub const DEFAULT_SCRIPT_THEME: &str = "studio-settings";
 /// Default icon pack id (`default` = bundled Tabler icons).

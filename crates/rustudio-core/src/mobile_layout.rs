@@ -112,6 +112,8 @@ pub enum MobileAction {
     DrawerRigs,
     DrawerProfiler,
     DrawerController,
+    /// RushStudio: Rush Behaviors panel (visual gameplay blocks).
+    DrawerBehaviors,
     // View / workflow / file
     AvatarSettings,
     DeviceSimulator,
@@ -177,6 +179,7 @@ impl MobileAction {
         Self::DrawerRigs,
         Self::DrawerProfiler,
         Self::DrawerController,
+        Self::DrawerBehaviors,
         Self::AvatarSettings,
         Self::DeviceSimulator,
         Self::ManagePlugins,
@@ -241,6 +244,7 @@ impl MobileAction {
             Self::DrawerRigs => "Rig Builder",
             Self::DrawerProfiler => "MicroProfiler",
             Self::DrawerController => "Controller Emulator",
+            Self::DrawerBehaviors => "Rush Behaviors",
             Self::AvatarSettings => "Avatar Settings",
             Self::DeviceSimulator => "Device Simulator",
             Self::ManagePlugins => "Manage Plugins",
@@ -287,6 +291,7 @@ impl MobileAction {
             Self::DrawerRigs => "Rigs",
             Self::DrawerProfiler => "Perf",
             Self::DrawerController => "Gamepad",
+            Self::DrawerBehaviors => "Behaviors",
             Self::AvatarSettings => "Avatar",
             Self::DeviceSimulator => "Device",
             Self::ManagePlugins => "Manage",
@@ -352,6 +357,7 @@ impl MobileAction {
             Self::DrawerRigs => "user-plus",
             Self::DrawerProfiler => "activity",
             Self::DrawerController => "rs-virtual-controller",
+            Self::DrawerBehaviors => "bolt",
             Self::AvatarSettings => "user",
             Self::DeviceSimulator => "device-mobile",
             Self::ManagePlugins => "plug",
@@ -412,7 +418,8 @@ impl MobileAction {
             | Self::DrawerAssistant
             | Self::DrawerRigs
             | Self::DrawerProfiler
-            | Self::DrawerController => "Panels",
+            | Self::DrawerController
+            | Self::DrawerBehaviors => "Panels",
             Self::Focus | Self::ToggleFlyPad | Self::ToggleGrid => "Camera",
             Self::Menu
             | Self::Account
@@ -810,7 +817,7 @@ impl MobileLayoutConfig {
         Self {
             version: SCHEMA_VERSION,
             name: "Default (Ergonomic)".into(),
-            author: "Rustudio".into(),
+            author: "RushStudio".into(),
             haptics_enabled: true,
             double_tap_focus: true,
             long_press_menu: true,

@@ -710,11 +710,15 @@ impl Editor {
             ui.vertical_centered(|ui| {
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new("Quick 6-digit code in your browser — no password typed in Rustudio.")
+                    RichText::new("Quick 6-digit code in your browser — no password typed in RushStudio.")
                         .size(11.5)
                         .color(theme::text_dim()),
                 );
                 ui.add_space(6.0);
+                if !rustudio_core::branding::ALLOW_COOKIE_PASTE {
+                    *show_cookie = false;
+                    return;
+                }
                 let toggle_txt = if *show_cookie {
                     "Hide cookie sign-in"
                 } else {

@@ -55,7 +55,7 @@ def compile_bridge(build):
         "5",
         "-parse-as-library",
         "-module-name",
-        "Rustudio",
+        "RushStudio",
         "-O",
         "-c",
         source,
@@ -107,7 +107,7 @@ def link(app, sdk_version, bridge):
         "-rpath",
         "@executable_path/Frameworks",
         "-o",
-        app / "Rustudio",
+        app / "RushStudio",
         main,
         bridge,
         RUST_LIBRARY,
@@ -137,7 +137,7 @@ def compile_icons(stage, app):
     (icons / "Contents.json").write_text(json.dumps(info))
     run(
         "magick",
-        ROOT / "assets/icons/rustudio-1024.png",
+        ROOT / "assets/icons/rushstudio-1024.png",
         "-background",
         "#1c1d22",
         "-alpha",
@@ -171,7 +171,7 @@ def compile_icons(stage, app):
 
 def archive(stage, app, output):
     # Require MH_EXECUTE for ARM64, LC_BUILD_VERSION for physical iOS and LC_MAIN.
-    data = (app / "Rustudio").read_bytes()
+    data = (app / "RushStudio").read_bytes()
     magic, cpu, _, kind, count = struct.unpack_from("<5I", data)
     commands = {}
     pos = 32
@@ -195,9 +195,9 @@ def archive(stage, app, output):
             if path.is_file():
                 ipa.write(path, path.relative_to(stage))
     with zipfile.ZipFile(tmp) as ipa:
-        prefix = "Payload/Rustudio.app/"
+        prefix = "Payload/RushStudio.app/"
         if ipa.testzip() or not (
-            ipa.getinfo(prefix + "Rustudio").external_attr >> 16 & 0o111
+            ipa.getinfo(prefix + "RushStudio").external_attr >> 16 & 0o111
         ):
             raise ValueError("Corrupt IPA or missing executable permissions")
         for name in ("Info.plist", "Assets.car", "api-dump.json"):
@@ -218,20 +218,20 @@ def xtool_project(stage, app, info, output):
     files = sorted(
         p.relative_to(app)
         for p in app.rglob("*")
-        if p.is_file() and p not in (app / "Info.plist", app / "Rustudio")
+        if p.is_file() and p not in (app / "Info.plist", app / "RushStudio")
     )
     resources = sorted({p.parts[0] for p in files})
     manifest = {
         "schemaVersion": 1,
-        "name": "Rustudio",
+        "name": "RushStudio",
         "bundleIdentifier": info["CFBundleIdentifier"],
         "deploymentTarget": "16.0",
         "shortVersion": info["CFBundleShortVersionString"],
         "buildVersion": info["CFBundleVersion"],
-        "executableTarget": "Rustudio",
+        "executableTarget": "RushStudio",
         "targets": [
             {
-                "name": "Rustudio",
+                "name": "RushStudio",
                 "sources": sources,
                 "swiftFlags": ["-swift-version", "5"],
                 "parseAsLibrary": True,
@@ -298,16 +298,16 @@ def main():
     bridge = compile_bridge(build)
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         stage = Path(tmp)
-        app = stage / "Payload/Rustudio.app"
+        app = stage / "Payload/RushStudio.app"
         app.mkdir(parents=True)
         link(app, sdk_version, bridge)
         info = plistlib.loads((IOS / "Info.plist").read_bytes())
         # Use the system launch screen instead of requiring Xcode's storyboard compiler.
         info.pop("UILaunchStoryboardName", None)
         info.update(
-            CFBundleExecutable="Rustudio",
-            CFBundleName="Rustudio",
-            CFBundleIdentifier=os.getenv("IOS_BUNDLE_ID", "io.github.rippelz.rustudio"),
+            CFBundleExecutable="RushStudio",
+            CFBundleName="RushStudio",
+            CFBundleIdentifier=os.getenv("IOS_BUNDLE_ID", "com.rushverse.rushstudio"),
             CFBundleShortVersionString=re.split("[-+]", version)[0],
             CFBundleVersion=os.getenv("IOS_BUILD_NUMBER", "1"),
             UIDeviceFamily=[1, 2],
@@ -330,9 +330,9 @@ def main():
         shutil.copyfile(ROOT / "api-dump.json", app / "api-dump.json")
         if (ROOT / "plugins").is_dir():
             shutil.copytree(ROOT / "plugins", app / "plugins", symlinks=True)
-        archive(stage, app, OUT / f"Rustudio-{version}-ios-arm64-unsigned.ipa")
+        archive(stage, app, OUT / f"RushStudio-{version}-ios-arm64-unsigned.ipa")
         if "--xtool-mobile" in sys.argv[2:]:
-            xtool_project(stage, app, info, OUT / f"Rustudio-{version}-xtool-mobile.zip")
+            xtool_project(stage, app, info, OUT / f"RushStudio-{version}-xtool-mobile.zip")
 
 
 if __name__ == "__main__":

@@ -459,6 +459,8 @@ pub struct Editor {
     pub switch_to_viewport: bool,
     /// Opt-in customizable touch-first Mobile Studio UI & Edit fly pad.
     pub mobile_ui: crate::mobile_ui::MobileUiState,
+    /// RushStudio state: Easy/Pro mode, Rush Behaviors panel, onboarding, Academy.
+    pub rush: crate::rush::RushState,
     /// Draggable, resizable on-screen Virtual Mouse touchpad overlay.
     pub virtual_mouse: crate::virtual_mouse::VirtualMousePad,
     /// In-flight yielding Command Bar evaluations `(play_side, eval_id)`.
@@ -937,6 +939,7 @@ impl RustudioApp {
             bytecode_panel: Default::default(),
             switch_to_viewport: false,
             mobile_ui: crate::mobile_ui::MobileUiState::default(),
+            rush: crate::rush::RushState::default(),
             virtual_mouse: crate::virtual_mouse::VirtualMousePad::new(),
             command_evals: Vec::new(),
             command_eval_seq: 0,
@@ -948,7 +951,7 @@ impl RustudioApp {
         });
         ed.init_native_plugin_suite();
         ed.info(format!(
-            "rustudio {} ready. Reflection database has {} classes.",
+            "RushStudio {} ready. Reflection database has {} classes.",
             env!("CARGO_PKG_VERSION"),
             doc::db().classes.len()
         ));
@@ -1088,6 +1091,10 @@ impl RustudioApp {
             ed.show_start_page();
             let page = std::env::var("RUSTUDIO_START_PAGE").unwrap_or_default();
             ed.start.open_page(&page);
+            // RushStudio first-run introduction (skippable, shown once).
+            if crate::rush::onboarding::should_show() && (!forced || std::env::var_os("RUSTUDIO_RUSH_ONBOARDING").is_some()) {
+                ed.rush.onboarding.open();
+            }
             #[cfg(any(target_os = "android", target_os = "ios"))]
             if !forced && !rustudio_core::rustudio_settings::setup_done() {
                 #[cfg(target_os = "android")]
@@ -6359,6 +6366,7 @@ impl RustudioApp {
             ed.confirm_ui(&ctx);
             ed.autosave_windows(&ctx);
             ed.about_ui(&ctx);
+            ed.rush_overlays(&ctx);
             if ed.plugin_store.ui.open {
                 ed.plugin_manager_ui(&ctx);
             }
@@ -6412,6 +6420,7 @@ impl RustudioApp {
             ed.insert_popup_ui(&ctx);
             ed.script_global_find_ui(&ctx);
             ed.about_ui(&ctx);
+            ed.rush_overlays(&ctx);
             ed.avatar_settings_window(&ctx);
             ed.debug_report_ui(&ctx);
             ed.plugins_ui(&ctx);
@@ -6818,6 +6827,7 @@ impl RustudioApp {
         ed.insert_popup_ui(&ctx);
         ed.script_global_find_ui(&ctx);
         ed.about_ui(&ctx);
+            ed.rush_overlays(&ctx);
         ed.avatar_settings_window(&ctx);
         ed.debug_report_ui(&ctx);
         ed.plugins_ui(&ctx);

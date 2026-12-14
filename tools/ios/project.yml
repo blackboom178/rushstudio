@@ -1,12 +1,12 @@
-name: Rustudio
+name: RushStudio
 options:
-  bundleIdPrefix: io.github.rippelz
+  bundleIdPrefix: com.rushverse
   deploymentTarget:
     iOS: "15.0"
   createIntermediateGroups: true
 
 targets:
-  Rustudio:
+  RushStudio:
     type: application
     platform: iOS
     deploymentTarget: "15.0"
@@ -24,8 +24,8 @@ targets:
       base:
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        PRODUCT_NAME: Rustudio
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.rippelz.rustudio
+        PRODUCT_NAME: RushStudio
+        PRODUCT_BUNDLE_IDENTIFIER: com.rushverse.rushstudio
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

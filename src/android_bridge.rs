@@ -356,7 +356,7 @@ pub fn track_ios_ime_telemetry(ctx: &eframe::egui::Context) {
 }
 
 /// Edge-triggered, debounced Android soft-keyboard controller backed by
-/// `RustudioActivity`'s `ImeBridgeView`. Shares state with `show_keyboard_now`
+/// `RushStudioActivity`'s `ImeBridgeView`. Shares state with `show_keyboard_now`
 /// and `hide_keyboard_now` so manual show/hide calls never desync debounce
 /// tracking, and syncs user-initiated keyboard dismissal back to egui focus.
 #[cfg(target_os = "android")]

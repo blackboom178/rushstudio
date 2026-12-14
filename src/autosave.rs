@@ -1276,11 +1276,11 @@ impl Editor {
                                                 recover_disabled_tip: if entry.is_current_session {
                                                     "This is the auto-save for the currently open place"
                                                 } else {
-                                                    "In use by another running Rustudio window"
+                                                    "In use by another running RushStudio window"
                                                 },
                                                 delete_label: "Remove",
                                                 delete_tip: if locked {
-                                                    "In use by another running Rustudio window"
+                                                    "In use by another running RushStudio window"
                                                 } else {
                                                     "Delete auto-save file"
                                                 },

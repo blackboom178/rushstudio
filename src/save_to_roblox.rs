@@ -1523,7 +1523,7 @@ mod tests {
             &api,
             &crate::anim_editor::publish::PublishRequest {
                 title: "rustudio_live_anim".into(),
-                description: "Live test animation from Rustudio".into(),
+                description: "Live test animation from RushStudio".into(),
                 group_id: None,
                 overwrite_asset_id: None,
                 rbxm_bytes: anim_bytes.clone(),
@@ -1535,7 +1535,7 @@ mod tests {
             &api,
             &crate::anim_editor::publish::PublishRequest {
                 title: "rustudio_live_anim".into(),
-                description: "Live test animation v2 from Rustudio".into(),
+                description: "Live test animation v2 from RushStudio".into(),
                 group_id: None,
                 overwrite_asset_id: Some(anim_created.asset_id),
                 rbxm_bytes: anim_bytes,
@@ -1555,7 +1555,7 @@ mod tests {
             &UploadJob {
                 kind: SaveAssetKind::Model,
                 title: "rustudio_live_model".into(),
-                description: "Live test model from Rustudio".into(),
+                description: "Live test model from RushStudio".into(),
                 group_id: None,
                 overwrite_asset_id: None,
                 rbxm_bytes: model_bytes.clone(),
@@ -1568,7 +1568,7 @@ mod tests {
             &UploadJob {
                 kind: SaveAssetKind::Model,
                 title: "rustudio_live_model".into(),
-                description: "Live test model v2 from Rustudio".into(),
+                description: "Live test model v2 from RushStudio".into(),
                 group_id: None,
                 overwrite_asset_id: Some(model_created.asset_id),
                 rbxm_bytes: model_bytes,
