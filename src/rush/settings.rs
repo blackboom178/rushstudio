@@ -573,7 +573,7 @@ impl Editor {
         let (r, _) = ui.allocate_exact_size(vec2(w, 150.0), Sense::hover());
         crate::icons::paint_logo(ui.painter(), Rect::from_center_size(pos2(r.center().x, r.top() + 46.0), vec2(84.0, 84.0)));
         kit::text(ui.painter(), pos2(r.center().x, r.top() + 108.0), Align2::CENTER_CENTER, b::PRODUCT_NAME, t::TYPE_TITLE, W::Bold, t::text());
-        kit::text(ui.painter(), pos2(r.center().x, r.top() + 131.0), Align2::CENTER_CENTER, &format!("Version {} by {}", env!("CARGO_PKG_VERSION"), b::BRAND), t::TYPE_LABEL, W::Regular, t::text_dim());
+        kit::text(ui.painter(), pos2(r.center().x, r.top() + 131.0), Align2::CENTER_CENTER, &format!("Version {} (build {}) by {}", env!("CARGO_PKG_VERSION"), include_str!("../../tools/android/.build-number").trim(), b::BRAND), t::TYPE_LABEL, W::Regular, t::text_dim());
         ui.add_space(20.0);
         kit::group(ui, "", b::DISCLAIMER, |ui| {
             if kit::row(ui, None, "Built on Rustudio", "Open source, GPL-3.0", Trail::Chevron, false).clicked() {
