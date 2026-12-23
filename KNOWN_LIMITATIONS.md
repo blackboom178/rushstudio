@@ -6,7 +6,8 @@ matter for a public release.
 ## Release blockers
 
 1. **Not yet tested on a physical phone or tablet.** All verification so far
-   ran on Linux desktop with a software GPU (see TEST_REPORT.md). Touch
+   ran on Linux with a software GPU and on a slow Android emulator (see
+   TEST_REPORT.md). Touch
    feel, performance on budget devices, IME behaviour and the Android/iOS
    lifecycle with the RushStudio changes still need a device pass (use the
    checklist in TEST_REPORT.md).

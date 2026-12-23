@@ -1,7 +1,8 @@
 # Test report
 
 Date: 2026-12-23 · RushStudio 0.11.2-rush.3 · Machine: Linux x86_64, 4 vCPU,
-16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb).
+16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
+11 emulator without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 Nothing has run on a physical phone or tablet (see "Not tested").
@@ -59,7 +60,27 @@ Used with a mouse and keyboard in phone-sized windows (430×900, 360×740 and
 
 ## 4. Android
 
-@ANDROID@
+| Check | Result |
+|---|---|
+| arm64 app built, aligned and signed, checked with `aapt2` and `apksigner` | ✅ |
+| x86_64 build of the same source on Google's Android 11 emulator (software only, OpenGL ES 3.0): install, first start, welcome pages | ✅ |
+| Home, Projects and Templates drawn correctly | ✅ |
+| Creating Racing from its template; it is saved and listed | ✅ |
+| The editor turns the phone sideways; Back returns Home and turns it upright | ✅ |
+| Leaving with the Home button and coming back | ✅ |
+| Drawing with Vulkan on the emulator | ❌ crashed at start: the emulator could not map graphics memory. So the way most phones draw has **not** been tested on Android |
+| Starting again after that crash | ✅ switched to OpenGL by itself |
+| The editor's 3D view on the emulator (OpenGL) | ❌ purple, with almost nothing visible |
+
+The same scene and controls draw correctly on Linux with Vulkan, desktop
+OpenGL 4.5 and OpenGL ES 3.0 (Mesa), so the purple view looks like a fault of
+the emulator's old driver. That is a conclusion from comparing drivers, not a
+proof. A black screen caused by blurred bars on the same driver was fixed by
+drawing solid bars on OpenGL.
+
+After the emulator run two small drawing changes were made (fully opaque bars
+on OpenGL, the width of the name field). The arm64 app itself cannot run on
+this machine; it has never been started.
 
 ## 5. Not tested
 
