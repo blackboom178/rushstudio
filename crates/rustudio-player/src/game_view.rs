@@ -3175,6 +3175,11 @@ impl Game {
     }
 
     fn quality_profile(&self) -> Option<rustudio_render::quality::Profile> {
+        // "Lighter graphics: On" is the lightest picture there is, whatever
+        // else is chosen (a game's own quality slider included).
+        if rustudio_core::rustudio_settings::performance_value("lighter") == "on" {
+            return Some(rustudio_render::quality::Profile::at(1));
+        }
         let mut prof = if self.is_playing() {
             if let Some(level) = rustudio_engine::gui::share().saved_quality {
                 Some(match level {
@@ -3306,10 +3311,7 @@ impl Game {
             }
             None => rect,
         };
-        let scale = rustudio_core::rustudio_settings::performance_value("resolution")
-            .parse::<f32>()
-            .unwrap_or(100.0)
-            / 100.0;
+        let scale = rustudio_core::rustudio_settings::render_scale();
         let res_scale = if bg_server { (scale * 0.75).clamp(0.5, 0.75) } else { scale };
         size = size.map(|n| (n as f32 * res_scale).round().max(1.0) as u32);
         let (globals, postfx, lights, shadows, sun_cascades) = {
@@ -3930,7 +3932,7 @@ impl LightingState {
             let cadence = if cfg!(target_arch = "wasm32") { 0.25 } else { 0.0 };
             want(cadence - local_since);
         }
-        if self.lightocc_dirty {
+        if self.lightocc_dirty && !self.lightocc_unused {
             let occ_since = self
                 .lightocc_at
                 .map(|t| rustudio_core::sim_clock::since(t).as_secs_f32())
@@ -4056,6 +4058,8 @@ pub struct LightingState {
     lightocc_shown: Option<([i32; 3], f32)>,
     lightocc_at: Option<rustudio_core::time::Instant>,
     lightocc_dirty: bool,
+    /// No light needs the grid (Soft lighting, or none that casts shadows).
+    lightocc_unused: bool,
     lightocc_job: Option<std::sync::mpsc::Receiver<rustudio_render::lightocc::OccGrid>>,
     /// Lights drawn last frame (for the self-test and bench).
     pub drawn_lights: usize,
@@ -4789,7 +4793,10 @@ impl Game {
     /// last one (with its own origin) until the new one arrives. Returns its
     /// globals entry (w 0 = no grid yet, or no shadowed light to block).
     fn sync_lightocc(&mut self, lights: &[rustudio_render::render::LightRaw]) -> [f32; 4] {
-        if rustudio_render::lighting::soft_style(&self.doc) || !lights.iter().any(|l| l.extra[2] > 0.5) {
+        // (nothing reads the grid now, so being out of date is no reason to
+        // draw another frame: see lightgrid_repaint_delay)
+        self.lighting.lightocc_unused = rustudio_render::lighting::soft_style(&self.doc) || !lights.iter().any(|l| l.extra[2] > 0.5);
+        if self.lighting.lightocc_unused {
             return [0.0; 4];
         }
         let st = &mut self.lighting;
@@ -5078,7 +5085,10 @@ impl Game {
         }
         if sync_grids {
             fl.globals.lightgrid = self.sync_lightgrid(&lights, fl.sun_true, grid_sun, voxel_lights);
-            fl.globals.lightocc = if voxel_lights { [0.0; 4] } else {
+            fl.globals.lightocc = if voxel_lights {
+                self.lighting.lightocc_unused = true;
+                [0.0; 4]
+            } else {
                 let _s = rustudio_core::bench::scope("lt_occ");
                 self.sync_lightocc(&lights)
             };
@@ -6167,10 +6177,7 @@ impl Game {
                 ctx.native_pixels_per_point().unwrap_or_else(|| ctx.pixels_per_point()),
                 mobile_render_dpr_cap(),
             );
-            let scale = rustudio_core::rustudio_settings::performance_value("resolution")
-                .parse::<f32>()
-                .unwrap_or(100.0)
-                / 100.0;
+            let scale = rustudio_core::rustudio_settings::render_scale();
             let res_scale = if hi_q { scale } else { (scale * 0.75).clamp(0.5, 0.75) };
             let size = [
                 (rect.width() * ppp * res_scale).round().max(1.0) as u32,

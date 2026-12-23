@@ -432,6 +432,8 @@ impl Editor {
                     ui.add_space(30.0);
                     self.rush_next_lesson(ui);
                     ui.add_space(28.0);
+                    rush_support_card(ui);
+                    ui.add_space(22.0);
                     kit::label(ui, rustudio_core::branding::DISCLAIMER, t::TYPE_CAPTION, W::Regular, t::text_dim());
                     ui.add_space(room.bottom);
                 });
@@ -1337,4 +1339,26 @@ fn search_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) {
 
 pub(crate) fn intro_seen() -> bool {
     onboarding::done()
+}
+
+/// The last thing on Home, for whoever scrolls that far: where Rushverse is.
+fn rush_support_card(ui: &mut Ui) {
+    let w = ui.available_width();
+    let (r, _) = ui.allocate_exact_size(vec2(w, 64.0), Sense::hover());
+    ui.painter().rect_filled(r, t::radius(18), t::surface());
+    ui.painter().rect_stroke(r, t::radius(18), Stroke::new(0.75, t::border()), StrokeKind::Inside);
+    kit::text_in(ui.painter(), pos2(r.left() + 16.0, r.center().y - 9.0), Align2::LEFT_CENTER, "Support Rushverse", t::TYPE_BODY, W::Semibold, t::text(), w - 140.0);
+    kit::text_in(ui.painter(), pos2(r.left() + 16.0, r.center().y + 10.0), Align2::LEFT_CENTER, "Follow along, if you like", t::TYPE_LABEL, W::Regular, t::text_dim(), w - 140.0);
+    for (i, (name, _, icon, color, url)) in crate::rush::settings::PLACES.into_iter().rev().enumerate() {
+        let b = Rect::from_center_size(pos2(r.right() - 36.0 - i as f32 * 52.0, r.center().y), Vec2::splat(44.0));
+        let resp = ui.interact(b, Id::new(("rush_support", name)), Sense::click());
+        kit::paint_pressable(ui, b, &resp, &format!("Rushverse on {name}"), |ui, b, k| {
+            ui.painter().rect_filled(b.shrink(1.0), t::radius(13), kit::pressed_fill(t::elevated(), k));
+            let ink = if theme::is_dark() { t::text() } else { color };
+            ti::paint(ui.painter(), Rect::from_center_size(b.center(), Vec2::splat(22.0)), icon, ink);
+        });
+        if resp.clicked() {
+            crate::rush::settings::open_place(ui, url);
+        }
+    }
 }

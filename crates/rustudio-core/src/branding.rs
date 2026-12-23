@@ -28,6 +28,10 @@ pub const APP_ID: &str = "com.rushverse.rushstudio";
 /// The official Rushverse YouTube channel.
 pub const YOUTUBE_URL: &str = "https://www.youtube.com/channel/UC2CHfG5si-u3ONFhpgBTq6A";
 
+/// Rushverse on Instagram.
+pub const INSTAGRAM_URL: &str = "https://www.instagram.com/menneedaura";
+pub const INSTAGRAM_NAME: &str = "@menneedaura";
+
 /// The open-source project RushStudio is built on (GPL attribution).
 pub const UPSTREAM_NAME: &str = "Rustudio";
 pub const UPSTREAM_REPO: &str = "https://github.com/rustudio-org/rustudio";

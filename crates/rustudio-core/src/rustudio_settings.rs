@@ -314,6 +314,7 @@ impl BuiltinToolChoices {
 pub const OPTS: &[Opt] = &[
     Opt { key: "quality", cat: "Performance", label: "Graphics quality", desc: "Automatic adjusts the viewport quality level using recent frame times. Manual uses the settings below.", env: "RUSTUDIO_PERF_QUALITY", kind: OptKind::Choice(&[("manual", "Manual"), ("automatic", "Automatic")]) },
     Opt { key: "resolution", cat: "Performance", label: "3D resolution", desc: "Scales the 3D scene while keeping editor text sharp. The biggest saving on a weak graphics chip: 50% draws a quarter of the pixels.", env: "RUSTUDIO_PERF_RESOLUTION", kind: OptKind::Choice(&[("100", "100%"), ("75", "75%"), ("50", "50%"), ("33", "33%"), ("25", "25%")]) },
+    Opt { key: "lighter", cat: "Performance", label: "Lighter graphics", desc: "Automatic draws the 3D view at a lower resolution when the phone can't keep up even at the lowest quality, and sharper when it has power to spare. On always draws the lightest picture.", env: "RUSTUDIO_PERF_LIGHTER", kind: OptKind::Choice(&[("auto", "Automatic"), ("on", "On"), ("off", "Off")]) },
     Opt { key: "detail", cat: "Performance", label: "Shading detail", desc: "Medium drops sky reflections and extra lighting work; Low also drops material maps, the light grid, local lights and multisample anti-aliasing (as Studio's lower quality levels do), keeping sun, shadow and ambient. The biggest saving on a weak graphics chip.", env: "RUSTUDIO_PERF_DETAIL", kind: OptKind::Choice(&[("high", "High"), ("medium", "Medium"), ("low", "Low")]) },
     Opt { key: "ssao", cat: "Performance", label: "Ambient occlusion", desc: "Darkens creases and corners. Off skips the screen-space pass, which costs several milliseconds a frame on a weak graphics chip.", env: "RUSTUDIO_PERF_SSAO", kind: OptKind::Choice(&[("on", "On"), ("off", "Off")]) },
     Opt { key: "shadows", cat: "Performance", label: "Shadow quality", desc: "Reduced draws smaller sun shadow tiles. Off also disables local light shadows.", env: "RUSTUDIO_PERF_SHADOWS", kind: OptKind::Choice(&[("full", "Full"), ("reduced", "Reduced"), ("off", "Off")]) },
@@ -1365,6 +1366,34 @@ pub fn performance_value(key: &str) -> &'static str {
     let o = opt(key);
     let OptKind::Choice(items) = o.kind else { return "" };
     items.get(performance_choice(key)).map_or("", |(id, _)| *id)
+}
+
+/// How far Automatic has gone with the 3D view's resolution on this phone:
+/// 1 sharper than chosen, 0 as chosen, -1 and -2 lighter.
+static SHARPNESS_STEP: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(0);
+
+pub fn set_sharpness_step(step: i8) {
+    SHARPNESS_STEP.store(step.clamp(-2, 1), Ordering::Relaxed);
+}
+
+pub fn sharpness_step() -> i8 {
+    match performance_value("lighter") {
+        "on" => -2,
+        "auto" if performance_value("quality") == "automatic" => SHARPNESS_STEP.load(Ordering::Relaxed),
+        _ => 0,
+    }
+}
+
+/// The 3D view's resolution as a share of the screen's: the "3D resolution"
+/// choice, and what Automatic makes of it.
+pub fn render_scale() -> f32 {
+    let chosen = performance_value("resolution").parse::<f32>().unwrap_or(100.0) / 100.0;
+    match sharpness_step() {
+        1 => (chosen * 1.5).min(1.0),
+        -1 => chosen * 0.8,
+        -2 => chosen * 0.62,
+        _ => chosen,
+    }
 }
 
 pub fn shown(o: &Opt) -> Shown {

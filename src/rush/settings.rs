@@ -23,11 +23,12 @@ pub enum Cat {
     Graphics,
     Account,
     Storage,
+    Support,
     About,
 }
 
 impl Cat {
-    pub const ALL: [Cat; 8] = [Cat::General, Cat::Appearance, Cat::Editor, Cat::Touch, Cat::Graphics, Cat::Account, Cat::Storage, Cat::About];
+    pub const ALL: [Cat; 9] = [Cat::General, Cat::Appearance, Cat::Editor, Cat::Touch, Cat::Graphics, Cat::Account, Cat::Storage, Cat::Support, Cat::About];
 
     fn label(self) -> &'static str {
         match self {
@@ -38,6 +39,7 @@ impl Cat {
             Self::Graphics => "Graphics",
             Self::Account => "Account",
             Self::Storage => "Storage",
+            Self::Support => "Support Rushverse",
             Self::About => "About",
         }
     }
@@ -51,6 +53,7 @@ impl Cat {
             Self::Graphics => "Quality, shadows, frame rate",
             Self::Account => "Roblox sign-in",
             Self::Storage => "Projects, versions, downloads",
+            Self::Support => "YouTube and Instagram",
             Self::About => "Version, credits, licences",
         }
     }
@@ -64,6 +67,7 @@ impl Cat {
             Self::Graphics => ("device-desktop", Color32::from_rgb(196, 84, 36)),
             Self::Account => ("user", Color32::from_rgb(196, 56, 92)),
             Self::Storage => ("database", Color32::from_rgb(140, 102, 24)),
+            Self::Support => ("heart-filled", Color32::from_rgb(214, 52, 78)),
             Self::About => ("info-circle", Color32::from_rgb(98, 108, 126)),
         }
     }
@@ -235,6 +239,7 @@ impl Editor {
                 Cat::Graphics => self.rush_set_graphics(ui),
                 Cat::Account => self.rush_set_account(ui),
                 Cat::Storage => self.rush_set_storage(ui),
+                Cat::Support => rush_set_support(ui),
                 Cat::About => self.rush_set_about(ui),
             },
         );
@@ -441,6 +446,18 @@ impl Editor {
                 rs::set_choice("quality", if auto { "manual" } else { "automatic" }, "");
             }
         });
+        kit::group(ui, "", "For a phone that struggles. Automatic does this by itself when games run slowly, and makes the picture sharper when the phone has power to spare.", |ui| {
+            let rs::OptKind::Choice(items) = rs::opt("lighter").kind else { return };
+            let names: Vec<&str> = items.iter().map(|x| x.1).collect();
+            let now = match (rs::performance_value("lighter"), rs::sharpness_step()) {
+                ("auto", 1) => "Sharper on this phone",
+                ("auto", -2..=-1) => "Lighter on this phone",
+                _ => "Fewer pixels, simpler light",
+            };
+            if let Some(k) = self.rush_choice(ui, "lighter", "Lighter graphics", now, &names, rs::performance_choice("lighter"), true) {
+                rs::set_choice("lighter", items[k].0, "auto");
+            }
+        });
         let rows: [(&'static str, &str, &str); 7] = [
             ("resolution", "3D sharpness", "The biggest effect on speed"),
             ("detail", "Shading", ""),
@@ -559,9 +576,6 @@ impl Editor {
         kit::text(ui.painter(), pos2(r.center().x, r.top() + 131.0), Align2::CENTER_CENTER, &format!("Version {} by {}", env!("CARGO_PKG_VERSION"), b::BRAND), t::TYPE_LABEL, W::Regular, t::text_dim());
         ui.add_space(20.0);
         kit::group(ui, "", b::DISCLAIMER, |ui| {
-            if kit::row(ui, None, "Rushverse on YouTube", "", Trail::Chevron, false).clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(b::YOUTUBE_URL));
-            }
             if kit::row(ui, None, "Built on Rustudio", "Open source, GPL-3.0", Trail::Chevron, false).clicked() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(b::UPSTREAM_REPO));
             }
@@ -571,6 +585,30 @@ impl Editor {
         });
         kit::label(ui, b::ATTRIBUTION, t::TYPE_CAPTION, W::Regular, t::text_dim());
     }
+}
+
+/// Where Rushverse is. Following is all it asks: nothing is sold here.
+pub(crate) const PLACES: [(&str, &str, &str, Color32, &str); 2] = {
+    use rustudio_core::branding as b;
+    [
+        ("YouTube", "Videos from Rushverse", "brand-youtube-filled", Color32::from_rgb(214, 40, 40), b::YOUTUBE_URL),
+        ("Instagram", b::INSTAGRAM_NAME, "brand-instagram", Color32::from_rgb(196, 48, 128), b::INSTAGRAM_URL),
+    ]
+};
+
+pub(crate) fn open_place(ui: &Ui, url: &str) {
+    haptic(HapticKind::Tick);
+    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+}
+
+fn rush_set_support(ui: &mut Ui) {
+    kit::group(ui, "", "RushStudio is free. If it helps you, following Rushverse helps it grow. These open in their own app, or in your browser.", |ui| {
+        for (i, (name, sub, icon, color, url)) in PLACES.into_iter().enumerate() {
+            if kit::row(ui, Some((icon, color)), name, sub, Trail::Chevron, i + 1 == PLACES.len()).clicked() {
+                open_place(ui, url);
+            }
+        }
+    });
 }
 
 /// Removes downloaded Roblox files. Pictures of projects live elsewhere and

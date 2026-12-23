@@ -218,6 +218,15 @@ pub struct Automatic {
     last_up: bool,
     step_hill: [f32; 21],
     gpu_key: Option<String>,
+    /// The 3D view's resolution (rustudio_settings::set_sharpness_step): what
+    /// is left to give when the lowest level is still too slow, and what to
+    /// spend when the highest one leaves the phone idle.
+    sharp: i8,
+    /// Samples in a row that ask for the next step, down and up.
+    slow_run: u16,
+    spare_run: u16,
+    /// A step up that had to be taken back is not tried again.
+    sharp_max: i8,
 }
 
 const AUTO_QUALITY_KEY: &str = "auto_quality_level";
@@ -252,6 +261,10 @@ impl Default for Automatic {
             last_up: false,
             step_hill: [1.0; 21],
             gpu_key: None,
+            sharp: 0,
+            slow_run: 0,
+            spare_run: 0,
+            sharp_max: 1,
         }
     }
 }
@@ -272,9 +285,13 @@ impl Automatic {
                 if let Some(level) = saved_level.filter(|l| (1..=MAX_LEVEL).contains(l)) {
                     me.level = level.clamp(1, max_level);
                 }
+                if let Some(sharp) = saved.get("sharp").and_then(|v| v.as_i64()) {
+                    me.sharp = sharp.clamp(-2, 1) as i8;
+                }
             }
         }
         me.gpu_key = Some(gpu_name.to_owned());
+        rustudio_core::rustudio_settings::set_sharpness_step(me.sharp);
         me
     }
 
@@ -308,6 +325,9 @@ impl Automatic {
 
         let average = self.times.mean();
         self.averages.push(average);
+        if rustudio_core::rustudio_settings::mobile_ui() && self.sharpen_or_soften(average, self.render_times.mean()) {
+            return;
+        }
         let row = usize::from(self.level - 1);
         let render_average = self.render_times.mean();
         let render_bound = render_average > average * 0.625;
@@ -352,6 +372,58 @@ impl Automatic {
         }
     }
 
+    /// Moves the 3D view's resolution once the levels have nothing left to
+    /// give or take. Slowly: each change makes new render targets.
+    fn sharpen_or_soften(&mut self, average: f32, render: f32) -> bool {
+        if self.times.count < HISTORY {
+            return false;
+        }
+        let render_bound = render > average * 0.625;
+        let slow = render_bound && if self.sharp > 0 { average > 24.0 } else { average > 36.0 && self.level == 1 };
+        let spare = render < 9.0
+            && average < 21.0
+            && if self.sharp < 0 { self.level >= 5 } else { self.level >= max_auto_level() };
+        self.slow_run = if slow { self.slow_run + 1 } else { 0 };
+        self.spare_run = if spare { self.spare_run + 1 } else { 0 };
+        let next = if self.slow_run >= 40 {
+            if self.sharp > -2 {
+                self.sharp_max = self.sharp_max.min(self.sharp - 1).max(0);
+            }
+            self.sharp - 1
+        } else if self.spare_run >= 240 {
+            self.sharp + 1
+        } else {
+            return false;
+        };
+        let next = next.clamp(-2, self.sharp_max);
+        self.slow_run = 0;
+        self.spare_run = 0;
+        if next == self.sharp {
+            return false;
+        }
+        if std::env::var_os("RUSTUDIO_QUALITY_TRACE").is_some() {
+            eprintln!("3D sharpness {} -> {next} (frame {average:.1} ms, render {render:.1} ms, level {})", self.sharp, self.level);
+        }
+        self.sharp = next;
+        rustudio_core::rustudio_settings::set_sharpness_step(next);
+        self.times = History::default();
+        self.averages = History::default();
+        self.render_times = History::default();
+        self.over_budget = 0;
+        self.up_delay = self.up_delay.max(150);
+        self.save();
+        true
+    }
+
+    fn save(&self) {
+        if let Some(gpu) = self.gpu_key.as_deref() {
+            rustudio_core::rustudio_settings::set(
+                AUTO_QUALITY_KEY,
+                Some(serde_json::json!({ "gpu": gpu, "level": self.level, "sharp": self.sharp })),
+            );
+        }
+    }
+
     fn step(&mut self, up: bool, fast: bool) {
         let previous = self.level;
         if std::env::var_os("RUSTUDIO_QUALITY_TRACE").is_some() {
@@ -381,12 +453,7 @@ impl Automatic {
         }
         self.last_up = up;
         if self.level != previous {
-            if let Some(gpu) = self.gpu_key.as_deref() {
-                rustudio_core::rustudio_settings::set(
-                    AUTO_QUALITY_KEY,
-                    Some(serde_json::json!({ "gpu": gpu, "level": self.level })),
-                );
-            }
+            self.save();
         }
     }
 }
@@ -394,6 +461,33 @@ impl Automatic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_struggling_phone_draws_fewer_pixels_and_a_strong_one_more() {
+        let feed = |a: &mut Automatic, ms: f32, n: usize| {
+            for _ in 0..n {
+                a.times.push(ms);
+                a.render_times.push(ms);
+                a.sharpen_or_soften(a.times.mean(), a.render_times.mean());
+            }
+        };
+        let mut a = Automatic { level: 1, ..Automatic::default() };
+        feed(&mut a, 60.0, 30);
+        assert_eq!(a.sharp, 0, "not on a hiccup");
+        feed(&mut a, 60.0, 60);
+        assert_eq!(a.sharp, -1);
+        feed(&mut a, 60.0, 400);
+        assert_eq!(a.sharp, -2, "and no further");
+        // Idle at the top level: sharper, once.
+        let mut a = Automatic { level: max_auto_level(), ..Automatic::default() };
+        feed(&mut a, 6.0, 300);
+        assert_eq!(a.sharp, 1);
+        // Too much after all: taken back, and not tried again.
+        feed(&mut a, 30.0, 90);
+        assert_eq!(a.sharp, 0);
+        feed(&mut a, 6.0, 600);
+        assert_eq!(a.sharp, 0);
+    }
 
     #[test]
     fn fast_backoff_and_slow_recovery() {
