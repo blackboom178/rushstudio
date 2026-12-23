@@ -190,6 +190,38 @@ const PRO_PANELS: [(MobileDrawer, A); 11] = [
     (MobileDrawer::Profiler, A::DrawerProfiler),
 ];
 
+/// The colour a material is known by, for when its picture is missing.
+fn material_tint(name: &str) -> [u8; 3] {
+    let has = |w: &str| name.contains(w);
+    match () {
+        _ if has("WoodPlanks") => [158, 116, 78],
+        _ if has("Wood") => [134, 94, 62],
+        _ if has("Grass") => [96, 146, 74],
+        _ if has("Sandstone") => [186, 152, 110],
+        _ if has("Sand") => [214, 194, 144],
+        _ if has("Snow") => [238, 243, 248],
+        _ if has("Glacier") || has("Ice") => [168, 212, 232],
+        _ if has("Brick") => [156, 78, 62],
+        _ if has("Rust") || has("Corroded") => [140, 88, 60],
+        _ if has("Lava") => [200, 74, 30],
+        _ if has("Mud") || has("Ground") => [106, 80, 58],
+        _ if has("Leafy") => [82, 124, 62],
+        _ if has("Neon") => [92, 236, 255],
+        _ if has("ForceField") => [120, 170, 255],
+        _ if has("Glass") => [184, 216, 230],
+        _ if has("Fabric") || has("Carpet") => [142, 104, 150],
+        _ if has("Leather") => [116, 70, 48],
+        _ if has("Rubber") || has("Asphalt") || has("Basalt") => [58, 60, 66],
+        _ if has("Marble") || has("Plaster") || has("Salt") => [226, 224, 220],
+        _ if has("Granite") || has("Slate") || has("Rock") => [106, 110, 120],
+        _ if has("Metal") || has("Foil") || has("Diamond") => [160, 168, 180],
+        _ if has("Cobble") || has("Pebble") || has("Pavement") || has("Limestone") => [150, 146, 136],
+        _ if has("Roof") || has("Tiles") => [172, 96, 72],
+        _ if has("Cardboard") => [184, 146, 104],
+        _ => [176, 180, 188],
+    }
+}
+
 fn panel_word(d: MobileDrawer) -> &'static str {
     match d {
         MobileDrawer::Behaviors => "Behaviors",
@@ -535,8 +567,8 @@ impl Editor {
                 let resp = ui.interact(a, Id::new("rush_project_name"), Sense::click());
                 kit::paint_pressable(ui, a, &resp, "Project", |ui, a, _| {
                     let p = ui.painter();
-                    p.galley(pos2(a.left() + 2.0, a.center().y - 1.0 - ng.size().y), ng, t::text());
-                    kit::text(p, pos2(a.left() + 2.0, a.center().y + 9.0), Align2::LEFT_CENTER, status, 11.0, W::Medium, sc);
+                    p.galley(pos2(a.left() + 2.0, a.center().y + 2.0 - ng.size().y), ng, t::text());
+                    kit::text(p, pos2(a.left() + 2.0, a.center().y + 10.5), Align2::LEFT_CENTER, status, 11.0, W::Medium, sc);
                 });
                 if resp.clicked() {
                     go = 2;
@@ -770,7 +802,7 @@ impl Editor {
                 acts.push(("anchor", if anchored { "Anchored" } else { "Anchor" }, A::Anchor, anchored));
             }
             acts.push(("copy", "Duplicate", A::Duplicate, false));
-            acts.push((if ungroup { "ungroup" } else { "group" }, if ungroup { "Ungroup" } else { "Group" }, A::Group, false));
+            acts.push((if ungroup { "folder-minus" } else { "folder-plus" }, if ungroup { "Ungroup" } else { "Group" }, A::Group, false));
             acts.push(("bolt", "Behaviors", A::DrawerBehaviors, false));
             acts.push(("focus-2", "Focus", A::Focus, false));
             acts.push(("trash", "Delete", A::Delete, false));
@@ -908,9 +940,9 @@ impl Editor {
                                         p.add(egui::epaint::RectShape::filled(q, t::radius(14), Color32::WHITE).with_texture(tex.id(), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0))));
                                     }
                                     None => {
-                                        let c = rustudio_render::matpack::entry(*n, v2022).map(|e| rustudio_render::matpack::rgb(e.color)).unwrap_or([180; 3]);
-                                        let f = |v: u8| (f32::from(v) * 0.68) as u8;
-                                        p.rect_filled(q, t::radius(14), Color32::from_rgb(f(c[0]), f(c[1]), f(c[2])));
+                                        // Its picture isn't here yet: a colour that says what it is.
+                                        let [a, b, c] = material_tint(name);
+                                        p.rect_filled(q, t::radius(14), Color32::from_rgb(a, b, c));
                                     }
                                 }
                                 if on {
@@ -1396,9 +1428,26 @@ mod tests {
         icons.extend(PRO_NAV.iter().map(|n| n.0));
         icons.extend(PRO_PANELS.iter().map(|p| p.0.icon()));
         icons.extend(OBJECTS.iter().map(|o| o.2));
-        icons.extend(["chevron-left", "share-3", "dots", "arrow-back-up", "arrow-forward-up", "player-play-filled", "eye", "eye-off", "copy", "trash", "check", "anchor", "group", "ungroup", "focus-2", "color-picker", "device-floppy", "pencil", "history", "file-export", "upload", "adjustments", "device-mobile", "tools", "settings", "hand-finger"]);
+        icons.extend(["chevron-left", "share-3", "dots", "arrow-back-up", "arrow-forward-up", "player-play-filled", "eye", "eye-off", "copy", "trash", "check", "anchor", "folder-plus", "folder-minus", "focus-2", "color-picker", "device-floppy", "pencil", "history", "file-export", "upload", "adjustments", "device-mobile", "tools", "settings", "hand-finger"]);
         for i in icons {
             assert!(ti::has(i), "{i}");
+        }
+        // Every icon named at a call in the product screens.
+        let calls = [r#"icon_button(ui, "#, r#"icon_button(&mut "#, r#"ti::paint("#, "Some((\"", "Some(\"", "kit::empty(ui, \"", "kit::tile("];
+        for src in [include_str!("shell.rs"), include_str!("settings.rs"), include_str!("behaviors_ui.rs"), include_str!("academy.rs"), include_str!("kit.rs"), include_str!("../start_page/rush_home.rs")] {
+            let src = src.split("#[cfg(test)]").next().unwrap();
+            for line in src.lines().filter(|l| calls.iter().any(|c| l.contains(c)) && !l.contains("Some(\"1") && !l.contains("Some(\"0")) {
+                // The first quoted word after the call is the icon.
+                let at = calls.iter().filter_map(|c| line.find(c)).min().unwrap();
+                if let Some(name) = line[at..].split('"').nth(1) {
+                    if !name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+                        assert!(ti::has(name), "{name} in: {line}");
+                    }
+                }
+            }
+        }
+        for b in crate::rush::behaviors::all() {
+            assert!(ti::has(b.icon), "{}", b.icon);
         }
         for id in worlds::PIECES.iter().map(|p| p.id).chain(SHAPES.iter().map(|s| s.0)) {
             assert!(piece_jpg(id).is_some_and(|b| image::load_from_memory(b).is_ok()), "{id}");

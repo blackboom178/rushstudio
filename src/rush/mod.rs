@@ -16,7 +16,6 @@
 pub mod academy;
 pub mod behaviors;
 pub mod behaviors_ui;
-pub mod home;
 pub mod kit;
 pub mod library;
 pub mod mode;
@@ -31,7 +30,6 @@ mod worlds;
 
 use crate::app::Editor;
 
-pub use home::HomeAction;
 pub use mode::EditorMode;
 pub use templates::RushTemplate;
 
@@ -179,18 +177,6 @@ impl Editor {
                 .default_size([360.0, 520.0])
                 .show(ctx, |ui| self.rush_behaviors_ui(ui));
             self.rush.behaviors_window = open;
-        }
-    }
-
-    /// Runs a home-screen action.
-    pub fn rush_home_action(&mut self, ctx: &egui::Context, a: HomeAction) {
-        match a {
-            HomeAction::NewFromTemplate(t) => self.rush_new_from_template(t),
-            HomeAction::OpenAcademy => self.rush.academy.open = true,
-            HomeAction::ShowOnboarding => self.rush.onboarding.open(),
-            HomeAction::SetMode(m) => self.rush_set_mode(m),
-            HomeAction::OpenYouTube => ctx.open_url(egui::OpenUrl::new_tab(rustudio_core::branding::YOUTUBE_URL)),
-            HomeAction::About => self.ui.about = true,
         }
     }
 }

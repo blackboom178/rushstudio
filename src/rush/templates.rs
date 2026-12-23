@@ -274,29 +274,76 @@ pub(super) fn with_behavior(id: &str, overrides: &[(&'static str, Value)]) -> In
     b.script(&v)
 }
 
-/// A floating label above a part (BillboardGui + TextLabel).
+/// A floating label above a part (BillboardGui + TextLabel). Sized in studs,
+/// so it shrinks with distance instead of piling up on its neighbours.
 pub(super) fn label(text: &str, height: f32) -> InstanceBuilder {
+    use rbx_dom_weak::types::UDim;
+    let rows = text.lines().count().max(1) as f32;
+    let longest = text.lines().map(|l| l.chars().count()).max().unwrap_or(1) as f32;
     InstanceBuilder::new("BillboardGui")
         .with_name("Label")
-        .with_property("Size", UDim2::new(rbx_dom_weak::types::UDim::new(0.0, 164), rbx_dom_weak::types::UDim::new(0.0, 38)))
+        .with_property("Size", UDim2::new(UDim::new((longest * 0.56 + 1.2).clamp(3.6, 14.0), 0), UDim::new(rows * 1.15 + 0.5, 0)))
         .with_property("StudsOffset", Vector3::new(0.0, height, 0.0))
-        .with_property("AlwaysOnTop", true)
-        .with_property("MaxDistance", 120.0f32)
+        .with_property("AlwaysOnTop", false)
+        .with_property("LightInfluence", 0.0f32)
+        .with_property("MaxDistance", 160.0f32)
         .with_child(
             InstanceBuilder::new("TextLabel")
                 .with_name("Text")
                 .with_property("Size", UDim2::new(rbx_dom_weak::types::UDim::new(1.0, 0), rbx_dom_weak::types::UDim::new(1.0, 0)))
-                .with_property("BackgroundTransparency", 1.0f32)
+                .with_property("BackgroundTransparency", 0.12f32)
+                .with_property("BackgroundColor3", rbx_dom_weak::types::Color3::new(0.07, 0.08, 0.11))
+                .with_property("BorderSizePixel", 0i32)
                 .with_property("Text", text.to_string())
                 .with_property("TextScaled", true)
                 .with_property("TextColor3", rbx_dom_weak::types::Color3::new(1.0, 1.0, 1.0))
                 .with_property("Font", Enum::from_u32(19))
-                .with_property("TextStrokeTransparency", 0.55f32),
+                .with_child(InstanceBuilder::new("UICorner").with_property("CornerRadius", UDim::new(0.28 / rows.max(1.0).sqrt(), 0)))
+                .with_child(
+                    InstanceBuilder::new("UIPadding")
+                        .with_property("PaddingTop", UDim::new(0.1, 0))
+                        .with_property("PaddingBottom", UDim::new(0.1, 0))
+                        .with_property("PaddingLeft", UDim::new(0.07, 0))
+                        .with_property("PaddingRight", UDim::new(0.07, 0)),
+                ),
         )
+}
+
+/// The same words painted on both faces of a sign or gate.
+pub(super) fn sign(b: InstanceBuilder, text: &str) -> InstanceBuilder {
+    use rbx_dom_weak::types::UDim;
+    [5u32, 2].into_iter().fold(b, |b, face| {
+        b.with_child(
+            InstanceBuilder::new("SurfaceGui")
+                .with_name("Sign")
+                .with_property("Face", Enum::from_u32(face))
+                .with_property("SizingMode", Enum::from_u32(1))
+                .with_property("PixelsPerStud", 32.0f32)
+                .with_property("LightInfluence", 0.0f32)
+                .with_child(
+                    InstanceBuilder::new("TextLabel")
+                        .with_name("Text")
+                        .with_property("AnchorPoint", rbx_dom_weak::types::Vector2::new(0.5, 0.5))
+                        .with_property("Position", UDim2::new(UDim::new(0.5, 0), UDim::new(0.5, 0)))
+                        .with_property("Size", UDim2::new(UDim::new(0.88, 0), UDim::new(0.72, 0)))
+                        .with_property("BackgroundTransparency", 1.0f32)
+                        .with_property("Text", text.to_string())
+                        .with_property("TextScaled", true)
+                        .with_property("Font", Enum::from_u32(19))
+                        .with_property("TextColor3", rbx_dom_weak::types::Color3::new(1.0, 1.0, 1.0)),
+                ),
+        )
+    })
 }
 
 pub(super) fn add(dom: &mut WeakDom, parent: rbx_dom_weak::types::Ref, b: InstanceBuilder) {
     dom.insert(parent, b);
+}
+
+/// Keeps scenery tidy without tying it together: a tap picks one thing in it,
+/// where a Model would be picked whole.
+pub(super) fn folder(name: &str) -> InstanceBuilder {
+    InstanceBuilder::new("Folder").with_name(name)
 }
 
 pub(super) fn model(name: &str) -> InstanceBuilder {
@@ -309,13 +356,13 @@ fn build_obby(dom: &mut WeakDom) {
     let ws = workspace(dom);
     // Course runs along +Z from the spawn at the origin; platform tops at y = 4.
     let y = 3.5;
-    let mut course = model("ObbyCourse");
+    let mut course = folder("ObbyCourse");
 
     course = course.with_child(
         block("StartLine", [0.0, 0.6, 9.0], [12.0, 0.2, 2.0], SKY, MAT_NEON)
             .with_property("CanCollide", false)
             .with_child(with_behavior("timer", &[]))
-            .with_child(label("START", 4.0)),
+            ,
     );
     course = course.with_child(block("Stage1", [0.0, y, 16.0], [8.0, 1.0, 8.0], GREEN, MAT_SMOOTH).with_child(with_behavior("checkpoint", &[("Stage", Value::Num(1.0))])));
 
@@ -360,7 +407,7 @@ fn build_obby(dom: &mut WeakDom) {
     course = course.with_child(
         block("WinZone", [0.0, y + 12.0, 143.0], [10.0, 1.0, 10.0], GOLD, MAT_NEON)
             .with_child(with_behavior("win_zone", &[]))
-            .with_child(label("FINISH", 5.0)),
+            ,
     );
 
     // Lava under the whole course (not under the spawn).
@@ -383,7 +430,7 @@ fn build_obby(dom: &mut WeakDom) {
 fn build_simulator(dom: &mut WeakDom) {
     let ws = workspace(dom);
 
-    let mut field = model("CoinField");
+    let mut field = folder("CoinField");
     let mut n = 0;
     for gx in -3..=3 {
         for gz in 0..4 {
@@ -395,7 +442,7 @@ fn build_simulator(dom: &mut WeakDom) {
     }
     add(dom, ws, field);
 
-    let mut shop = model("UpgradeShop");
+    let mut shop = folder("UpgradeShop");
     let pads: [(&str, &str, f64, f64, [u8; 3], f32); 3] = [
         ("Multiplier", "+1 Coin Multiplier\n10 Coins", 10.0, 1.0, VIOLET, -14.0),
         ("WalkSpeed", "+4 Speed\n25 Coins", 25.0, 4.0, SKY, 0.0),

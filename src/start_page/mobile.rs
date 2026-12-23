@@ -655,20 +655,12 @@ impl Editor {
                         } else {
                             match self.start.mobile_tab {
                                 MobileTab::Recent => {
-                                    // RushStudio home: brand, create actions,
-                                    // offline templates, mode switch.
-                                    for o in self.rush_home_hero(ui, compact) {
-                                        todo.push(Do::Rush(o));
-                                    }
                                     self.mobile_recent_view(ui, compact, todo);
                                 }
                                 MobileTab::Templates => {
                                     if portrait {
                                         self.mobile_quick_actions(ui, compact, todo);
                                         ui.add_space(12.0);
-                                    }
-                                    for o in self.rush_template_section(ui) {
-                                        todo.push(Do::Rush(o));
                                     }
                                     crate::rush::tokens::heading(ui, "Roblox templates");
                                     crate::rush::tokens::caption(ui, "Downloaded from Roblox when online; Baseplate, Classic Baseplate and Flat Terrain also work offline.");

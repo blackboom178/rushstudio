@@ -91,19 +91,19 @@ impl MobileDrawer {
         match self {
             Self::Explorer => "Explorer",
             Self::Properties => "Properties",
-            Self::Output => "Output & Command Bar",
+            Self::Output => "Output",
             Self::Toolbox => "Toolbox",
-            Self::Terrain => "Terrain Editor",
-            Self::Scripts => "Script Editor",
-            Self::Anim => "Animation Editor",
-            Self::BeeAnimate => "Clip Editor+",
+            Self::Terrain => "Terrain",
+            Self::Scripts => "Scripts",
+            Self::Anim => "Animation",
+            Self::BeeAnimate => "Clips",
             Self::Plugins => "Plugins",
-            Self::Assets => "Asset Manager",
-            Self::Assistant => "AI Assistant",
-            Self::Rigs => "Rig Builder",
-            Self::Profiler => "MicroProfiler",
-            Self::Controller => "Controller Emulator",
-            Self::Behaviors => "Rush Behaviors",
+            Self::Assets => "Assets",
+            Self::Assistant => "AI helper",
+            Self::Rigs => "Rigs",
+            Self::Profiler => "Profiler",
+            Self::Controller => "Controller",
+            Self::Behaviors => "Behaviors",
         }
     }
 
@@ -10033,7 +10033,9 @@ impl Editor {
                     .fill(if is_fullscreen_sheet {
                         glass_surface(255)
                     } else {
-                        glass_surface(245)
+                        // Opaque: words behind a panel full of words can't be read past.
+                        // The ground shade, so grouped lists stand out on it.
+                        crate::rush::tokens::bg()
                     })
                     .stroke(glass_border())
                     .corner_radius(CornerRadius::same(if compact_script_chrome { 12 } else { 22 }))
@@ -10078,18 +10080,15 @@ impl Editor {
                             }
                         }
                         ui.horizontal(|ui| {
-                            if drawer == MobileDrawer::Explorer
-                                && self.explorer.multi_select
-                                && !self.game.doc.selection.is_empty()
-                            {
-                                ui.label(
-                                    RichText::new(format!("{} ({})", drawer.title(), self.game.doc.selection.len()))
-                                        .font(crate::rush::kit::font(17.0, crate::rush::kit::W::Bold))
-                                        .color(theme::text()),
-                                );
-                            } else {
-                                ui.label(RichText::new(drawer.title()).font(crate::rush::kit::font(17.0, crate::rush::kit::W::Bold)).color(theme::text()));
+                            let easy = self.rush.mode == crate::rush::EditorMode::Easy;
+                            let mut title = if easy && drawer == MobileDrawer::Explorer { "Things" } else { drawer.title() }.to_string();
+                            if drawer == MobileDrawer::Explorer && self.explorer.multi_select && !self.game.doc.selection.is_empty() {
+                                title = format!("{title} ({})", self.game.doc.selection.len());
                             }
+                            // One line, level with the buttons beside it.
+                            let g = crate::rush::kit::galley(ui.painter(), &title, 20.0, crate::rush::kit::W::Bold, theme::text(), 220.0, 1);
+                            let (tr, _) = ui.allocate_exact_size(Vec2::new(g.size().x + 6.0, 40.0), Sense::hover());
+                            ui.painter().galley(Pos2::new(tr.left() + 6.0, tr.center().y - g.size().y * 0.5), g, theme::text());
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if icon_pill(ui, "x", 34.0, false, theme::text(), "Close").clicked() {
                                     if drawer == MobileDrawer::Controller {
@@ -10424,7 +10423,7 @@ impl Editor {
                                 }
                             });
                         });
-                        ui.separator();
+                        ui.add_space(2.0);
                         }
 
                         let body_rect = ui.available_rect_before_wrap();
@@ -10439,6 +10438,9 @@ impl Editor {
                             ui.set_clip_rect(body_rect);
                             match drawer {
                                 MobileDrawer::Explorer => self.explorer_ui(ui),
+                                MobileDrawer::Properties if self.game.doc.selection.is_empty() => {
+                                    crate::rush::kit::empty(ui, "hand-click", "Nothing selected", "Tap something in the scene to see and change its properties.");
+                                }
                                 MobileDrawer::Properties => self.properties_ui(ui),
                                 MobileDrawer::Output => {
                                     let cmd_h = 34.0;

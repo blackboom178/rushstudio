@@ -28,7 +28,7 @@ impl EditorMode {
     pub fn blurb(self) -> &'static str {
         match self {
             Self::Easy => "Big controls, simple words, ready-made behaviors.",
-            Self::Pro => "Every panel and tool: scripting, terrain, animation, plugins.",
+            Self::Pro => "Every tool: scripts, terrain, animation, plugins.",
         }
     }
 

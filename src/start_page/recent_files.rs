@@ -34,6 +34,17 @@ impl StartPage {
         let _ = std::fs::remove_file(path);
     }
 
+    /// A new project shows its template's picture until it has its own.
+    pub(crate) fn seed_file_preview(&mut self, file: &Path, picture: &[u8]) {
+        let path = preview_path(file);
+        self.local_thumbs.remove(&path);
+        let Ok(img) = image::load_from_memory(picture) else { return };
+        let mut png = std::io::Cursor::new(Vec::new());
+        if img.write_to(&mut png, image::ImageFormat::Png).is_ok() {
+            let _ = crate::autosave::atomic_write_file(&path, png.get_ref());
+        }
+    }
+
     /// A project was renamed or copied: its picture goes along.
     pub(crate) fn move_file_preview(&mut self, from: &Path, to: &Path) {
         self.copy_file_preview(from, to);

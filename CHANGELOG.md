@@ -1,5 +1,47 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.3 (2026-12-23), Rushverse
+
+### Added
+- **Ten game templates** (`src/rush/worlds.rs`, `src/rush/luau/`): Tower Obby,
+  Tycoon, Racing, Survival, Parkour, Showcase, Open World, Clicker, Collect
+  and Grow. Each is a finished, playable game with its own scripts, not an
+  empty map.
+- **Project manager** (`src/rush/library.rs`): a Projects tab for the games on
+  this phone, with pictures, search, sorting, rename, duplicate, export,
+  delete with undo, and backups to go back to.
+- **Bottom menu**: Home, Projects, Templates, Learn and Settings. On wide
+  screens it becomes a side rail.
+- **Settings page** (`src/rush/settings.rs`): General, Appearance, Editor,
+  Touch and controls, Graphics, Account, Storage and About, with search. It
+  opens over the editor too.
+- **Easy mode editor** (`src/rush/shell.rs`): seven large controls named in
+  plain words, a sheet of 20 ready-made pieces, and a Paint panel.
+- **Pro mode editor**: a tool palette, a panel bar, quick actions for the
+  selection, and one More sheet for everything else.
+- **Motion** (`src/rush/motion.rs`) and a **design kit** (`src/rush/kit.rs`):
+  springs that can be caught mid-way, sheets that follow the finger, momentum
+  projection, rubber-banding, press feedback on touch-down, translucent bars,
+  and support for the phone's reduced-motion setting.
+- Android's back button closes the nearest open thing, stops Play, goes Home,
+  then puts the app in the background.
+
+### Changed
+- **New logo**: a three-dimensional R with a play triangle, on graphite. The
+  Android icon is adaptive and has a monochrome layer for themed icons.
+- The welcome pages, lesson card, Behaviors panel, panel headers, Stop button
+  and messages are redrawn in the new design.
+- Classic Obby and Coin Simulator are dressed with scenery.
+- Signs are painted on boards, and floating labels have a size in the world,
+  so they no longer pile up when seen from far away.
+- Terrain shows its own colour while its texture pack is missing.
+- On phones the first start goes straight to the welcome pages. The longer
+  setup is still in Settings, under General.
+
+### Removed
+- The first home screen (`src/rush/home.rs`), replaced by
+  `src/start_page/rush_home.rs`.
+
 ## RushStudio 0.11.2-rush.2 (2026-12-14), Rushverse
 
 ### Added

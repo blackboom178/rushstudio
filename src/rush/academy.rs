@@ -68,19 +68,19 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Open a project, add a part, move it, test it and save.",
         minutes: 5,
         steps: &[
-            s("Create or open a project", "Home → Create New Game, or pick a template.", Check::ProjectOpen),
+            s("Create or open a project", "Home, then New game. Any template will do.", Check::ProjectOpen),
             s("Select something", "Tap any part in the 3D view.", Check::Selected),
-            s("Add a part", "Tap Insert (top right) → Part.", Check::PartInserted),
-            s("Pick the Move tool", "Tools bar → the four-arrow icon, then drag a handle.", Check::MoveTool),
-            s("Pick the Scale tool", "Tools bar → Scale, then drag a handle to resize.", Check::ScaleTool),
-            s("Open Properties", "Panels dock → Properties. Try changing Color.", Check::PropertiesOpen),
+            s("Add a part", "Tap Add (the + in Pro), then pick a shape.", Check::PartInserted),
+            s("Move it", "Tap Move, then drag one of the arrows on the part.", Check::MoveTool),
+            s("Make it bigger", "Tap Size (Scale in Pro), then drag a handle.", Check::ScaleTool),
+            s("Change its colour", "Tap Paint. In Pro, tap the colour circle or open Properties.", Check::PropertiesOpen),
             s("Test your game", "Tap Play. Tap Stop to get back to editing.", Check::Playing),
-            s("Save it", "Menu → Save. Your project stays on this device.", Check::Saved),
+            s("Save it", "Tap your game's name at the top, then Save.", Check::Saved),
         ],
     },
     Lesson {
         id: "viewport",
-        title: "Get around the viewport",
+        title: "Look around",
         summary: "Orbit, pan, zoom and focus with touch.",
         minutes: 2,
         steps: &[
@@ -88,7 +88,7 @@ pub static LESSONS: &[Lesson] = &[
             s("Pan", "Drag with two fingers to slide the camera.", Check::Manual),
             s("Zoom", "Pinch in and out.", Check::Manual),
             s("Focus", "Double-tap a part to fly the camera to it.", Check::Manual),
-            s("Quick actions", "Long-press a part for Duplicate, Delete, Anchor and more.", Check::Manual),
+            s("Quick actions", "Hold a part for Duplicate, Delete, Anchor and more.", Check::Manual),
         ],
     },
     Lesson {
@@ -97,24 +97,24 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Platforms, a kill brick, checkpoints and a finish line.",
         minutes: 8,
         steps: &[
-            s("Start from the Classic Obby template", "Home → Templates → Classic Obby, or build from a Baseplate.", Check::ProjectOpen),
-            s("Add a platform", "Insert → Part. Scale it flat and wide.", Check::PartInserted),
-            s("Make it a checkpoint", "Select it → Behaviors → Checkpoint → Add.", Check::BehaviorAdded),
-            s("Add a kill brick", "New part → Behaviors → Damage Block, turn on Instant elimination.", Check::Manual),
-            s("Add a finish", "New part → Behaviors → Win Zone.", Check::Manual),
+            s("Start from the Classic Obby template", "Home, then Templates, then Classic Obby.", Check::ProjectOpen),
+            s("Add a platform", "Tap Add, then Shapes, then Block. Make it flat and wide.", Check::PartInserted),
+            s("Make it a checkpoint", "Keep it selected, open Behaviors and pick Checkpoint.", Check::BehaviorAdded),
+            s("Add a kill brick", "Tap Add, then Gameplay, then Lava.", Check::Manual),
+            s("Add a finish", "Tap Add, then Gameplay, then Finish.", Check::Manual),
             s("Play your course", "Tap Play and try to reach the end.", Check::Playing),
         ],
     },
     Lesson {
         id: "behaviors",
         title: "Gameplay without code",
-        summary: "Use Rush Behaviors and see the Luau they create.",
+        summary: "Give parts a job with ready-made behaviors.",
         minutes: 4,
         steps: &[
             s("Select a part", "Tap a part in the 3D view.", Check::Selected),
-            s("Add a behavior", "Panels dock → Behaviors → choose one → Add.", Check::BehaviorAdded),
-            s("Tune it", "Tap Settings on the attached behavior and change a value.", Check::Manual),
-            s("Read the code (Pro Mode)", "Switch to Pro Mode, then tap Code on the behavior.", Check::ScriptOpen),
+            s("Add a behavior", "Open Behaviors, choose one, then Add.", Check::BehaviorAdded),
+            s("Tune it", "Tap the behavior under On this part and change a value.", Check::Manual),
+            s("Read the code (Pro Mode)", "Tap your game's name, switch to Pro, open the behavior and tap Code.", Check::ScriptOpen),
         ],
     },
     Lesson {
@@ -123,20 +123,20 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Collectibles that add to a stat everyone can see.",
         minutes: 4,
         steps: &[
-            s("Insert a small part for the coin", "Insert → Part, then scale it down.", Check::PartInserted),
-            s("Add Collectible Coin", "Behaviors → Collectible Coin. The Stat setting names the leaderboard column.", Check::BehaviorAdded),
-            s("Duplicate it a few times", "Long-press → Duplicate, then move each copy.", Check::Manual),
+            s("Insert a small part for the coin", "Tap Add, then Shapes, then make it small.", Check::PartInserted),
+            s("Add Collectible Coin", "Open Behaviors and pick Collectible Coin. Its Stat names the leaderboard column.", Check::BehaviorAdded),
+            s("Duplicate it a few times", "Tap Copy, then move each new one.", Check::Manual),
             s("Collect them in Play", "Watch the leaderboard count up.", Check::Playing),
         ],
     },
     Lesson {
         id: "simulator",
         title: "Make a Simulator",
-        summary: "Collect → upgrade → collect faster.",
+        summary: "Collect, upgrade, then collect faster.",
         minutes: 6,
         steps: &[
-            s("Open the Coin Simulator template", "Home → Templates → Coin Simulator.", Check::ProjectOpen),
-            s("Look at an Upgrade Pad", "Select a pad → Behaviors → Settings to see cost and amount.", Check::Selected),
+            s("Open the Coin Simulator template", "Home, then Templates, then Coin Simulator.", Check::ProjectOpen),
+            s("Look at an Upgrade Pad", "Tap a pad, open Behaviors, then tap Upgrade Pad.", Check::Selected),
             s("Change a price", "Lower the cost and save the settings.", Check::Manual),
             s("Play the loop", "Collect 10 coins and buy a multiplier.", Check::Playing),
         ],
@@ -147,9 +147,9 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Write a few lines of Luau that run when you press Play.",
         minutes: 5,
         steps: &[
-            s("Switch to Pro Mode", "Settings or Home → Pro Mode.", Check::Manual),
-            s("Insert a Script", "Select a part → Insert → Script.", Check::Manual),
-            s("Open it", "Explorer → tap the Script.", Check::ScriptOpen),
+            s("Switch to Pro Mode", "Tap your game's name at the top, then Pro.", Check::Manual),
+            s("Insert a Script", "Select a part, tap +, then Objects, then Script.", Check::Manual),
+            s("Open it", "Tap Scripts, then your new script.", Check::ScriptOpen),
             s("Write: print(\"Hello from RushStudio!\")", "Use the symbol bar above the keyboard for brackets and quotes.", Check::Manual),
             s("Run it", "Tap Play and open Output to see your message.", Check::Playing),
         ],
@@ -160,9 +160,9 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Keep your work safe and get it onto Roblox.",
         minutes: 3,
         steps: &[
-            s("Save a local copy", "Menu → Save As. Choose .rbxl.", Check::Saved),
-            s("Sign in (optional)", "Account → Sign in with your browser. RushStudio never asks for your password.", Check::Manual),
-            s("Publish", "Menu → Publish to Roblox. Or open the .rbxl in Roblox Studio on a computer.", Check::Manual),
+            s("Save it on this phone", "Tap your game's name, then Save. Export a copy makes a .rbxl file.", Check::Saved),
+            s("Sign in (optional)", "Home, then Sign in. You approve it on roblox.com, and RushStudio never asks for your password.", Check::Manual),
+            s("Publish", "Tap your game's name, then Publish to Roblox. Or open the .rbxl in Roblox Studio.", Check::Manual),
         ],
     },
     Lesson {
@@ -171,7 +171,7 @@ pub static LESSONS: &[Lesson] = &[
         summary: "Settings that help on budget phones.",
         minutes: 2,
         steps: &[
-            s("Lower graphics quality", "Settings → Performance → a lower preset.", Check::Manual),
+            s("Lower graphics quality", "Settings, then Graphics. Automatic quality does most of it.", Check::Manual),
             s("Use fewer, bigger parts", "One big part beats ten small ones for speed.", Check::Manual),
             s("Anchor what doesn't move", "Anchored parts cost almost nothing in physics.", Check::Manual),
         ],
@@ -297,7 +297,7 @@ impl Editor {
             }
             Check::MoveTool => !self.start.visible && self.tool == Tool::Move,
             Check::ScaleTool => !self.start.visible && self.tool == Tool::Scale,
-            Check::PropertiesOpen => self.mobile_ui.open_drawer == Some(crate::mobile_ui::MobileDrawer::Properties),
+            Check::PropertiesOpen => self.mobile_ui.open_drawer == Some(crate::mobile_ui::MobileDrawer::Properties) || (self.rush.shell.paint && self.has_selected_parts()),
             Check::BehaviorAdded => self.game.doc.dom.descendants().any(|i| {
                 i.class == "Script"
                     && matches!(i.properties.get(&rbx_dom_weak::ustr("Attributes")), Some(rbx_dom_weak::types::Variant::Attributes(a)) if super::behaviors::kind_of(a).is_some())
@@ -325,6 +325,15 @@ impl Editor {
     pub(crate) fn rush_academy_ui(&mut self, ctx: &egui::Context) {
         self.rush_academy_tick();
         if !self.rush.academy.open {
+            return;
+        }
+        if rustudio_core::rustudio_settings::mobile_ui() {
+            // Phones have a Learn tab for this.
+            self.rush.academy.open = false;
+            if !self.start.visible {
+                self.rush_go_home();
+            }
+            self.rush.home.tab = crate::start_page::HomeTab::Learn;
             return;
         }
         let screen = ctx.content_rect();
@@ -452,75 +461,77 @@ impl Editor {
         }
     }
 
-    /// The floating coach card for the active lesson (non-blocking).
+    /// The lesson card over the editor: one step at a time, out of the way.
     pub(crate) fn rush_coach_ui(&mut self, ctx: &egui::Context) {
+        use super::kit::{self, Glass, W};
+        use super::motion::{self, Spring};
+        use egui::{pos2, vec2, Id, Rect, Sense};
         let Some(li) = self.rush.academy.active else { return };
-        if self.rush.academy.open || self.rush.onboarding.visible {
+        let busy = self.start.visible || self.rush.onboarding.visible || self.rush.shell.sheet_open || self.rush.shell.settings || self.mobile_client_playing() || self.mobile_ui.hud_hidden;
+        let id = Id::new("rush_coach");
+        let k = motion::spring_from(ctx, id, 0.0, if busy { 0.0 } else { 1.0 }, Spring::SHEET);
+        if k < 0.01 {
             return;
         }
         let lesson = &LESSONS[li];
         let next = self.rush.academy.first_open_step(li);
         let (done, total) = self.rush.academy.progress(li);
         let screen = ctx.content_rect();
-        let landscape = screen.width() > screen.height();
-        let w = (screen.width() - 24.0).min(if landscape { 360.0 } else { 320.0 });
-        let mut close = false;
-        let mut mark: Option<usize> = None;
-        egui::Area::new(egui::Id::new("rush_coach"))
-            .order(egui::Order::Foreground)
-            // Landscape: bottom centre (the joystick sits bottom-left and the
-            // altitude pad / panels dock on the right). Portrait: under the
-            // tools bar, clear of the bottom panels dock.
-            .anchor(
-                if landscape { Align2::CENTER_BOTTOM } else { Align2::CENTER_TOP },
-                if landscape { Vec2::new(0.0, -14.0) } else { Vec2::new(0.0, 104.0) },
-            )
-            .show(ctx, |ui| {
-                egui::Frame::new()
-                    .fill(t::surface())
-                    .stroke(egui::Stroke::new(1.0, t::accent().gamma_multiply(0.6)))
-                    .corner_radius(t::radius(t::RADIUS_MD))
-                    .inner_margin(egui::Margin::same(t::SPACE_MD as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(w);
-                        ui.horizontal(|ui| {
-                            let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
-                            rustudio_engine::ti::paint(ui.painter(), ir, "school", t::accent());
-                            ui.label(RichText::new(format!("{} · {done}/{total}", lesson.title)).size(t::TYPE_LABEL).strong().color(t::text()));
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.add(egui::Button::new(RichText::new("✕").color(t::text_dim())).frame(false).min_size(Vec2::splat(32.0))).clicked() {
-                                    close = true;
-                                }
-                                let label = if self.rush.academy.coach_collapsed { "Show" } else { "Hide" };
-                                if ui.add(egui::Button::new(RichText::new(label).size(t::TYPE_CAPTION).color(t::text_dim())).frame(false).min_size(Vec2::new(40.0, 32.0))).clicked() {
-                                    self.rush.academy.coach_collapsed = !self.rush.academy.coach_collapsed;
-                                }
-                            });
-                        });
-                        if self.rush.academy.coach_collapsed {
-                            return;
-                        }
-                        match next {
-                            Some(si) => {
-                                let step = &lesson.steps[si];
-                                ui.label(RichText::new(step.text).size(t::TYPE_BODY).color(t::text()));
-                                ui.label(RichText::new(step.hint).size(t::TYPE_CAPTION).color(t::text_dim()));
-                                if step.check == Check::Manual {
-                                    if ui.add(t::secondary_button("Done").min_size(Vec2::new(72.0, 36.0))).clicked() {
-                                        mark = Some(si);
-                                    }
-                                } else {
-                                    t::caption(ui, "This step ticks itself when you do it.");
-                                }
-                            }
-                            None => {
-                                ui.label(RichText::new("Lesson complete. Nice work!").size(t::TYPE_BODY).strong().color(t::success()));
-                            }
-                        }
-                    });
-            });
-        if let Some(si) = mark {
+        let ins = crate::android_bridge::safe_insets_for(ctx);
+        let small = self.rush.academy.coach_collapsed;
+        let w = if small { 172.0 } else { (screen.width() - 32.0).min(372.0) };
+        let (title, hint, manual) = match next {
+            Some(si) => (lesson.steps[si].text, lesson.steps[si].hint, lesson.steps[si].check == Check::Manual),
+            None => ("Lesson complete", "Nice work. Find the next one under Learn.", false),
+        };
+        let p = ctx.debug_painter();
+        let act = if next.is_none() || manual { 78.0 } else { 0.0 };
+        let tg = kit::galley(&p, title, t::TYPE_BODY + 0.5, W::Semibold, t::text(), w - 118.0, 2);
+        let hg = kit::galley(&p, hint, t::TYPE_LABEL, W::Regular, t::text_dim(), w - 74.0 - act, 3);
+        let h = if small { 44.0 } else { (tg.size().y + hg.size().y + 30.0).max(68.0) };
+        let mobile = rustudio_core::rustudio_settings::mobile_ui();
+        let slide = if mobile && screen.width() > screen.height() { self.mobile_ui.landscape_drawer_width(screen.width()) * self.mobile_ui.drawer_slide() } else { 0.0 };
+        let top = screen.top() + ins[1].max(6.0) + if mobile { 60.0 } else { 130.0 };
+        let r = Rect::from_min_size(pos2(screen.center().x - slide * 0.5 - w * 0.5, top - 20.0 * (1.0 - k)), vec2(w, h));
+        let (mut close, mut mark, mut fold) = (false, false, false);
+        egui::Area::new(id).order(egui::Order::Middle).fixed_pos(r.min).constrain(false).interactable(k > 0.5).show(ctx, |ui| {
+            ui.multiply_opacity(k.clamp(0.0, 1.0));
+            let card = ui.allocate_rect(r, Sense::click());
+            kit::glass(ui.painter(), r, 22, Glass::Thick);
+            // Progress ring with the step's number.
+            let c = pos2(r.left() + if small { 24.0 } else { 34.0 }, if small { r.center().y } else { r.top() + 34.0 });
+            let rad = if small { 13.0 } else { 18.0 };
+            crate::start_page::ring(ui.painter(), c, rad, done as f32 / total.max(1) as f32);
+            if next.is_none() {
+                rustudio_engine::ti::paint(ui.painter(), Rect::from_center_size(c, Vec2::splat(rad)), "check", t::success());
+            } else {
+                kit::text(ui.painter(), c, Align2::CENTER_CENTER, &(done + 1).to_string(), if small { 12.0 } else { t::TYPE_BODY }, W::Bold, t::text());
+            }
+            if small {
+                kit::text(ui.painter(), pos2(r.left() + 46.0, r.center().y), Align2::LEFT_CENTER, &format!("Step {} of {total}", (done + 1).min(total)), t::TYPE_BODY, W::Semibold, t::text());
+                fold = card.clicked();
+                return;
+            }
+            ui.painter().galley(pos2(r.left() + 64.0, r.top() + 15.0), tg.clone(), t::text());
+            ui.painter().galley(pos2(r.left() + 64.0, r.top() + 17.0 + tg.size().y), hg, t::text_dim());
+            let mut b = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(pos2(r.right() - 48.0, r.top() + 2.0), Vec2::splat(44.0))));
+            if next.is_none() {
+                close = kit::icon_button(&mut b, 28.0, "x", "Close lesson").clicked();
+            } else {
+                fold = kit::icon_button(&mut b, 28.0, "chevron-up", "Make smaller").clicked();
+            }
+            if manual {
+                let mut d = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(pos2(r.right() - 80.0, r.bottom() - 46.0), vec2(70.0, 36.0))));
+                mark = kit::button_h(&mut d, vec2(70.0, 36.0), None, "Done", kit::Kind::Tinted).clicked();
+            }
+        });
+        if let (true, Some(si)) = (mark, next) {
+            crate::android_bridge::haptic(crate::android_bridge::HapticKind::Click);
             self.rush.academy.mark(li, si);
+        }
+        if fold {
+            crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
+            self.rush.academy.coach_collapsed = !small;
         }
         if close {
             self.rush.academy.active = None;

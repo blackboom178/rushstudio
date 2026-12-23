@@ -276,7 +276,7 @@ impl Editor {
             }
         });
         kit::group(ui, "Getting started", "Setting up again keeps your projects.", |ui| {
-            if kit::row(ui, None, "Introduction", "The four cards from the first start", Trail::Chevron, false).clicked() {
+            if kit::row(ui, None, "Introduction", "The four pages from the first start", Trail::Chevron, false).clicked() {
                 self.rush.onboarding.open();
             }
             if self.rush.academy.active.is_some() && kit::row(ui, None, "Stop the current lesson", "Hides the lesson card in the editor", Trail::None, false).clicked() {

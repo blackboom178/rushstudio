@@ -1097,7 +1097,9 @@ impl RustudioApp {
                 ed.rush.onboarding.open();
             }
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            if !forced && !rustudio_core::rustudio_settings::setup_done() {
+            // The introduction covers the first run on a phone; the longer setup
+            // stays in Settings.
+            if !forced && !rustudio_core::rustudio_settings::mobile_ui() && !rustudio_core::rustudio_settings::setup_done() {
                 #[cfg(target_os = "android")]
                 let is_test = rustudio_core::android_ffi::is_test_loop();
                 #[cfg(not(target_os = "android"))]

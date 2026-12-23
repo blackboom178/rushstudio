@@ -93,3 +93,10 @@ When a Chinese, Japanese or Korean glyph is missing, native builds can cache
 See the [copyright notices](assets/fallback/NOTICE.txt),
 [SIL Open Font License](assets/fallback/OFL.txt) and
 [Twemoji credits and license](assets/fallback/Twemoji-LICENSE.md).
+
+## Design rules
+
+The motion and layout rules in `src/rush/motion.rs`, `src/rush/kit.rs` and the
+screens built on them follow the
+"apple-design" skill by Emil Kowalski (MIT, Copyright notice in its LICENSE). It is a written guide; no code or artwork from it, and no Apple
+artwork, icon or font, is included. RushStudio is not affiliated with Apple.

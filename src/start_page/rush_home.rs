@@ -141,7 +141,7 @@ pub fn template_picture(ctx: &egui::Context, tpl: RushTemplate) -> (egui::Textur
 }
 
 /// Fills `r` with a picture, cropped to fit, with rounded corners.
-fn picture(p: &egui::Painter, r: Rect, cr: CornerRadius, (id, size): (egui::TextureId, Vec2), shift: f32) {
+pub(crate) fn picture(p: &egui::Painter, r: Rect, cr: CornerRadius, (id, size): (egui::TextureId, Vec2), shift: f32) {
     let (rw, iw) = (r.width() / r.height().max(1.0), size.x / size.y.max(1.0));
     let uv = if iw > rw {
         let k = rw / iw;
@@ -237,17 +237,6 @@ fn grid(ui: &mut Ui, n: usize, cols: usize, gap: f32, h: f32, mut cell: impl FnM
         });
         ui.add_space(gap);
     }
-}
-
-fn empty(ui: &mut Ui, icon: &str, title: &str, body: &str) {
-    let w = ui.available_width();
-    let g = kit::galley(ui.painter(), body, t::TYPE_BODY, W::Regular, t::text_dim(), (w - 64.0).min(360.0), 4);
-    let (r, _) = ui.allocate_exact_size(vec2(w, 132.0 + g.size().y), Sense::hover());
-    let p = ui.painter();
-    p.rect_filled(r, t::radius(20), t::surface());
-    kit::tile(p, Rect::from_center_size(pos2(r.center().x, r.top() + 44.0), Vec2::splat(46.0)), icon, t::accent());
-    kit::text(p, pos2(r.center().x, r.top() + 88.0), Align2::CENTER_CENTER, title, t::TYPE_HEADING, W::Semibold, t::text());
-    p.galley(pos2(r.center().x - g.size().x * 0.5, r.top() + 106.0), g, t::text_dim());
 }
 
 impl Editor {
@@ -532,7 +521,7 @@ impl Editor {
                     kit::text(p, pos2(r.right() - 20.0, r.top() + r.height() * 0.42), Align2::RIGHT_CENTER, &c, r.height() * 0.9, W::Bold, Color32::from_rgb(45, 105, 255).gamma_multiply(0.55));
                 }
             }
-            foot_scrim(p, r, 26, 190.0, 0.82);
+            foot_scrim(p, r, 26, 230.0, 0.90);
             p.rect_stroke(r, cr, Stroke::new(0.75, Color32::from_white_alpha(28)), StrokeKind::Inside);
             let g = kit::galley(p, action, t::TYPE_BODY + 0.5, W::Semibold, Color32::from_rgb(14, 17, 24), f32::INFINITY, 1);
             let b = Rect::from_min_size(pos2(r.left() + 18.0, r.bottom() - 62.0), vec2(g.size().x + 52.0, 44.0));
@@ -796,7 +785,7 @@ impl Editor {
     fn rush_local_projects(&mut self, ui: &mut Ui, room: Room, todo: &mut Vec<Do>) {
         let all = self.rush.library.items.clone();
         if all.is_empty() {
-            empty(ui, "folder", "No projects yet", "Games you make are kept here, on this phone. Start one from a template or import a .rbxl file.");
+            kit::empty(ui, "folder", "No projects yet", "Games you make are kept here, on this phone. Start one from a template or import a .rbxl file.");
             ui.add_space(14.0);
             let w = ui.available_width();
             if kit::button(ui, w, Some("plus"), "Choose a template", Kind::Primary).clicked() {
@@ -838,7 +827,7 @@ impl Editor {
     fn rush_roblox_projects(&mut self, ui: &mut Ui, todo: &mut Vec<Do>) {
         let compact = ui.available_width() < 360.0;
         if !self.game.account.signed_in() {
-            empty(ui, "world", "Open your Roblox places", "Sign in to list your experiences, or paste a place link below.");
+            kit::empty(ui, "world", "Open your Roblox places", "Sign in to list your experiences, or paste a place link below.");
             ui.add_space(14.0);
             let w = ui.available_width();
             if kit::button(ui, w, Some("login"), "Sign in to Roblox", Kind::Primary).clicked() {
@@ -1249,9 +1238,12 @@ impl Editor {
     /// Makes a project from a template, saves it at once and opens it.
     pub fn rush_create(&mut self, tpl: RushTemplate, name: &str) {
         self.rush_new_from_template(tpl);
-        if let Err(e) = self.rush_adopt_document(name) {
-            self.error(format!("Couldn't save the new project: {e}"));
-            self.show_mobile_toast("alert-triangle", e, crate::mobile_ui::ActionToastTone::Warning);
+        match self.rush_adopt_document(name) {
+            Ok(file) => self.start.seed_file_preview(&file, template_jpg(tpl)),
+            Err(e) => {
+                self.error(format!("Couldn't save the new project: {e}"));
+                self.show_mobile_toast("alert-triangle", e, crate::mobile_ui::ActionToastTone::Warning);
+            }
         }
     }
 
@@ -1284,7 +1276,7 @@ const PLATES: [Color32; 5] = [
 ];
 
 /// Progress ring starting at twelve o'clock.
-fn ring(p: &egui::Painter, c: egui::Pos2, r: f32, k: f32) {
+pub(crate) fn ring(p: &egui::Painter, c: egui::Pos2, r: f32, k: f32) {
     p.circle_stroke(c, r, Stroke::new(4.0, t::elevated()));
     if k <= 0.0 {
         return;
@@ -1304,39 +1296,19 @@ fn ring(p: &egui::Painter, c: egui::Pos2, r: f32, k: f32) {
 }
 
 /// A drawing of each mode's screen: a few big controls, or dense panels.
-fn mode_art(p: &egui::Painter, r: Rect, m: EditorMode) {
-    let dark = theme::is_dark();
-    let sky = if dark { Color32::from_rgb(38, 46, 64) } else { Color32::from_rgb(206, 222, 246) };
-    let ground = if dark { Color32::from_rgb(56, 92, 74) } else { Color32::from_rgb(142, 196, 150) };
-    p.rect_filled(r, t::radius(14), sky);
-    p.rect_filled(Rect::from_min_max(pos2(r.left(), r.bottom() - r.height() * 0.36), r.max), CornerRadius { nw: 0, ne: 0, sw: 14, se: 14 }, ground);
-    let at = |x: f32, y: f32| pos2(r.left() + r.width() * x, r.top() + r.height() * y);
-    let panel = if dark { Color32::from_rgb(20, 22, 28) } else { Color32::WHITE };
-    // The thing being built.
-    let b = Rect::from_center_size(at(0.5, 0.56), Vec2::splat(r.height() * 0.3));
-    p.rect_filled(b, t::radius(4), t::accent());
-    match m {
-        EditorMode::Easy => {
-            for (i, c) in [t::accent(), t::success(), t::warning()].into_iter().enumerate() {
-                let q = at(0.24 + i as f32 * 0.26, 0.86);
-                p.circle_filled(q, r.height() * 0.13, panel);
-                p.circle_filled(q, r.height() * 0.055, c);
-            }
-        }
-        EditorMode::Pro => {
-            let left = Rect::from_min_max(at(0.04, 0.10), at(0.27, 0.92));
-            let right = Rect::from_min_max(at(0.72, 0.10), at(0.96, 0.92));
-            for (q, n) in [(left, 6), (right, 5)] {
-                p.rect_filled(q, t::radius(5), panel);
-                for i in 0..n {
-                    let y = q.top() + q.height() * (i as f32 + 0.8) / (n as f32 + 0.6);
-                    let ind = if i % 3 == 0 { 0.12 } else { 0.24 };
-                    p.line_segment([pos2(q.left() + q.width() * ind, y), pos2(q.right() - q.width() * (0.14 + 0.09 * (i % 2) as f32), y)], Stroke::new(2.0, t::text_dim().gamma_multiply(0.7)));
-                }
-            }
-            p.rect_filled(Rect::from_min_max(at(0.31, 0.10), at(0.68, 0.20)), t::radius(4), panel);
-        }
-    }
+pub(crate) fn mode_art(p: &egui::Painter, r: Rect, m: EditorMode) {
+    let (name, jpg): (&str, &[u8]) = match m {
+        EditorMode::Easy => ("rush_mode_easy", include_bytes!("../../assets/rush/modes/easy.jpg")),
+        EditorMode::Pro => ("rush_mode_pro", include_bytes!("../../assets/rush/modes/pro.jpg")),
+    };
+    let ctx = p.ctx();
+    let h = ctx.data(|d| d.get_temp::<egui::TextureHandle>(Id::new(name))).unwrap_or_else(|| {
+        let img = image::load_from_memory(jpg).map(|i| i.to_rgb8()).unwrap_or_else(|_| image::RgbImage::from_pixel(3, 2, image::Rgb([40, 44, 54])));
+        let h = ctx.load_texture(name, egui::ColorImage::from_rgb([img.width() as usize, img.height() as usize], img.as_raw()), egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(Id::new(name), h.clone()));
+        h
+    });
+    picture(p, r, t::radius(16), (h.id(), h.size_vec2()), 0.0);
 }
 
 fn search_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) {

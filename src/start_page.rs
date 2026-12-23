@@ -38,6 +38,7 @@ mod mobile;
 mod recent_files;
 mod rush_home;
 pub use rush_home::{HomeSheet, HomeState, HomeTab};
+pub(crate) use rush_home::{mode_art, picture, ring, template_picture};
 pub mod template_prefs;
 #[cfg(test)]
 mod studio_diff;
@@ -268,8 +269,6 @@ pub(super) enum Do {
     Account,
     Settings,
     Copy(String),
-    /// RushStudio home hero / template section.
-    Rush(crate::rush::home::HeroOut),
 }
 
 const CARD_W: f32 = 176.0;
@@ -1089,23 +1088,6 @@ impl Editor {
                 Do::Account => self.game.account.open = !self.game.account.open,
                 Do::Settings => self.ui.studio_settings.open = !self.ui.studio_settings.open,
                 Do::Copy(s) => ctx.copy_text(s),
-                Do::Rush(out) => {
-                    use crate::rush::home::HeroOut;
-                    match out {
-                        HeroOut::Rush(a) => self.rush_home_action(&ctx, a),
-                        HeroOut::OpenFile(p) => {
-                            self.start.open_error = None;
-                            self.start.open_log_cursor = Some(self.game.log.len());
-                            self.request(PendingAction::Open(p));
-                        }
-                        HeroOut::OpenFolder => {
-                            self.start.open_error = None;
-                            self.start.open_log_cursor = Some(self.game.log.len());
-                            self.request(PendingAction::OpenFolder);
-                        }
-                        HeroOut::BrowseTemplates => self.start.mobile_tab = MobileTab::Templates,
-                    }
-                }
             }
         }
         if self.game.doc.id != self.start.doc_id {

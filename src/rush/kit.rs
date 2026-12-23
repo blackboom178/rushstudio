@@ -96,6 +96,13 @@ pub fn galley(p: &Painter, s: &str, size: f32, w: W, color: Color32, wrap: f32, 
     p.layout_job(job(s, size, w, color, wrap, rows))
 }
 
+/// Several centred lines; place the result at its middle, not its left edge.
+pub fn galley_centred(p: &Painter, s: &str, size: f32, w: W, color: Color32, wrap: f32, rows: usize) -> Arc<Galley> {
+    let mut j = job(s, size, w, color, wrap, rows);
+    j.halign = egui::Align::Center;
+    p.layout_job(j)
+}
+
 /// One line of text at a point.
 pub fn text(p: &Painter, pos: Pos2, align: Align2, s: &str, size: f32, w: W, color: Color32) -> Rect {
     text_in(p, pos, align, s, size, w, color, f32::INFINITY)
@@ -663,6 +670,18 @@ pub fn text_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> egui::Re
             .inner
         })
         .inner
+}
+
+/// What an empty place could hold, and how to fill it.
+pub fn empty(ui: &mut Ui, icon: &str, title: &str, body: &str) {
+    let w = ui.available_width();
+    let g = galley_centred(ui.painter(), body, t::TYPE_BODY, W::Regular, t::text_dim(), (w - 64.0).min(360.0), 4);
+    let (r, _) = ui.allocate_exact_size(vec2(w, 132.0 + g.size().y), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(r, t::radius(20), t::surface());
+    tile(p, Rect::from_center_size(pos2(r.center().x, r.top() + 44.0), Vec2::splat(46.0)), icon, t::accent());
+    text(p, pos2(r.center().x, r.top() + 88.0), Align2::CENTER_CENTER, title, t::TYPE_HEADING, W::Semibold, t::text());
+    p.galley(pos2(r.center().x, r.top() + 106.0), g, t::text_dim());
 }
 
 // ── Sheets ───────────────────────────────────────────────────────────────────

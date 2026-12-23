@@ -4,22 +4,20 @@
 //! behaviors, and the library of behaviors to add. Every change goes through
 //! the document's undo stack.
 
-use egui::{RichText, Vec2};
+use egui::Vec2;
 use rbx_dom_weak::types::{Attributes, Ref, Variant};
 use rbx_dom_weak::ustr;
 
 use super::behaviors::{self, Behavior, Category, ParamKind, PartTweak, Value, Values};
+use super::kit::{self, W};
 use super::tokens as t;
 use super::EditorMode;
 use crate::app::Editor;
 
 #[derive(Default)]
 pub struct BehaviorsPanel {
-    category: Option<Category>,
     /// Behavior being configured: (behavior, values, existing script or None for "add").
     editing: Option<(&'static Behavior, Values, Option<Ref>)>,
-    /// Script whose removal awaits confirmation.
-    confirm_remove: Option<Ref>,
     /// Script whose modified code would be replaced by a regenerate.
     confirm_regen: Option<Ref>,
 }
@@ -32,6 +30,7 @@ enum Cmd {
     OpenCode(Ref),
     SetProp(&'static str, Variant, &'static str),
     InsertPart,
+    Select(Ref),
     /// A library card was tapped with no part selected.
     NeedPart,
 }
@@ -56,6 +55,25 @@ impl Editor {
             }
         }
         None
+    }
+
+    /// The parts of the selected group, nearest the top first.
+    fn rush_parts_inside(&self) -> Vec<(Ref, String)> {
+        let doc = &self.game.doc;
+        let [top] = doc.selection[..] else { return Vec::new() };
+        let mut out = Vec::new();
+        let mut queue = std::collections::VecDeque::from([top]);
+        while let Some(r) = queue.pop_front() {
+            let Some(inst) = doc.dom.get_by_ref(r) else { continue };
+            if rustudio_core::doc::is_a(&inst.class, "BasePart") {
+                out.push((r, inst.name.clone()));
+                if out.len() == 24 {
+                    break;
+                }
+            }
+            queue.extend(inst.children().iter().copied());
+        }
+        out
     }
 
     fn rush_attached(&self, part: Ref) -> Vec<(Ref, &'static Behavior, Attributes, bool)> {
@@ -97,196 +115,162 @@ impl Editor {
     pub fn rush_behaviors_ui(&mut self, ui: &mut egui::Ui) {
         let mut cmds: Vec<Cmd> = Vec::new();
         egui::ScrollArea::vertical().id_salt("rush_behaviors_scroll").auto_shrink([false, false]).show(ui, |ui| {
-            ui.spacing_mut().item_spacing.y = t::SPACE_SM;
+            ui.spacing_mut().item_spacing.y = 0.0;
+            // Room for the scroll bar and the panel's round corners.
+            let w = (ui.available_width() - 6.0).max(200.0);
+            ui.set_max_width(w);
+            ui.add_space(6.0);
             let Some(part) = self.rush_target_part() else {
-                let tight = ui.available_height() < 420.0;
-                ui.add_space(if tight { t::SPACE_SM } else { t::SPACE_LG });
-                ui.vertical_centered(|ui| {
-                    let (r, _) = ui.allocate_exact_size(Vec2::splat(if tight { 30.0 } else { 44.0 }), egui::Sense::hover());
-                    rustudio_engine::ti::paint(ui.painter(), r, "bolt", t::accent());
-                    ui.label(RichText::new("Give a part a job").size(t::TYPE_HEADING).strong().color(t::text()));
-                    ui.label(RichText::new("Select one part to make it a checkpoint, a coin, a moving platform, lava and more. No code needed.").size(t::TYPE_LABEL).color(t::text_dim()));
-                    ui.add_space(t::SPACE_SM);
-                    if ui.add(t::primary_button("Insert a Part").min_size(Vec2::new(160.0, t::TOUCH_COMPACT))).clicked() {
-                        cmds.push(Cmd::InsertPart);
-                    }
-                });
-                ui.add_space(t::SPACE_LG);
-                t::heading(ui, "What you can add");
-                let avail = ui.available_width();
-                let cols = if avail >= 420.0 { 2 } else { 1 };
-                let cw = ((avail - t::SPACE_SM * (cols as f32 - 1.0)) / cols as f32).floor();
-                for row in behaviors::all().chunks(cols) {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = t::SPACE_SM;
-                        for b in row {
-                            if behavior_card(ui, cw, b).clicked() {
-                                cmds.push(Cmd::NeedPart);
+                // A group is selected: offer the parts inside it.
+                let inside = self.rush_parts_inside();
+                if !inside.is_empty() {
+                    let n = inside.len();
+                    kit::group(ui, "Which part?", "You picked a group. A behavior goes on one part of it.", |ui| {
+                        for (i, (r, name)) in inside.into_iter().enumerate() {
+                            if kit::row(ui, Some(("cube", t::accent())), &name, "", kit::Trail::Chevron, i + 1 == n).clicked() {
+                                cmds.push(Cmd::Select(r));
                             }
                         }
                     });
+                    return;
+                }
+                kit::empty(ui, "bolt", "Give a part a job", "Tap one part to make it a checkpoint, a coin, a lift, lava and more. No code needed.");
+                ui.add_space(12.0);
+                if kit::button(ui, w, Some("plus"), "Add a block", kit::Kind::Primary).clicked() {
+                    cmds.push(Cmd::InsertPart);
+                }
+                ui.add_space(28.0);
+                for c in Category::ALL {
+                    behavior_group(ui, c, |_| cmds.push(Cmd::NeedPart));
                 }
                 return;
             };
             let part_name = self.game.doc.dom.get_by_ref(part).map(|i| i.name.clone()).unwrap_or_default();
 
-            // ── Configure sheet (add or edit) ──────────────────────────────
+            // ── Setting one up ─────────────────────────────────────────────
             if let Some((b, mut values, existing)) = self.rush.behaviors.editing.take() {
                 let mut keep = true;
-                if ui.add(egui::Button::new(RichText::new("‹ Back").size(t::TYPE_BODY).color(t::accent())).frame(false).min_size(Vec2::new(0.0, t::TOUCH_COMPACT))).clicked() {
-                    keep = false;
-                }
                 ui.horizontal(|ui| {
-                    icon_tile(ui, 40.0, b.icon, category_color(b.category));
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(b.name).size(t::TYPE_TITLE).strong().color(t::text()));
-                        ui.label(RichText::new(b.category.label()).size(t::TYPE_CAPTION).color(category_color(b.category)));
-                    });
+                    if kit::icon_button(ui, 34.0, "chevron-left", "Back").clicked() {
+                        keep = false;
+                    }
+                    ui.add_space(4.0);
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(44.0), egui::Sense::hover());
+                    kit::tile(ui.painter(), r.shrink(1.0), b.icon, category_color(b.category));
+                    ui.add_space(10.0);
+                    let tw = ui.available_width();
+                    let (r, _) = ui.allocate_exact_size(Vec2::new(tw, 44.0), egui::Sense::hover());
+                    kit::text_in(ui.painter(), r.left_center() - Vec2::new(0.0, 9.0), egui::Align2::LEFT_CENTER, b.name, t::TYPE_HEADING, W::Semibold, t::text(), tw);
+                    kit::text_in(ui.painter(), r.left_center() + Vec2::new(0.0, 11.0), egui::Align2::LEFT_CENTER, &format!("on {part_name}"), t::TYPE_LABEL, W::Regular, t::text_dim(), tw);
                 });
-                ui.label(RichText::new(b.summary).size(t::TYPE_LABEL).color(t::text_dim()));
-                ui.add_space(t::SPACE_SM);
+                ui.add_space(12.0);
+                indented(ui, |ui| {
+                    kit::label(ui, b.summary, t::TYPE_BODY, W::Regular, t::text_dim());
+                });
+                ui.add_space(20.0);
                 if b.params.is_empty() {
-                    t::caption(ui, "Nothing to set up: it just works.");
+                    kit::group(ui, "", "Nothing to set up. It just works.", |ui| {
+                        kit::row(ui, Some(("check", t::success())), "Ready to add", "", kit::Trail::None, true);
+                    });
                 }
                 for p in b.params {
                     param_editor(ui, p, &mut values);
                 }
-                ui.add_space(t::SPACE_SM);
                 let label = match existing {
-                    Some(_) => "Save settings".to_string(),
+                    Some(_) => "Save changes".to_string(),
                     None => format!("Add to {part_name}"),
                 };
-                if ui.add_sized([ui.available_width(), t::TOUCH_MIN], t::primary_button(&label)).clicked() {
+                if kit::button(ui, w, None, &label, kit::Kind::Primary).clicked() {
                     let v = b.sanitize(&values);
                     match existing {
                         Some(r) => cmds.push(Cmd::Save(r, b, v)),
                         None => cmds.push(Cmd::Add(b, v)),
                     }
                 }
+                if let Some(sr) = existing {
+                    ui.add_space(12.0);
+                    let attrs = self.rush_attached(part).into_iter().find(|x| x.0 == sr);
+                    if let Some((_, _, attrs, modified)) = attrs {
+                        if self.rush.mode == EditorMode::Pro {
+                            if kit::button(ui, w, Some("code"), if modified { "Open code (edited by you)" } else { "Open code" }, kit::Kind::Quiet).clicked() {
+                                cmds.push(Cmd::OpenCode(sr));
+                                keep = false;
+                            }
+                            ui.add_space(12.0);
+                        }
+                        if behaviors::is_outdated(&attrs) {
+                            // Hand-edited code is only replaced after a second tap.
+                            let sure = self.rush.behaviors.confirm_regen == Some(sr);
+                            let name = if sure { "Replace my edited code" } else { "Update to the newest version" };
+                            if kit::button(ui, w, Some("refresh"), name, if sure { kit::Kind::Danger } else { kit::Kind::Quiet }).clicked() {
+                                if modified && !sure {
+                                    self.rush.behaviors.confirm_regen = Some(sr);
+                                } else {
+                                    cmds.push(Cmd::Regenerate(sr, b));
+                                }
+                            }
+                            ui.add_space(12.0);
+                        }
+                    }
+                    if kit::button(ui, w, Some("trash"), "Remove", kit::Kind::Danger).clicked() {
+                        cmds.push(Cmd::Remove(sr));
+                        keep = false;
+                    }
+                }
+                ui.add_space(24.0);
                 if keep {
                     self.rush.behaviors.editing = Some((b, values, existing));
                 }
                 return;
             }
 
-            // ── Header ─────────────────────────────────────────────────────
-            ui.horizontal(|ui| {
-                crate::icons::class_icon(ui, "Part", 18.0);
-                ui.label(RichText::new(&part_name).size(t::TYPE_HEADING).strong().color(t::text()));
-            });
+            // ── On this part ───────────────────────────────────────────────
+            let attached = self.rush_attached(part);
+            if !attached.is_empty() {
+                kit::group(ui, &format!("On {part_name}"), "", |ui| {
+                    let n = attached.len();
+                    for (i, (sr, b, attrs, modified)) in attached.iter().enumerate() {
+                        let sub = if *modified { "Code edited by you" } else { b.summary };
+                        if kit::row(ui, Some((b.icon, category_color(b.category))), b.name, sub, kit::Trail::Chevron, i + 1 == n).clicked() {
+                            self.rush.behaviors.confirm_regen = None;
+                            self.rush.behaviors.editing = Some((b, b.read(attrs), Some(*sr)));
+                        }
+                    }
+                });
+            }
 
             // ── Quick changes in plain words ───────────────────────────────
             let anchored = self.rush_prop_bool(part, "Anchored", false);
             let solid = self.rush_prop_bool(part, "CanCollide", true);
             let transparency = self.rush_prop_f32(part, "Transparency", 0.0);
-            t::card_frame().show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new("Quick changes").size(t::TYPE_LABEL).strong().color(t::text_dim()));
-                if toggle_row(ui, "Stay in place", "Doesn't fall or get pushed (Anchored).", anchored) {
+            kit::group(ui, if attached.is_empty() { &part_name } else { "Basics" }, "", |ui| {
+                if kit::row(ui, Some(("anchor", t::accent())), "Stays in place", "It won't fall or get pushed", kit::Trail::Switch(anchored), false).clicked() {
                     cmds.push(Cmd::SetProp("Anchored", Variant::Bool(!anchored), "Stay in place"));
                 }
-                if toggle_row(ui, "Solid", "Players can stand on it and bump into it (CanCollide).", solid) {
+                if kit::row(ui, Some(("cube", t::success())), "Solid", "Players can stand on it", kit::Trail::Switch(solid), false).clicked() {
                     cmds.push(Cmd::SetProp("CanCollide", Variant::Bool(!solid), "Make solid"));
                 }
+                kit::row(ui, Some(("eye", t::warning())), "See-through", "", kit::Trail::None, true);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("See-through").size(t::TYPE_BODY).color(t::text()));
-                    let mut v = transparency;
-                    let resp = ui.add(egui::Slider::new(&mut v, 0.0..=1.0).show_value(false));
-                    if resp.drag_stopped() || (resp.changed() && !resp.dragged()) {
-                        cmds.push(Cmd::SetProp("Transparency", Variant::Float32((v * 20.0).round() / 20.0), "Transparency"));
+                    ui.add_space(56.0);
+                    let id = egui::Id::new(("rush_see_through", part));
+                    let mut v = ui.data(|d| d.get_temp::<f32>(id)).unwrap_or(transparency);
+                    let resp = kit::slider(ui, id, &mut v, 0.0, 1.0, 0.05, w - 72.0);
+                    if resp.dragged() {
+                        ui.data_mut(|d| d.insert_temp(id, v));
+                    } else {
+                        ui.data_mut(|d| d.remove::<f32>(id));
+                        if resp.drag_stopped() || resp.clicked() {
+                            cmds.push(Cmd::SetProp("Transparency", Variant::Float32(v), "Transparency"));
+                        }
                     }
                 });
+                ui.add_space(6.0);
             });
-
-            // ── Attached behaviors ─────────────────────────────────────────
-            let attached = self.rush_attached(part);
-            if !attached.is_empty() {
-                t::heading(ui, "On this part");
-                for (sr, b, attrs, modified) in &attached {
-                    t::card_frame().show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.horizontal(|ui| {
-                            icon_tile(ui, 32.0, b.icon, category_color(b.category));
-                            ui.label(RichText::new(b.name).size(t::TYPE_BODY).strong().color(t::text()));
-                            if *modified {
-                                ui.label(RichText::new("code edited").size(t::TYPE_CAPTION).color(t::warning()))
-                                    .on_hover_text("Its Luau was changed by hand. RushStudio keeps your edits.");
-                            }
-                        });
-                        ui.horizontal_wrapped(|ui| {
-                            if ui.add(t::secondary_button("Settings")).clicked() {
-                                self.rush.behaviors.editing = Some((b, b.read(attrs), Some(*sr)));
-                            }
-                            if self.rush.mode == EditorMode::Pro && ui.add(t::secondary_button("Code")).clicked() {
-                                cmds.push(Cmd::OpenCode(*sr));
-                            }
-                            if behaviors::is_outdated(attrs) && ui.add(t::secondary_button("Update code")).clicked() {
-                                if *modified {
-                                    self.rush.behaviors.confirm_regen = Some(*sr);
-                                } else {
-                                    cmds.push(Cmd::Regenerate(*sr, b));
-                                }
-                            }
-                            if ui.add(t::secondary_button("Remove")).clicked() {
-                                self.rush.behaviors.confirm_remove = Some(*sr);
-                            }
-                        });
-                        if self.rush.behaviors.confirm_remove == Some(*sr) {
-                            ui.label(RichText::new(format!("Remove {} from {part_name}? (Undo can bring it back.)", b.name)).size(t::TYPE_LABEL).color(t::text()));
-                            ui.horizontal(|ui| {
-                                if ui.add(t::danger_button("Remove")).clicked() {
-                                    cmds.push(Cmd::Remove(*sr));
-                                }
-                                if ui.add(t::secondary_button("Keep")).clicked() {
-                                    self.rush.behaviors.confirm_remove = None;
-                                }
-                            });
-                        }
-                        if self.rush.behaviors.confirm_regen == Some(*sr) {
-                            ui.label(RichText::new("This replaces your hand-edited code with the new template. Settings are kept.").size(t::TYPE_LABEL).color(t::warning()));
-                            ui.horizontal(|ui| {
-                                if ui.add(t::danger_button("Replace my code")).clicked() {
-                                    cmds.push(Cmd::Regenerate(*sr, b));
-                                }
-                                if ui.add(t::secondary_button("Cancel")).clicked() {
-                                    self.rush.behaviors.confirm_regen = None;
-                                }
-                            });
-                        }
-                    });
-                }
-            }
 
             // ── Library ────────────────────────────────────────────────────
-            t::heading(ui, "Add a behavior");
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-                let all = self.rush.behaviors.category.is_none();
-                if category_chip(ui, "All", all) {
-                    self.rush.behaviors.category = None;
-                }
-                for c in Category::ALL {
-                    if category_chip(ui, c.label(), self.rush.behaviors.category == Some(c)) {
-                        self.rush.behaviors.category = Some(c);
-                    }
-                }
-            });
-            let filter = self.rush.behaviors.category;
-            let list: Vec<&'static Behavior> = behaviors::all().iter().filter(|b| filter.is_none_or(|c| c == b.category)).collect();
-            let avail = ui.available_width();
-            let cols = if avail >= 420.0 { 2 } else { 1 };
-            let gap = t::SPACE_SM;
-            let cw = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).floor();
-            for row in list.chunks(cols) {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    for b in row {
-                        if behavior_card(ui, cw, b).clicked() {
-                            crate::android_bridge::haptic(crate::android_bridge::HapticKind::Tick);
-                            self.rush.behaviors.editing = Some((b, b.defaults(), None));
-                        }
-                    }
-                });
+            for c in Category::ALL {
+                behavior_group(ui, c, |b| self.rush.behaviors.editing = Some((b, b.defaults(), None)));
             }
         });
 
@@ -300,13 +284,17 @@ impl Editor {
             self.insert_part(rustudio_render::render::MeshKind::Block);
             return;
         }
+        if let Cmd::Select(r) = c {
+            self.game.doc.selection = vec![r];
+            return;
+        }
         if let Cmd::NeedPart = c {
             self.show_mobile_toast("hand-click", "Select a part first", crate::mobile_ui::ActionToastTone::Neutral);
             return;
         }
         let Some(part) = self.rush_target_part() else { return };
         match c {
-            Cmd::InsertPart | Cmd::NeedPart => {}
+            Cmd::InsertPart | Cmd::NeedPart | Cmd::Select(_) => {}
             Cmd::Add(b, v) => {
                 self.game.doc.insert(part, b.script(&v));
                 let tweaks: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = b
@@ -344,7 +332,6 @@ impl Editor {
             }
             Cmd::Remove(r) => {
                 self.game.doc.remove(&[r]);
-                self.rush.behaviors.confirm_remove = None;
                 // Keep the part selected (remove prunes a selected script).
                 self.game.doc.selection = vec![part];
             }
@@ -373,111 +360,84 @@ impl Editor {
     }
 }
 
-/// Category accent: hazards red, movement sky, progress green, interaction
-/// amber, economy gold. Used for icon tiles only, never for text on fills.
+/// Category accent, used for icon tiles only.
 fn category_color(c: Category) -> egui::Color32 {
     match c {
         Category::Hazards => t::danger(),
-        Category::Movement => egui::Color32::from_rgb(56, 189, 248),
+        Category::Movement => egui::Color32::from_rgb(38, 160, 220),
         Category::Progress => t::success(),
-        Category::Interaction => egui::Color32::from_rgb(245, 158, 11),
-        Category::Economy => egui::Color32::from_rgb(250, 204, 21),
+        Category::Interaction => egui::Color32::from_rgb(150, 110, 235),
+        Category::Economy => egui::Color32::from_rgb(226, 150, 22),
     }
 }
 
-/// A rounded tile with a tinted wash and the icon in the category color.
-fn icon_tile(ui: &mut egui::Ui, size: f32, icon: &str, color: egui::Color32) {
-    let (r, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
-    ui.painter().rect_filled(r, t::radius(t::RADIUS_MD), color.gamma_multiply(0.16));
-    rustudio_engine::ti::paint(ui.painter(), r.shrink(size * 0.24), icon, color);
-}
-
-/// Library card: fixed height so a two-column grid lines up; the summary is
-/// cut to two lines.
-fn behavior_card(ui: &mut egui::Ui, w: f32, b: &Behavior) -> egui::Response {
-    let h = 72.0;
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), egui::Sense::click());
-    let p = ui.painter();
-    let pressed = resp.is_pointer_button_down_on();
-    p.rect_filled(r, t::radius(t::RADIUS_MD), if pressed || resp.hovered() { t::border().gamma_multiply(0.6) } else { t::elevated() });
-    p.rect_stroke(r, t::radius(t::RADIUS_MD), t::hairline(), egui::StrokeKind::Inside);
-    let color = category_color(b.category);
-    let tile = egui::Rect::from_min_size(egui::pos2(r.left() + 10.0, r.center().y - 18.0), Vec2::splat(36.0));
-    p.rect_filled(tile, t::radius(t::RADIUS_MD), color.gamma_multiply(0.16));
-    rustudio_engine::ti::paint(p, tile.shrink(9.0), b.icon, color);
-    let tx = tile.right() + 10.0;
-    let tw = (r.right() - tx - 10.0).max(40.0);
-    let name = p.layout_no_wrap(b.name.to_string(), egui::FontId::proportional(t::TYPE_BODY), t::text());
-    let mut job = egui::text::LayoutJob::simple(b.summary.to_string(), egui::FontId::proportional(t::TYPE_CAPTION), t::text_dim(), tw);
-    job.wrap.max_rows = 2;
-    let sum = p.layout_job(job);
-    let total = name.size().y + 2.0 + sum.size().y;
-    let top = r.center().y - total * 0.5;
-    p.galley(egui::pos2(tx, top), name.clone(), t::text());
-    p.galley(egui::pos2(tx, top + name.size().y + 2.0), sum, t::text_dim());
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-fn toggle_row(ui: &mut egui::Ui, label: &str, help: &str, on: bool) -> bool {
-    let mut clicked = false;
+fn indented(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
+        ui.add_space(16.0);
         ui.vertical(|ui| {
-            ui.label(RichText::new(label).size(t::TYPE_BODY).color(t::text()));
-            ui.label(RichText::new(help).size(t::TYPE_CAPTION).color(t::text_dim()));
-        });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let (r, resp) = ui.allocate_exact_size(Vec2::new(52.0, t::TOUCH_COMPACT), egui::Sense::click());
-            let track = egui::Rect::from_center_size(r.center(), Vec2::new(44.0, 24.0));
-            ui.painter().rect_filled(track, t::radius(12), if on { t::accent() } else { t::border() });
-            let knob_x = if on { track.right() - 12.0 } else { track.left() + 12.0 };
-            ui.painter().circle_filled(egui::pos2(knob_x, track.center().y), 9.0, egui::Color32::WHITE);
-            if resp.clicked() {
-                clicked = true;
-            }
+            ui.set_width((ui.available_width() - 16.0).max(80.0));
+            body(ui);
         });
     });
-    clicked
 }
 
-fn category_chip(ui: &mut egui::Ui, label: &str, selected: bool) -> bool {
-    let b = egui::Button::new(RichText::new(label).size(t::TYPE_LABEL).color(if selected { t::on_accent() } else { t::text() }))
-        .fill(if selected { t::accent() } else { t::elevated() })
-        .stroke(if selected { egui::Stroke::NONE } else { t::hairline() })
-        .corner_radius(t::radius(t::RADIUS_PILL))
-        .min_size(Vec2::new(0.0, 34.0));
-    ui.add(b).clicked()
+/// One category of the library as a list.
+fn behavior_group(ui: &mut egui::Ui, c: Category, mut pick: impl FnMut(&'static Behavior)) {
+    let list: Vec<&'static Behavior> = behaviors::all().iter().filter(|b| b.category == c).collect();
+    if list.is_empty() {
+        return;
+    }
+    kit::group(ui, c.label(), "", |ui| {
+        let n = list.len();
+        for (i, b) in list.into_iter().enumerate() {
+            if kit::row(ui, Some((b.icon, category_color(c))), b.name, b.summary, kit::Trail::Chevron, i + 1 == n).clicked() {
+                pick(b);
+            }
+        }
+    });
 }
 
 fn param_editor(ui: &mut egui::Ui, p: &behaviors::ParamSpec, values: &mut Values) {
-    ui.label(RichText::new(p.label).size(t::TYPE_BODY).color(t::text()));
-    match p.kind {
+    let w = ui.available_width();
+    if p.kind == ParamKind::Bool {
+        let on = matches!(values.get(p.key), Some(Value::Bool(true)));
+        kit::group(ui, "", p.help, |ui| {
+            if kit::row(ui, None, p.label, "", kit::Trail::Switch(on), true).clicked() {
+                values.insert(p.key, Value::Bool(!on));
+            }
+        });
+        return;
+    }
+    kit::group(ui, p.label, p.help, |ui| match p.kind {
         ParamKind::Number { min, max, step, unit } => {
-            let mut v = match values.get(p.key) {
+            let old = match values.get(p.key) {
                 Some(Value::Num(n)) => *n,
                 _ => min,
             };
+            let mut v = old;
+            ui.add_space(4.0);
             ui.horizontal(|ui| {
-                let slider_w = (ui.available_width() - 96.0).max(80.0);
-                ui.spacing_mut().slider_width = slider_w;
-                let changed = ui.add(egui::Slider::new(&mut v, min..=max).step_by(step).show_value(false)).changed();
-                let dv = ui.add(egui::DragValue::new(&mut v).range(min..=max).speed(step).suffix(if unit.is_empty() { String::new() } else { format!(" {unit}") }));
-                if changed || dv.changed() {
-                    values.insert(p.key, Value::Num(v));
+                ui.add_space(10.0);
+                let mut f = v as f32;
+                if kit::slider(ui, egui::Id::new(("rush_param", p.key)), &mut f, min as f32, max as f32, step as f32, (w - 112.0).max(90.0)).changed() {
+                    v = ((f as f64) / step).round() * step;
                 }
+                ui.add_space(6.0);
+                ui.style_mut().override_font_id = Some(kit::font(t::TYPE_BODY, W::Semibold));
+                ui.add_sized([80.0, 36.0], egui::DragValue::new(&mut v).range(min..=max).speed(step).max_decimals(2).suffix(if unit.is_empty() { String::new() } else { format!(" {unit}") }));
             });
-        }
-        ParamKind::Bool => {
-            let on = matches!(values.get(p.key), Some(Value::Bool(true)));
-            if toggle_row(ui, if on { "On" } else { "Off" }, "", on) {
-                values.insert(p.key, Value::Bool(!on));
+            ui.add_space(4.0);
+            if v != old {
+                values.insert(p.key, Value::Num(v));
             }
         }
+        ParamKind::Bool => {}
         ParamKind::Text => {
             let mut s = match values.get(p.key) {
                 Some(Value::Text(s)) => s.clone(),
                 _ => String::new(),
             };
-            if ui.add_sized([ui.available_width(), 36.0], egui::TextEdit::singleline(&mut s).id(egui::Id::new(("rush_param", p.key)))).changed() {
+            if kit::text_field(ui, &format!("rush_param_{}", p.key), "", &mut s).changed() {
                 values.insert(p.key, Value::Text(s));
             }
         }
@@ -486,17 +446,11 @@ fn param_editor(ui: &mut egui::Ui, p: &behaviors::ParamSpec, values: &mut Values
                 Some(Value::Text(s)) => s.clone(),
                 _ => String::new(),
             };
-            ui.horizontal_wrapped(|ui| {
-                for o in opts {
-                    if category_chip(ui, o, cur == *o) {
-                        values.insert(p.key, Value::Text((*o).to_string()));
-                    }
+            for (i, o) in opts.iter().enumerate() {
+                if kit::row(ui, None, o, "", kit::Trail::Check(cur == *o), i + 1 == opts.len()).clicked() {
+                    values.insert(p.key, Value::Text((*o).to_string()));
                 }
-            });
+            }
         }
-    }
-    if !p.help.is_empty() {
-        ui.label(RichText::new(p.help).size(t::TYPE_CAPTION).color(t::text_dim()));
-    }
-    ui.add_space(t::SPACE_XS);
+    });
 }

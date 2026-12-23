@@ -14,8 +14,8 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
 ┌──────────────▼───────────────────────────────────────────────────────┐
 │  App crate  (src/)                                                    │
 │  ┌──────────────── RushStudio layer (src/rush/) ──────────────────┐  │
-│  │ tokens · mode (Easy/Pro) · behaviors (+ui) · templates ·        │  │
-│  │ home · onboarding · academy                                     │  │
+│  │ tokens · motion · kit · mode · behaviors (+ui) · templates ·    │  │
+│  │ worlds · library · settings · shell · onboarding · academy      │  │
 │  └───────▲───────────────▲──────────────────▲──────────────────────┘  │
 │          │ Editor methods │ start page hooks │ mobile HUD hooks        │
 │  app.rs (Editor) · mobile_ui.rs · start_page/ · studio_actions.rs ·   │
@@ -41,8 +41,10 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
 | Editor state | `src/app.rs` (`Editor::rush: RushState`) | Mode, onboarding, Academy and Behaviors panel state |
 | Orientation | `src/rush/orientation.rs`, called from `rush_overlays` | Landscape editor policy. Calls `android_ffi` / `ios_ffi::set_orientation` directly so the saved user choice stays Auto |
 | Overlays | `src/app.rs` (`ed.rush_overlays(&ctx)` next to `about_ui`, all three UI paths) | Onboarding, Academy, tutorial coach, desktop Behaviors window |
-| First run | `src/app.rs` (after `show_start_page`) | Opens onboarding on plain runs. Waits for the upstream setup wizard on mobile |
-| Start page | `src/start_page.rs` (`Do::Rush`), `src/start_page/mobile.rs` | Home hero and Rush templates on the Home and Templates tabs |
+| First run | `src/app.rs` (after `show_start_page`) | Opens onboarding on plain runs. On phones the upstream setup wizard no longer opens by itself (Settings → General) |
+| Start page | `src/start_page/rush_home.rs` | Home, Projects, Templates, Learn and Settings with the bottom menu (a side rail when wide) |
+| Editor controls | `src/rush/shell.rs`, called from `mobile_ui.rs` | Easy dock, Pro palette and panel bar, selection actions, Add / Paint / More sheets. A layout the user customised still uses upstream's HUD |
+| Back button | `rush_back_key` in `src/rush/mod.rs` | Closes the nearest open thing first |
 | Mobile HUD | `src/mobile_ui.rs` | `MobileDrawer::Behaviors`; the per-frame Easy/Pro presentation of the saved layout (`rush::mode::present`); the RUSHSTUDIO section in the menu |
 | Layout schema | `crates/rustudio-core/src/mobile_layout.rs` | `MobileAction::DrawerBehaviors` |
 | Menus (desktop) | `src/studio_ui.rs`, `src/studio_actions.rs` | Rush Academy, Rush Behaviors, Easy/Pro, replay introduction |
@@ -70,6 +72,19 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
    not offer upstream builds.
 6. **No raw-cookie sign-in UI.** Quick Login (approve a code on roblox.com)
    is the only sign-in offered.
+
+## Design layer
+
+- `motion.rs`: springs by damping and response, always started from the value
+  on screen, with velocity hand-off, momentum projection and rubber-banding.
+  Reads Android's animation setting and stays still when motion is reduced.
+- `kit.rs`: type scale with tracking and leading by size, translucent bars
+  (a real blur of what is behind, solid when transparency is reduced), press
+  feedback, buttons, switches, sliders, grouped lists and draggable sheets.
+- `library.rs`: project files, backups and undo of a delete, separate from the
+  screens so it can be tested without them.
+- `worlds.rs` and `luau/`: the games behind the templates and the ready-made
+  pieces. The pictures in `assets/rush/` are renders of these places.
 
 ## Data stored on device by the RushStudio layer
 

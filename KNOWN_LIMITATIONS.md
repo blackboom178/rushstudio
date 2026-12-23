@@ -23,10 +23,8 @@ matter for a public release.
    publishing to Open Cloud APIs. That is a significant piece of work that
    upstream deliberately removed.
 4. **App Store and GPL** (iOS): see BUILD_IOS.md. Get legal advice first.
-5. **Provisional brand.** The icon, palette and splash are placeholders made
-   for this build. No official Rushverse assets were supplied. Replace
-   `assets/icons/rushstudio.svg` (and re-render the PNGs), the colors in
-   `src/rush/tokens.rs`, and `crates/rustudio-addons/builtins/rush-*`.
+5. **Brand.** The logo, icon and palette were designed for this app and are
+   not registered marks. `tools/rush/logo.py` draws the logo.
 6. **No update channel.** The self-updater is off. Users get updates only
    through a store or by reinstalling, until Rushverse hosts a release feed
    and sets `branding::UPDATE_FEED` / `ANDROID_UPDATE_FEED` (and re-adds
@@ -34,31 +32,28 @@ matter for a public release.
 
 ## Spec items not implemented yet
 
-- Templates beyond Baseplate, Obby and Simulator (Tower Obby, Tycoon,
-  Racing, Survival, Parkour, Showcase, Open World, Clicker, Collect &
-  Upgrade, Grow a Character). Upstream's online Roblox templates still cover
-  Racing, Platformer and others.
-- In-app project library with rename, duplicate, delete, backup restore and
-  thumbnails for local files. Upstream uses OS pickers. Auto-recovery exists
-  upstream.
-- A dedicated bottom navigation bar on the home screen (upstream tabs are used),
-  and a RushStudio page inside the Settings dialog (mode, Academy and intro
-  are in the menus).
-- Rushverse news, release notes, feedback and bug-report screens. Upstream's
-  debug report exists. No official community links beyond YouTube were
-  provided, and none were invented.
-- An animated splash screen. Upstream starts straight into the app; adding
-  a delay would go against the spec.
-- Easy-Mode wording across the whole Properties panel. Plain-language
-  controls currently exist for Anchored, CanCollide and Transparency in the
-  Behaviors panel.
+- Rushverse news, feedback and bug-report screens. No official community
+  links beyond YouTube were provided, and none were invented.
+- Plain-language wording across the whole Properties panel. Easy mode's own
+  controls (Paint, Behaviors, the selection bar) use plain words; Pro's
+  Properties panel keeps Roblox's property names.
+- The large tool panels that come from Rustudio (Properties, Toolbox, Terrain,
+  Animation, Rigs, Profiler, Plugins) sit in the new panel frame and use the
+  new colours, but their insides keep Rustudio's own layout.
+
+## Projects
+
+- Projects live in the app's own storage. **Uninstalling the app deletes
+  them.** Export a copy first. An app signed with a different key (such as the
+  Dec 14 build) has to be uninstalled before this one can be installed.
+- Up to the last versions listed in Settings → Storage are kept per project.
+  They are not a replacement for an exported copy.
 
 ## Rush Behaviors: runtime caveats
 
 - **Moving Platform** sets `CFrame` every Heartbeat and sets
   `AssemblyLinearVelocity` so characters ride along. On Roblox this is the
-  usual approach. How well Rustudio's physics carries a character on it is
-  not verified yet.
+  usual approach.
 - **Teleporter / Button** find their target by name anywhere in Workspace.
   Duplicate names pick the first match.
 - **Checkpoint / Spawn Point** move the character on respawn instead of
