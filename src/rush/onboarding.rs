@@ -129,7 +129,7 @@ impl Editor {
                     let m = area.left() + area.width() * 0.52;
                     (Rect::from_min_max(area.min + vec2(24.0, 6.0), pos2(m, area.bottom() - 6.0)), Rect::from_min_max(pos2(m + 28.0, area.top()), pos2(area.right() - 28.0, area.bottom())))
                 } else {
-                    let h = 112.0;
+                    let h = if area.width() < 390.0 { 124.0 } else { 112.0 };
                     (Rect::from_min_max(area.min + vec2(20.0, 4.0), pos2(area.right() - 20.0, area.bottom() - h)), Rect::from_min_max(pos2(area.left() + 28.0, area.bottom() - h), pos2(area.right() - 28.0, area.bottom())))
                 };
                 let art = Rect::from_center_size(art.center(), vec2(art.width().min(460.0), art.height().min(if wide { 420.0 } else { 520.0 })));
@@ -148,7 +148,7 @@ impl Editor {
                     }
                 }
                 let p = u.painter();
-                let size = if wide { 27.0 } else { 29.0 };
+                let size = if wide { 27.0 } else { (29.0 * words.width() / 370.0).clamp(23.0, 29.0) };
                 let ax = if wide { words.left() } else { words.center().x };
                 let lay = if wide { kit::galley } else { kit::galley_centred };
                 let tg = lay(p, title, size, W::Bold, t::text(), words.width(), 2);

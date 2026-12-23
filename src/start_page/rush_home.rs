@@ -521,7 +521,7 @@ impl Editor {
                     kit::text(p, pos2(r.right() - 20.0, r.top() + r.height() * 0.42), Align2::RIGHT_CENTER, &c, r.height() * 0.9, W::Bold, Color32::from_rgb(45, 105, 255).gamma_multiply(0.55));
                 }
             }
-            foot_scrim(p, r, 26, 230.0, 0.90);
+            foot_scrim(p, r, 26, 300.0, 0.95);
             p.rect_stroke(r, cr, Stroke::new(0.75, Color32::from_white_alpha(28)), StrokeKind::Inside);
             let g = kit::galley(p, action, t::TYPE_BODY + 0.5, W::Semibold, Color32::from_rgb(14, 17, 24), f32::INFINITY, 1);
             let b = Rect::from_min_size(pos2(r.left() + 18.0, r.bottom() - 62.0), vec2(g.size().x + 52.0, 44.0));
@@ -1168,7 +1168,11 @@ impl Editor {
         });
         ui.add_space(20.0);
         let mut s = name.to_string();
-        kit::text_field(ui, "rush_new_name", "Name your game", &mut s);
+        // The row of tags above can end past the edge; the field may not.
+        ui.scope(|ui| {
+            ui.set_max_width(w);
+            kit::text_field(ui, "rush_new_name", "Name your game", &mut s);
+        });
         ui.add_space(12.0);
         let problem = library::clean_name(&s).err();
         if let Some(e) = problem {
