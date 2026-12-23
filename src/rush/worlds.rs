@@ -441,7 +441,7 @@ pub fn tower_obby(dom: &mut WeakDom) {
         put(dom, b);
     }
     mood(dom, DAY);
-    camera(dom, [50.0, 30.0, 82.0], [0.0, 46.0, 0.0]);
+    camera(dom, [72.0, 34.0, 118.0], [0.0, 60.0, 0.0]);
 }
 
 fn folder_stat(stat: &str) -> InstanceBuilder {
@@ -1448,6 +1448,106 @@ pub fn grow(dom: &mut WeakDom) {
     camera(dom, [26.0, 19.0, 58.0], [-6.0, 9.0, -22.0]);
 }
 
+// ── The two first templates, dressed ─────────────────────────────────────────
+
+/// Puts the classic course in a canyon: lava below, rock walls, a green rim.
+pub fn dress_obby(dom: &mut WeakDom) {
+    let mut r = Dice(41);
+    floor(dom, [460.0, 460.0], [118, 198, 108], GRASS);
+    spawn(dom, [0.0, 0.5, 0.0], 180.0, 9.0, Some(WHITE));
+    let lava = named(dom, "Lava");
+    set(dom, lava, &[("Color", rbx_dom_weak::types::Color3uint8::new(255, 98, 36).into()), ("Size", Vector3::new(44.0, 1.0, 140.0).into())]);
+    let mut c = model("Canyon");
+    for side in [-1.0f32, 1.0] {
+        for i in 0..12 {
+            let z = 16.0 + i as f32 * 12.2;
+            let (w, h) = (r.range(9.0, 14.0), r.range(5.0, 15.0));
+            let g = r.range(150.0, 186.0) as u8;
+            c = c.with_child(turned("Cliff", [side * (26.0 + w * 0.4), h * 0.5 - 1.0, z], [w, h, 14.0], r.range(-9.0, 9.0), [g, g - 34, g - 62], SLATE));
+            if i % 2 == 0 {
+                c = c.with_child(turned("Grass", [side * (26.0 + w * 0.4), h - 0.6, z], [w + 1.0, 1.4, 14.6], r.range(-9.0, 9.0), [112, 194, 98], GRASS));
+            }
+        }
+    }
+    for (z, w) in [(9.0, 13.0), (143.0, 13.0)] {
+        let y = if z > 100.0 { 15.5 } else { 0.0 };
+        for k in [-1.0f32, 1.0] {
+            c = c.with_child(block("Post", [k * w * 0.5, y + 5.0, z], [1.0, 10.0, 1.0], WHITE, SMOOTH));
+        }
+        c = c.with_child(block("Banner", [0.0, y + 9.6, z], [w + 1.0, 2.2, 0.8], if z > 100.0 { SUN } else { COBALT }, SMOOTH));
+    }
+    let mut garden = model("Garden");
+    for i in 0..34 {
+        let p = [r.pick(&[-1.0f32, 1.0]) * r.range(46.0, 120.0), 0.0, r.range(-70.0, 200.0)];
+        let k = r.range(0.9, 1.6);
+        garden = garden.with_child(if i % 6 == 0 { rock(&mut r, p, 6.0 * k) } else { tree(&mut r, p, k, i % 3 == 0) });
+    }
+    for (x, y, z, w) in [(-70.0, 60.0, 60.0, 36.0), (64.0, 72.0, 120.0, 42.0), (10.0, 84.0, 210.0, 50.0)] {
+        garden = garden.with_child(cloud(&mut r, [x, y, z], w));
+    }
+    put(dom, c);
+    put(dom, garden);
+    mood(dom, DAY);
+    camera(dom, [30.0, 30.0, -20.0], [-3.0, 3.0, 52.0]);
+}
+
+/// A sunny coin meadow with a paved shop corner.
+pub fn dress_simulator(dom: &mut WeakDom) {
+    let mut r = Dice(58);
+    floor(dom, [380.0, 380.0], [124, 204, 112], GRASS);
+    spawn(dom, [0.0, 0.5, 2.0], 180.0, 9.0, Some(WHITE));
+    let shop = named(dom, "ShopFloor");
+    set(dom, shop, &[("Color", rbx_dom_weak::types::Color3uint8::new(222, 226, 236).into()), ("Size", Vector3::new(52.0, 0.5, 20.0).into())]);
+    let mut m = model("Meadow")
+        .with_child(block("Path", [0.0, 0.15, 0.0], [12.0, 0.3, 22.0], [236, 222, 190], SAND))
+        .with_child(block("Field", [0.0, 0.1, 28.5], [54.0, 0.2, 32.0], [146, 220, 126], GRASS));
+    for (x, c) in [(-14.0f32, PLUM), (0.0, SKY), (14.0, LEAF)] {
+        for k in [-1.0f32, 1.0] {
+            m = m.with_child(block("Post", [x + k * 4.6, 4.5, -22.0], [0.7, 9.0, 0.7], WHITE, SMOOTH));
+        }
+        for i in 0..6 {
+            m = m.with_child(solid("Awning", BLOCK, Vec3::new(x - 4.2 + i as f32 * 1.68, 8.8, -19.6), Vec3::new(1.68, 0.4, 6.4), rot(0.0, 16.0, 0.0), if i % 2 == 0 { c } else { WHITE }, SMOOTH));
+        }
+    }
+    for i in 0..19 {
+        let x = -27.0 + i as f32 * 3.0;
+        for z in [12.0f32, 45.0] {
+            if z < 20.0 && x.abs() < 7.0 {
+                continue;
+            }
+            m = m.with_child(block("Fence", [x, 1.4, z], [0.6, 2.8, 0.6], WHITE, PLANKS));
+        }
+    }
+    for (x, z, w, d) in [(0.0, 45.0, 54.6, 0.5), (-17.4, 12.0, 20.0, 0.5), (17.4, 12.0, 20.0, 0.5), (-27.0, 28.5, 0.5, 33.0), (27.0, 28.5, 0.5, 33.0)] {
+        m = m.with_child(block("Rail", [x, 2.0, z], [w, 0.5, d], WHITE, PLANKS));
+    }
+    for i in 0..40 {
+        let a = i as f32 * 0.62;
+        let d = r.range(58.0, 140.0);
+        let k = r.range(0.9, 1.6);
+        m = m.with_child(tree(&mut r, [a.sin() * d, 0.0, a.cos() * d + 10.0], k, i % 4 == 0));
+    }
+    for (x, y, z, w) in [(-60.0, 54.0, 90.0, 34.0), (58.0, 66.0, 110.0, 42.0), (0.0, 78.0, 160.0, 46.0)] {
+        m = m.with_child(cloud(&mut r, [x, y, z], w));
+    }
+    put(dom, m);
+    mood(dom, DAY);
+    camera(dom, [30.0, 26.0, -46.0], [-2.0, 2.0, 12.0]);
+}
+
+/// Words floating in the air read badly in a small picture: pictures are
+/// taken of a copy without them.
+#[cfg(test)]
+pub(super) fn picture_copy(d: &rustudio_core::doc::Document) -> Vec<u8> {
+    let bytes = d.encode_all(false).unwrap();
+    let mut d = rustudio_core::doc::Document::from_place_bytes(&bytes, "picture".into()).unwrap();
+    let words: Vec<Ref> = d.dom.descendants().filter(|i| matches!(i.class.as_str(), "BillboardGui" | "ScreenGui")).map(|i| i.referent()).collect();
+    for r in words {
+        d.dom.destroy(r);
+    }
+    d.encode_all(false).unwrap()
+}
+
 // ── Ready-made pieces (the Add sheet) ────────────────────────────────────────
 
 /// Something finished that can be dropped into a game: scenery, or a part
@@ -1545,7 +1645,10 @@ pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> 
         "upgrade" => pillar("UpgradePad", [x, y + 0.3, z], 8.0, 0.6, COBALT, NEON).with_child(with_behavior("upgrade_pad", &[])).with_child(label("Upgrade\n10 Coins", 4.0)),
         "tree" => tree(&mut r, at, 1.0, false),
         "pine" => tree(&mut r, at, 1.1, true),
-        "rock" => rock(&mut r, at, 6.0),
+        "rock" => model("Rocks")
+            .with_child(rock(&mut r, at, 6.0))
+            .with_child(rock(&mut r, [x + 3.6, y, z + 1.8], 3.4))
+            .with_child(rock(&mut r, [x - 2.4, y, z + 3.4], 2.4)),
         "house" => house(at, 0.0, [232, 214, 188]),
         "palm" => palm(&mut r, at, 0.9),
         "lamp" => model("StreetLamp")
@@ -1581,18 +1684,38 @@ mod tests {
         assert!(build_piece("nothing", [0.0; 3], 1).is_none());
         // RUSH_TEMPLATE_OUT also gets each piece alone on a baseplate, for its picture.
         if let Some(dir) = std::env::var_os("RUSH_TEMPLATE_OUT").map(std::path::PathBuf::from) {
+            use rustudio_render::render::MeshKind;
+            let shape = |mesh: MeshKind| {
+                let (class, kind, h) = match mesh {
+                    MeshKind::Block => ("Part", 1, 4.0),
+                    MeshKind::Ball => ("Part", 0, 4.6),
+                    MeshKind::Cylinder => ("Part", 2, 4.0),
+                    MeshKind::Wedge => ("WedgePart", 1, 4.0),
+                    MeshKind::CornerWedge => ("CornerWedgePart", 1, 4.0),
+                };
+                let size = if h > 4.0 { Vec3::splat(h) } else { Vec3::new(5.0, h, 5.0) };
+                doc::new_part("Shape", kind, Vec3::new(0.0, h * 0.5, 0.0), size, [86, 140, 255]).with_class(class).with_property("Material", Enum::from_u32(SMOOTH))
+            };
+            let shapes = [("block", MeshKind::Block), ("ball", MeshKind::Ball), ("cylinder", MeshKind::Cylinder), ("wedge", MeshKind::Wedge), ("corner", MeshKind::CornerWedge)];
+            let mut all: Vec<(String, InstanceBuilder, [f32; 3], Rgb)> = shapes.into_iter().map(|(n, m)| (format!("shape-{n}"), shape(m), [5.0, 4.4, 5.0], [226, 230, 240])).collect();
+            let pad = |t: f32, h: f32, c: Rgb| block("Spawn", [0.0, h, 0.0], [t, 0.8, t], c, SMOOTH);
+            all.push(("shape-spawn".into(), model("Spawn").with_child(pad(8.0, 0.4, WHITE)).with_child(pad(5.0, 0.5, COBALT)).with_child(pad(3.4, 0.55, WHITE)), [8.0, 1.0, 8.0], [226, 230, 240]));
             for p in &PIECES {
+                let ground = if p.id == "cloud" { [104, 178, 240] } else if p.group == PieceGroup::Gameplay { [52, 62, 98] } else { [134, 206, 120] };
+                all.push((p.id.to_string(), build_piece(p.id, [0.0, 0.0, 0.0], 1).unwrap(), p.size, ground));
+            }
+            for (id, b, size, ground) in all {
                 let mut dom = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
-                floor(&mut dom, [2048.0, 2048.0], [214, 220, 232], SMOOTH);
+                floor(&mut dom, [2048.0, 2048.0], ground, SMOOTH);
                 spawn(&mut dom, [0.0, -40.0, 0.0], 0.0, 4.0, None);
-                put(&mut dom, build_piece(p.id, [0.0, 0.0, 0.0], 1).unwrap());
+                put(&mut dom, b);
                 mood(&mut dom, DAY);
-                let s = Vec3::from(p.size);
-                let lift = if p.id == "cloud" { 34.0 } else { 0.0 };
-                let d = s.length().max(5.0) * 1.12;
-                camera(&mut dom, [d * 0.62, lift + s.y * 0.5 + d * 0.5, d * 0.86], [0.0, lift + s.y * 0.42, 0.0]);
-                let d = rustudio_core::doc::Document::from_template_dom(dom, p.id.into());
-                std::fs::write(dir.join(format!("piece-{}.rbxl", p.id)), d.encode_all(false).unwrap()).unwrap();
+                let s = Vec3::from(size);
+                let lift = if id == "cloud" { 34.0 } else { 0.0 };
+                let d = s.length().max(5.0) * 0.92;
+                camera(&mut dom, [d * 0.52, lift + s.y * 0.5 + d * 0.66, d * 0.80], [0.0, lift + s.y * 0.42, 0.0]);
+                let d = rustudio_core::doc::Document::from_template_dom(dom, id.clone());
+                std::fs::write(dir.join(format!("piece-{id}.rbxl")), picture_copy(&d)).unwrap();
             }
         }
     }

@@ -379,7 +379,7 @@ impl Editor {
     }
 
     fn rush_save_touch(&mut self) {
-        self.mobile_ui.layout.save();
+        android_bridge::save_mobile_layout(&self.mobile_ui.layout);
     }
 
     fn rush_set_touch(&mut self, ui: &mut Ui) {

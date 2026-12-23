@@ -710,7 +710,7 @@ impl Editor {
         }
     }
 
-    fn mobile_visible_groups(&self) -> Vec<GroupInfo> {
+    pub(super) fn mobile_visible_groups(&self) -> Vec<GroupInfo> {
         let Some(Ok(groups)) = &self.start.groups else {
             return Vec::new();
         };
@@ -1239,7 +1239,7 @@ impl Editor {
     }
 
     /// Docked portrait bottom Place ID / URL pill bar with leading link icon and accent Open CTA.
-    fn mobile_url_bar(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
+    pub(super) fn mobile_url_bar(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         let edit_id = ui.make_persistent_id("mobile_start_url_edit");
         let focused = ui.ctx().memory(|m| m.has_focus(edit_id));
         let ready = !self.start.url.trim().is_empty();
@@ -1384,7 +1384,7 @@ impl Editor {
         }
     }
 
-    fn mobile_error_banner(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn mobile_error_banner(&mut self, ui: &mut egui::Ui) {
         let Some(e) = self
             .cloud
             .open_error
@@ -1423,7 +1423,7 @@ impl Editor {
 
     // ── Templates tab ────────────────────────────────────────────────────────
 
-    fn mobile_templates_view(&mut self, ui: &mut egui::Ui, compact: bool, todo: &mut Vec<Do>) {
+    pub(super) fn mobile_templates_view(&mut self, ui: &mut egui::Ui, compact: bool, todo: &mut Vec<Do>) {
         let signed_in = self.game.account.signed_in();
         let checking = self.game.account.checking();
         let tab = self.start.template_tab;
@@ -1883,7 +1883,7 @@ impl Editor {
     // ── My Experiences / Shared with Me tabs ─────────────────────────────────
 
     #[allow(clippy::too_many_arguments)]
-    fn mobile_experience_view(
+    pub(super) fn mobile_experience_view(
         &mut self,
         ui: &mut egui::Ui,
         compact: bool,
@@ -2158,7 +2158,7 @@ impl Editor {
 
     // ── Groups tab ───────────────────────────────────────────────────────────
 
-    fn mobile_groups_view(
+    pub(super) fn mobile_groups_view(
         &mut self,
         ui: &mut egui::Ui,
         compact: bool,

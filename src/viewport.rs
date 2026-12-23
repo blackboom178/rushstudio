@@ -6020,7 +6020,7 @@ impl Editor {
             }
             let screen = ctx.content_rect();
             let portrait = screen.height() > screen.width();
-            let insets = crate::android_bridge::safe_insets_for(ctx);
+            let insets = self.rush_hud_insets(ctx);
             let slide = if !portrait { self.mobile_ui.drawer_slide() } else { 0.0 };
             let drawer_w = if slide > 0.005 {
                 ((screen.width() * 0.38).clamp(250.0, 360.0) + 8.0) * slide

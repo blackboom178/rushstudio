@@ -223,19 +223,26 @@ pub struct UiState {
 }
 
 pub fn default_ui_zoom_for_sw_dp(sw_dp: f32) -> f32 {
+    // One point is one dp from 400 dp up, so 44-point controls are 44 dp;
+    // smaller phones trade a little size for room.
     if sw_dp > 0.0 && sw_dp < 360.0 {
-        0.8
-    } else if sw_dp > 0.0 && sw_dp < 420.0 {
         0.85
+    } else if sw_dp > 0.0 && sw_dp < 400.0 {
+        0.92
     } else {
         1.0
     }
 }
 
-fn default_ui_zoom() -> f32 {
+pub(crate) fn default_ui_zoom() -> f32 {
     #[cfg(target_os = "android")]
     {
-        return default_ui_zoom_for_sw_dp(rustudio_core::android_ffi::smallest_screen_width_dp());
+        // The phone's own text size counts too, within what the layout holds.
+        let text = match rustudio_core::android_ffi::font_scale() {
+            k if k > 0.0 => k.clamp(0.9, 1.2),
+            _ => 1.0,
+        };
+        return default_ui_zoom_for_sw_dp(rustudio_core::android_ffi::smallest_screen_width_dp()) * text;
     }
     #[cfg(target_os = "ios")]
     {
@@ -776,10 +783,10 @@ mod tests {
     #[test]
     fn compact_phone_default_ui_zoom() {
         assert_eq!(default_ui_zoom_for_sw_dp(0.0), 1.0);
-        assert_eq!(default_ui_zoom_for_sw_dp(320.0), 0.8);
-        assert_eq!(default_ui_zoom_for_sw_dp(360.0), 0.85);
-        assert_eq!(default_ui_zoom_for_sw_dp(412.0), 0.85);
-        assert_eq!(default_ui_zoom_for_sw_dp(420.0), 1.0);
+        assert_eq!(default_ui_zoom_for_sw_dp(320.0), 0.85);
+        assert_eq!(default_ui_zoom_for_sw_dp(360.0), 0.92);
+        assert_eq!(default_ui_zoom_for_sw_dp(400.0), 1.0);
+        assert_eq!(default_ui_zoom_for_sw_dp(412.0), 1.0);
         assert_eq!(default_ui_zoom_for_sw_dp(600.0), 1.0);
     }
 

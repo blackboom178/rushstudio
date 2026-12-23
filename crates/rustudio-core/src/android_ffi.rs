@@ -675,7 +675,12 @@ pub fn is_chromeos() -> bool {
     call_bool("isChromeOs")
 }
 
-/// The system's "Remove animations" accessibility setting.
+/// Leaves the app the way the Home button would.
+pub fn go_to_background() {
+    call_void("goToBackground");
+}
+
+/// The system's "Remove animations" setting.
 pub fn animations_off() -> bool {
     call_bool("isAnimationsOff")
 }

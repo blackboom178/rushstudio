@@ -1733,10 +1733,12 @@ fn glass_border() -> Stroke {
 }
 
 fn glass_frame(margin: Margin, rounding: u8, opacity: f32) -> Frame {
+    // Softer corners and a hairline edge, like the RushStudio controls.
     Frame::new()
         .fill(glass_bg_alpha(opacity))
-        .stroke(glass_border())
-        .corner_radius(CornerRadius::same(rounding))
+        .stroke(Stroke::new(0.75, glass_ink(26)))
+        .shadow(egui::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(70) })
+        .corner_radius(CornerRadius::same(rounding.saturating_add(4)))
         .inner_margin(margin)
 }
 
@@ -1870,16 +1872,17 @@ fn icon_pill(
     tip: &str,
 ) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-    let bg = if active {
-        theme::accent()
-    } else if resp.hovered() {
-        glass_ink(24)
-    } else {
-        Color32::TRANSPARENT
-    };
-    ui.painter().rect_filled(r, 8.0, bg);
-    let col = if active { theme::text_on(bg) } else { tint };
-    rustudio_engine::ti::paint(ui.painter(), r.shrink(size * 0.24), icon, col);
+    let enabled = ui.is_enabled();
+    crate::rush::kit::paint_pressable(ui, r, &resp, tip, |ui, r, k| {
+        let bg = if active {
+            theme::accent()
+        } else {
+            glass_ink(if resp.hovered() { 30 } else { 16 })
+        };
+        ui.painter().circle_filled(r.center(), size * 0.5, crate::rush::kit::pressed_fill(bg, k));
+        let col = if active { theme::text_on(theme::accent()) } else { tint };
+        rustudio_engine::ti::paint(ui.painter(), r.shrink(size * 0.23), icon, if enabled { col } else { col.gamma_multiply(0.4) });
+    });
     if ui.input(|i| i.has_touch_screen()) {
         resp
     } else {
@@ -2021,7 +2024,7 @@ fn resolve_widget_top_left(
 const SNAP_STEPS: &[f32] = &[0.25, 0.5, 1.0, 2.0, 4.0];
 
 #[derive(Default)]
-struct LivePlayPillActions {
+pub(crate) struct LivePlayPillActions {
     stop: bool,
     switch_side: Option<rustudio_engine::runtime::Side>,
     focus_server: bool,
@@ -2076,6 +2079,7 @@ impl Editor {
         if self.game.play_game_input()
             || (mobile_on && self.mobile_client_playing())
             || (mobile_on && !self.mobile_ui.show_fly_pad && !customizing)
+            || (mobile_on && self.rush_shell_on() && (self.rush.mode == crate::rush::EditorMode::Easy || self.mobile_ui.hud_hidden || self.rush.shell.sheet_open))
             || (mobile_on && has_hardware_keyboard() && !customizing)
             || (desktop_on && self.ui.viewport_hidden)
         {
@@ -2140,7 +2144,7 @@ impl Editor {
             return;
         }
 
-        let insets = crate::android_bridge::safe_insets_for(ctx);
+        let insets = self.rush_hud_insets(ctx);
         self.game.native_safe_insets = crate::android_bridge::play_safe_insets_for(ctx);
         let compact = portrait || screen.height() < 420.0;
         let drawer_slide = if mobile_on && !portrait && !customizing {
@@ -3675,6 +3679,9 @@ impl Editor {
 
     /// Handles Android Back button press when running Mobile UI (returns true if consumed).
     pub fn mobile_handle_back(&mut self) -> bool {
+        if self.rush_shell_back() {
+            return true;
+        }
         if self.plugin_store.ui.open {
             self.plugin_store.ui.open = false;
             return true;
@@ -3754,6 +3761,10 @@ impl Editor {
 
     /// Full touch-first, customizable Mobile Studio UI frame.
     pub fn mobile_editor_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        self.rush_shell_tick();
+        if self.rush_editor_settings(ui, ctx) {
+            return;
+        }
         // Use generous mobile touch slop (24dp) instead of egui's 6dp mouse default
         // so thumb taps on 3D parts and HUD controls aren't cancelled by slight finger roll.
         ctx.options_mut(|o| {
@@ -3968,7 +3979,12 @@ impl Editor {
         // 2. Render layout-driven HUD widgets unless a fullscreen drawer covers the screen.
         let mut play_pill_drawn = false;
         if !self.mobile_chrome_hidden() {
-            play_pill_drawn = self.render_customizable_hud(ctx, screen, insets, portrait);
+            if self.rush_shell_on() {
+                self.rush_shell(ctx, screen, insets, portrait);
+                play_pill_drawn = true;
+            } else {
+                play_pill_drawn = self.render_customizable_hud(ctx, screen, insets, portrait);
+            }
             self.draw_edit_fly_pad(ctx);
         } else {
             self.mobile_ui.joystick_zone_rect = Rect::NOTHING;
@@ -4066,7 +4082,9 @@ impl Editor {
                 self.mobile_insert_sheet(ctx, screen, insets);
             }
             // Floating bottom-right eye icon (no bg/frame) to cleanly toggle all editor UI + joystick visuals.
-            self.mobile_hud_eye_toggle(ctx, screen, insets, portrait);
+            if !self.rush_shell_on() {
+                self.mobile_hud_eye_toggle(ctx, screen, insets, portrait);
+            }
             // Optional floating Virtual Keyboard (quick-key bar + compact QWERTY).
             self.mobile_virtual_keyboard_ui(ctx, screen, insets, portrait);
         } else {
@@ -4990,7 +5008,7 @@ impl Editor {
             });
     }
 
-    fn draw_live_play_pill_controls(
+    pub(crate) fn draw_live_play_pill_controls(
         &self,
         ui: &mut egui::Ui,
         portrait: bool,
@@ -5001,17 +5019,22 @@ impl Editor {
         let mut actions = LivePlayPillActions::default();
         let mode = self.game.play.as_ref().map(|p| p.mode);
         let s = scale.clamp(0.85, 1.25);
-        let stop_w = (if portrait { 54.0 } else { 62.0 }) * s;
-        let btn_h = (if portrait { 26.0 } else { 28.0 }) * s;
+        let stop_w = 88.0 * s;
+        let btn_h = 38.0 * s;
         let icon_btn_w = btn_h + 4.0;
-        let stop_fs = (if portrait { 11.5 } else { 12.5 }) * s;
+        let stop_fs = 15.0 * s;
         let sub_fs = (if portrait { 10.5 } else { 11.5 }) * s;
-        let stop_btn = egui::Button::new(
-            RichText::new("■ Stop").size(stop_fs).color(theme::text_on(theme::error())).strong(),
-        )
-        .fill(theme::error())
-        .corner_radius(12.0);
-        if ui.add_sized([stop_w, btn_h], stop_btn).clicked() && mode.is_some() {
+        let stop = crate::rush::kit::pressable(ui, Vec2::new(stop_w, btn_h), "Stop", |ui, r, k| {
+            use crate::rush::kit;
+            // Deep enough for white words in both themes.
+            let red = Color32::from_rgb(214, 46, 50);
+            ui.painter().rect_filled(r, btn_h * 0.5, kit::pressed_fill(red, k));
+            let g = kit::galley(ui.painter(), "Stop", stop_fs, kit::W::Bold, Color32::WHITE, 80.0, 1);
+            let x = r.center().x - (g.size().x + 17.0) * 0.5;
+            ui.painter().rect_filled(Rect::from_center_size(Pos2::new(x + 5.5, r.center().y), Vec2::splat(11.0)), 2.5, Color32::WHITE);
+            ui.painter().galley(Pos2::new(x + 17.0, r.center().y - g.size().y * 0.5), g, Color32::WHITE);
+        });
+        if stop.clicked() && mode.is_some() {
             actions.stop = true;
         }
         if let Some((side, multi_client, multi_window, client_count, viewed_client, focused_client, client_names, client_open, client_hq, server_hq)) = self
@@ -5162,8 +5185,8 @@ impl Editor {
                 } else {
                     glass_ink(22)
                 };
-                ui.painter().rect_filled(r, 12.0, fill);
-                let icon_r = Rect::from_center_size(r.center(), Vec2::splat((if portrait { 15.0 } else { 16.0 }) * s));
+                ui.painter().rect_filled(r, btn_h * 0.5, fill);
+                let icon_r = Rect::from_center_size(r.center(), Vec2::splat(19.0 * s));
                 rustudio_engine::ti::paint(
                     ui.painter(),
                     icon_r,
@@ -5198,8 +5221,8 @@ impl Editor {
                 } else {
                     glass_ink(22)
                 };
-                ui.painter().rect_filled(r, 12.0, fill);
-                let icon_r = Rect::from_center_size(r.center(), Vec2::splat((if portrait { 15.0 } else { 16.0 }) * s));
+                ui.painter().rect_filled(r, btn_h * 0.5, fill);
+                let icon_r = Rect::from_center_size(r.center(), Vec2::splat(19.0 * s));
                 rustudio_engine::ti::paint(
                     ui.painter(),
                     icon_r,
@@ -5219,7 +5242,7 @@ impl Editor {
         actions
     }
 
-    fn apply_live_play_pill_actions(&mut self, actions: LivePlayPillActions) {
+    pub(crate) fn apply_live_play_pill_actions(&mut self, actions: LivePlayPillActions) {
         use rustudio_engine::runtime::Side;
         if actions.stop {
             android_bridge::haptic(HapticKind::Double);
@@ -5330,8 +5353,8 @@ impl Editor {
         // (Dynamic Island / status bar) in both portrait and landscape.
         let top_y = screen.min.y + insets[1] + if portrait { 12.0 } else { 10.0 };
         let right_pad = insets[2].max(if portrait { 8.0 } else { 16.0 });
-        let btn_h = if portrait { 26.0 } else { 28.0 };
-        let sub_fs = if portrait { 10.5 } else { 11.5 };
+        let btn_h = 38.0;
+        let sub_fs = 11.5;
         let est = if self.mobile_ui.play_pill_size.x > 1.0 && self.mobile_ui.play_pill_size.y > 1.0 {
             self.mobile_ui.play_pill_size
         } else {
@@ -5359,7 +5382,7 @@ impl Editor {
             .fixed_pos(pill_pos)
             .constrain(false)
             .show(ctx, |ui| {
-                glass_frame(Margin::symmetric(if portrait { 6 } else { 8 }, 4), 18, 0.88).show(ui, |ui| {
+                glass_frame(Margin::symmetric(5, 4), 20, 0.80).show(ui, |ui| {
                     ui.horizontal_centered(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(if portrait { 5.0 } else { 6.0 }, 0.0);
                         live_actions = self.draw_live_play_pill_controls(
@@ -6014,7 +6037,7 @@ impl Editor {
         }
     }
 
-    fn execute_mobile_action(&mut self, ctx: &egui::Context, action: MobileAction) {
+    pub(crate) fn execute_mobile_action(&mut self, ctx: &egui::Context, action: MobileAction) {
         match action {
             MobileAction::Menu => {
                 android_bridge::haptic(HapticKind::Tick);
@@ -8193,50 +8216,33 @@ impl Editor {
             return;
         }
         let portrait = screen.height() > screen.width();
-        let base_y = if portrait { 90.0 } else { 52.0 };
+        let base_y = if self.rush_shell_on() { 64.0 } else if portrait { 90.0 } else { 52.0 };
         let top_y = screen.min.y + insets[1].max(6.0) + base_y - (1.0 - ease) * 14.0;
+        use crate::rush::kit;
+        let w = (screen.width() - 24.0).min(396.0);
+        let r = Rect::from_min_size(Pos2::new(screen.center().x - w * 0.5, top_y), Vec2::new(w, 50.0));
         egui::Area::new(egui::Id::new("mobile_box_select_banner"))
             .order(egui::Order::Foreground)
-            .anchor(Align2::CENTER_TOP, Vec2::new(0.0, top_y))
+            .fixed_pos(r.min)
+            .constrain(false)
             .interactable(self.mobile_ui.box_select_mode)
-            .sense(if self.mobile_ui.box_select_mode { Sense::click_and_drag() } else { Sense::hover() })
             .show(ctx, |ui| {
                 ui.multiply_opacity(ease);
-                glass_frame(Margin::symmetric(12, 6), 16, 0.94).show(ui, |ui| {
-                    let btn_h = 28.0;
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.set_min_height(btn_h);
-                        ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
-                        ui.spacing_mut().button_padding = Vec2::new(12.0, 4.0);
-                        ui.label(RichText::new("Box Select: drag to select").size(12.5).color(theme::text()).strong());
-                        let add_btn = egui::Button::new(
-                            RichText::new(if self.mobile_ui.multi_select_add { "+ Add: ON" } else { "+ Add" })
-                                .size(12.0)
-                                .color(if self.mobile_ui.multi_select_add { theme::text_on(theme::accent()) } else { Color32::WHITE })
-                                .strong(),
-                        )
-                        .fill(if self.mobile_ui.multi_select_add {
-                            theme::accent()
-                        } else {
-                            glass_ink(20)
-                        })
-                        .corner_radius(11.0)
-                        .min_size(Vec2::new(68.0, btn_h));
-                        if ui.add(add_btn).clicked() {
-                            android_bridge::haptic(HapticKind::Tick);
-                            self.mobile_ui.multi_select_add = !self.mobile_ui.multi_select_add;
-                        }
-                        let done_btn = egui::Button::new(RichText::new("Done").size(12.0).color(theme::text_on(theme::success())).strong())
-                            .fill(theme::success())
-                            .corner_radius(11.0)
-                            .min_size(Vec2::new(56.0, btn_h));
-                        if ui.add(done_btn).clicked() {
-                            android_bridge::haptic(HapticKind::Tick);
-                            self.mobile_ui.box_select_mode = false;
-                            self.mobile_ui.multi_select_add = false;
-                        }
-                    });
-                });
+                ui.allocate_rect(r, Sense::click_and_drag());
+                kit::glass(ui.painter(), r, 25, kit::Glass::Thick);
+                let add_on = self.mobile_ui.multi_select_add;
+                kit::text_in(ui.painter(), Pos2::new(r.min.x + 20.0, r.center().y), Align2::LEFT_CENTER, "Drag over parts", 14.5, kit::W::Semibold, theme::text(), w - 196.0);
+                let mut row = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(Pos2::new(r.max.x - 176.0, r.min.y + 5.0), r.max - Vec2::splat(5.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+                row.spacing_mut().item_spacing.x = 6.0;
+                if kit::button_h(&mut row, Vec2::new(94.0, 40.0), None, "Add more", if add_on { kit::Kind::Primary } else { kit::Kind::Quiet }).clicked() {
+                    android_bridge::haptic(HapticKind::Tick);
+                    self.mobile_ui.multi_select_add = !add_on;
+                }
+                if kit::button_h(&mut row, Vec2::new(68.0, 40.0), None, "Done", kit::Kind::Tinted).clicked() {
+                    android_bridge::haptic(HapticKind::Tick);
+                    self.mobile_ui.box_select_mode = false;
+                    self.mobile_ui.multi_select_add = false;
+                }
             });
     }
 
@@ -8260,32 +8266,27 @@ impl Editor {
             0.0
         };
         let tc_banner_offset = if self.live_banner_visible() { 44.0 } else { 0.0 };
-        let base_y = if portrait { 90.0 } else { 52.0 };
+        let base_y = if self.rush_shell_on() { 64.0 } else if portrait { 90.0 } else { 52.0 };
         let top_y = screen.min.y + insets[1].max(6.0) + base_y + box_banner_offset + tc_banner_offset + y_off;
         let icon_color = match tone {
             ActionToastTone::Neutral => theme::accent(),
             ActionToastTone::Success => theme::success(),
             ActionToastTone::Warning => theme::warn(),
         };
+        use crate::rush::kit;
+        let g = kit::galley(&ctx.debug_painter(), &text, 14.5, kit::W::Semibold, theme::text(), (screen.width() - 110.0).min(420.0), 2);
+        let size = Vec2::new(g.size().x + 58.0, (g.size().y + 22.0).max(44.0));
         egui::Area::new(egui::Id::new("mobile_action_toast"))
             .order(egui::Order::Tooltip)
-            .anchor(Align2::CENTER_TOP, Vec2::new(0.0, top_y))
+            .fixed_pos(Pos2::new(screen.center().x - size.x * 0.5, top_y))
+            .constrain(false)
             .interactable(false)
             .show(ctx, |ui| {
                 ui.multiply_opacity(opacity);
-                glass_frame(Margin::symmetric(12, 6), 16, 0.94).show(ui, |ui| {
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        let (ir, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-                        rustudio_engine::ti::paint(ui.painter(), ir, icon, icon_color);
-                        ui.label(
-                            RichText::new(text)
-                                .size(12.5)
-                                .color(theme::text())
-                                .strong(),
-                        );
-                    });
-                });
+                let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+                kit::glass(ui.painter(), r, 22, kit::Glass::Thick);
+                rustudio_engine::ti::paint(ui.painter(), Rect::from_center_size(Pos2::new(r.min.x + 25.0, r.center().y), Vec2::splat(19.0)), icon, icon_color);
+                ui.painter().galley(Pos2::new(r.min.x + 42.0, r.center().y - g.size().y * 0.5), g, theme::text());
             });
     }
 
@@ -9795,6 +9796,9 @@ impl Editor {
     }
 
     fn mobile_active_drawer(&mut self, ctx: &egui::Context, screen: Rect, insets: [f32; 4], ime_h: f32, portrait: bool) {
+        let side_insets = self.rush_drawer_insets(insets, portrait);
+        let drawer_top = |old: f32| self.rush_drawer_top(portrait, old);
+        let (top_portrait, top_wide, top_side) = (drawer_top(48.0), drawer_top(46.0), drawer_top(46.0));
         let ease = ease_out_cubic(self.mobile_ui.anims.drawer);
         let Some(drawer) = self.mobile_ui.open_drawer.or(self.mobile_ui.anims.last_drawer) else {
             return;
@@ -9880,7 +9884,7 @@ impl Editor {
         let drawer_rect = if portrait {
             let safe_top = screen.min.y
                 + insets[1].max(2.0)
-                + if scripts_expanded || wide_expanded { 2.0 } else { 48.0 };
+                + if scripts_expanded || wide_expanded { 2.0 } else { top_portrait };
             let dock_top = self
                 .mobile_ui
                 .widget_rects
@@ -9909,7 +9913,7 @@ impl Editor {
         } else if wide_bottom {
             let safe_top = screen.min.y
                 + insets[1].max(2.0)
-                + if wide_expanded { 2.0 } else { 46.0 };
+                + if wide_expanded { 2.0 } else { top_wide };
             let left = screen.min.x + insets[0].max(6.0);
             let right_dock_reserve = if wide_expanded {
                 0.0
@@ -9936,6 +9940,7 @@ impl Editor {
             };
             Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom))
         } else {
+            let insets = if scripts_expanded { insets } else { side_insets };
             let avail_w = (screen.width() - insets[0].max(4.0) - insets[2].max(4.0)).max(240.0);
             let w = if scripts_expanded {
                 avail_w
@@ -9944,7 +9949,7 @@ impl Editor {
             };
             let top = screen.min.y
                 + insets[1].max(2.0)
-                + if scripts_expanded || assistant_typing_ime || ime_open { 2.0 } else { 46.0 };
+                + if scripts_expanded || assistant_typing_ime || ime_open { 2.0 } else { top_side };
             let bottom = if ime_open {
                 (screen.max.y - ime_h - ime_gap).max(top + 84.0)
             } else {
@@ -9990,6 +9995,13 @@ impl Editor {
 
         // Keep LayerId/Order stable across IME open/close so TextEdits inside the
         // drawer never lose focus when the mobile soft keyboard animates in or out.
+        // The header can be thrown away: the panel follows the finger, and
+        // where the throw is heading decides whether it closes.
+        let drag_id = egui::Id::new("rush_drawer_drag");
+        let vertical = portrait || wide_bottom;
+        let pulled = crate::rush::motion::spring_from(ctx, drag_id, 0.0, 0.0, crate::rush::motion::Spring::MOVE);
+        let pulled = ctx.data(|d| d.get_temp::<f32>(drag_id)).unwrap_or(pulled).max(-12.0);
+        let slide_off = slide_off + if vertical { Vec2::new(0.0, pulled) } else { Vec2::new(pulled, 0.0) };
         let area_pos = drawer_rect.min + slide_off;
         let is_fullscreen_sheet = scripts_expanded || wide_expanded;
         let mut rendered_sheet_rect = Rect::NOTHING;
@@ -10016,7 +10028,7 @@ impl Editor {
                 let ui = &mut child_ui;
                 ui.set_min_size(drawer_rect.size());
                 ui.set_max_size(drawer_rect.size());
-                let frame_pad: i8 = if compact_script_chrome { 4 } else { 8 };
+                let frame_pad: i8 = if compact_script_chrome { 4 } else { 10 };
                 Frame::new()
                     .fill(if is_fullscreen_sheet {
                         glass_surface(255)
@@ -10024,7 +10036,7 @@ impl Editor {
                         glass_surface(245)
                     })
                     .stroke(glass_border())
-                    .corner_radius(CornerRadius::same(if compact_script_chrome { 10 } else { 14 }))
+                    .corner_radius(CornerRadius::same(if compact_script_chrome { 12 } else { 22 }))
                     .inner_margin(Margin::same(frame_pad))
                     .show(ui, |ui| {
                         let inner = drawer_rect.size() - Vec2::splat(f32::from(frame_pad) * 2.0);
@@ -10035,6 +10047,36 @@ impl Editor {
 
                         let mut script_header_keep_focus = false;
                         if !compact_script_chrome {
+                        if !is_fullscreen_sheet && self.mobile_ui.open_drawer.is_some() {
+                            let top = ui.max_rect().min;
+                            let head = Rect::from_min_size(top - Vec2::splat(f32::from(frame_pad)), Vec2::new(drawer_rect.width(), 48.0));
+                            if portrait {
+                                let g = Rect::from_center_size(Pos2::new(head.center().x, head.min.y + 6.0), Vec2::new(36.0, 4.0));
+                                ui.painter().rect_filled(g, 2.0, glass_ink(70));
+                            }
+                            crate::rush::kit::claim_drag(ctx, head);
+                            let h = ui.interact(head, drag_id.with("head"), Sense::drag());
+                            let along = |v: Vec2| if vertical { v.y } else { v.x };
+                            if h.dragged() {
+                                let next = pulled + along(h.drag_delta());
+                                ctx.data_mut(|d| d.insert_temp(drag_id, next));
+                            }
+                            if h.drag_stopped() {
+                                let v = along(ctx.input(|i| i.pointer.velocity()));
+                                let span = if vertical { drawer_rect.height() } else { drawer_rect.width() };
+                                ctx.data_mut(|d| d.remove::<f32>(drag_id));
+                                if crate::rush::motion::nearest(pulled + crate::rush::motion::project_with(v, 0.99), &[0.0, span]) > 0.0 {
+                                    android_bridge::haptic(HapticKind::Tick);
+                                    // Leave from here, not from the resting place.
+                                    let e = (1.0 - pulled / (span * 0.45 + 32.0)).clamp(0.05, 1.0);
+                                    self.mobile_ui.anims.drawer = 1.0 - (1.0 - e).cbrt();
+                                    self.mobile_ui.open_drawer = None;
+                                    self.device_sim.controller &= drawer != MobileDrawer::Controller;
+                                } else {
+                                    crate::rush::motion::hand_off(ctx, drag_id, pulled, v);
+                                }
+                            }
+                        }
                         ui.horizontal(|ui| {
                             if drawer == MobileDrawer::Explorer
                                 && self.explorer.multi_select
@@ -10042,15 +10084,14 @@ impl Editor {
                             {
                                 ui.label(
                                     RichText::new(format!("{} ({})", drawer.title(), self.game.doc.selection.len()))
-                                        .size(13.5)
-                                        .strong()
+                                        .font(crate::rush::kit::font(17.0, crate::rush::kit::W::Bold))
                                         .color(theme::text()),
                                 );
                             } else {
-                                ui.label(RichText::new(drawer.title()).size(13.5).strong().color(theme::text()));
+                                ui.label(RichText::new(drawer.title()).font(crate::rush::kit::font(17.0, crate::rush::kit::W::Bold)).color(theme::text()));
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if icon_pill(ui, "x", 26.0, false, theme::text(), "Close").clicked() {
+                                if icon_pill(ui, "x", 34.0, false, theme::text(), "Close").clicked() {
                                     if drawer == MobileDrawer::Controller {
                                         self.device_sim.controller = false;
                                     }
@@ -10061,7 +10102,7 @@ impl Editor {
                                 if wide_bottom {
                                     let icon = if self.mobile_ui.wide_drawer_fullscreen { "minimize" } else { "maximize" };
                                     let tip = if self.mobile_ui.wide_drawer_fullscreen { "Restore Size" } else { "Fullscreen" };
-                                    if icon_pill(ui, icon, 26.0, self.mobile_ui.wide_drawer_fullscreen, theme::text(), tip).clicked() {
+                                    if icon_pill(ui, icon, 34.0, self.mobile_ui.wide_drawer_fullscreen, theme::text(), tip).clicked() {
                                         android_bridge::haptic(HapticKind::Tick);
                                         self.mobile_ui.wide_drawer_fullscreen = !self.mobile_ui.wide_drawer_fullscreen;
                                         if self.mobile_ui.wide_drawer_fullscreen && drawer == MobileDrawer::BeeAnimate {
@@ -10074,7 +10115,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "layout-columns",
-                                            26.0,
+                                            34.0,
                                             self.mobile_ui.anim_split_view,
                                             theme::text(),
                                             "Split View (hides UI, compact editor + centered 3D view)",
@@ -10092,7 +10133,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "arrow-forward-up",
-                                            26.0,
+                                            34.0,
                                             false,
                                             theme::text(),
                                             "Redo Animation Edit",
@@ -10105,7 +10146,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "arrow-back-up",
-                                            26.0,
+                                            34.0,
                                             false,
                                             theme::text(),
                                             "Undo Animation Edit",
@@ -10119,7 +10160,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "world",
-                                            26.0,
+                                            34.0,
                                             cur_world,
                                             theme::text(),
                                             if cur_world {
@@ -10136,7 +10177,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "arrows-move",
-                                            26.0,
+                                            34.0,
                                             cur_tool == crate::anim_editor::state::ToolMode::Move,
                                             theme::text(),
                                             "Move Joint (R)",
@@ -10149,7 +10190,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "rotate-clockwise-2",
-                                            26.0,
+                                            34.0,
                                             cur_tool == crate::anim_editor::state::ToolMode::Rotate,
                                             theme::text(),
                                             "Rotate Joint (R)",
@@ -10164,7 +10205,7 @@ impl Editor {
                                 if drawer == MobileDrawer::Scripts {
                                     let icon = if self.mobile_ui.scripts_fullscreen { "minimize" } else { "maximize" };
                                     let tip = if self.mobile_ui.scripts_fullscreen { "Restore Size" } else { "Fullscreen" };
-                                    let fs_resp = icon_pill(ui, icon, 26.0, self.mobile_ui.scripts_fullscreen, theme::text(), tip);
+                                    let fs_resp = icon_pill(ui, icon, 34.0, self.mobile_ui.scripts_fullscreen, theme::text(), tip);
                                     if fs_resp.is_pointer_button_down_on() || fs_resp.clicked() {
                                         script_header_keep_focus = true;
                                     }
@@ -10183,7 +10224,7 @@ impl Editor {
                                         let sel_resp = icon_pill(
                                             ui,
                                             "cursor-text",
-                                            26.0,
+                                            34.0,
                                             self.mobile_ui.script_touch_select,
                                             theme::text(),
                                             sel_tip,
@@ -10214,7 +10255,7 @@ impl Editor {
                                         if icon_pill(
                                             ui,
                                             "list-tree",
-                                            26.0,
+                                            34.0,
                                             self.mobile_ui.scripts_browser_open,
                                             theme::text(),
                                             browse_tip,
@@ -10231,7 +10272,7 @@ impl Editor {
                                 if drawer == MobileDrawer::Output {
                                     let has_sel = self.output_view.has_selection();
                                     let copy_tip = if has_sel { "Copy Selection" } else { "Copy All Output" };
-                                    if icon_pill(ui, "copy", 26.0, has_sel, theme::text(), copy_tip).clicked() {
+                                    if icon_pill(ui, "copy", 34.0, has_sel, theme::text(), copy_tip).clicked() {
                                         let text = self
                                             .output_view
                                             .selected_text(&self.game.log)
@@ -10258,7 +10299,7 @@ impl Editor {
                                     if icon_pill(
                                         ui,
                                         "cursor-text",
-                                        26.0,
+                                        34.0,
                                         self.output_view.touch_select,
                                         theme::text(),
                                         sel_tip,
@@ -10276,7 +10317,7 @@ impl Editor {
                                         | MobileDrawer::Properties
                                         | MobileDrawer::Explorer
                                 ) {
-                                    if icon_pill(ui, "keyboard", 26.0, false, theme::text(), "Show Keyboard").clicked() {
+                                    if icon_pill(ui, "keyboard", 34.0, false, theme::text(), "Show Keyboard").clicked() {
                                         android_bridge::show_keyboard_now();
                                     }
                                 }
@@ -10289,7 +10330,7 @@ impl Editor {
                                     if icon_pill(
                                         ui,
                                         "list-check",
-                                        26.0,
+                                        34.0,
                                         self.explorer.multi_select,
                                         theme::text(),
                                         multi_tip,
@@ -10308,7 +10349,7 @@ impl Editor {
                                             icon_pill(
                                                 ui,
                                                 "clipboard-plus",
-                                                26.0,
+                                                34.0,
                                                 false,
                                                 if paste_into_ok { theme::text() } else { dim },
                                                 "Paste Into Selected",
@@ -10330,7 +10371,7 @@ impl Editor {
                                             icon_pill(
                                                 ui,
                                                 "clipboard",
-                                                26.0,
+                                                34.0,
                                                 false,
                                                 if has_paste { theme::text() } else { dim },
                                                 "Paste",
@@ -10352,7 +10393,7 @@ impl Editor {
                                             icon_pill(
                                                 ui,
                                                 "copy",
-                                                26.0,
+                                                34.0,
                                                 false,
                                                 if has_sel { theme::text() } else { dim },
                                                 "Copy",
@@ -10408,7 +10449,7 @@ impl Editor {
                                     ui.separator();
                                     ui.horizontal(|ui| {
                                         let te = ui.add_sized(
-                                            [ui.available_width() - 48.0, 26.0],
+                                            [ui.available_width() - 48.0, 34.0],
                                             egui::TextEdit::singleline(&mut self.mobile_ui.cmd_input)
                                                 .id(egui::Id::new("mobile_output_cmd"))
                                                 .hint_text("Run Luau command…"),

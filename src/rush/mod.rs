@@ -23,6 +23,8 @@ pub mod mode;
 pub mod motion;
 pub mod onboarding;
 pub mod orientation;
+pub mod settings;
+pub mod shell;
 pub mod templates;
 pub mod tokens;
 mod worlds;
@@ -45,6 +47,9 @@ pub struct RushState {
     pub orientation: orientation::OrientationState,
     /// Cached `orientation::enabled()` (read once, updated on toggle).
     pub landscape_editor: bool,
+    pub home: crate::start_page::HomeState,
+    pub settings: settings::SettingsState,
+    pub shell: shell::ShellState,
     pub library: library::LibraryState,
     /// The project just deleted, while its Undo is on offer.
     pub undo_delete: Option<library::Deleted>,
@@ -63,6 +68,9 @@ impl Default for RushState {
             behaviors_window: false,
             orientation: Default::default(),
             landscape_editor: true,
+            home: Default::default(),
+            settings: Default::default(),
+            shell: Default::default(),
             library: Default::default(),
             undo_delete: None,
             note: None,
@@ -97,6 +105,42 @@ impl Editor {
     pub fn rush_set_landscape_editor(&mut self, on: bool) {
         self.rush.landscape_editor = on;
         orientation::set_enabled(on);
+    }
+
+    /// Android's back: closes the nearest thing, then goes home, then leaves.
+    pub fn rush_back_key(&mut self, ctx: &egui::Context) {
+        if !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::BrowserBack)) {
+            return;
+        }
+        if let Some(id) = ctx.memory(|m| m.focused()) {
+            ctx.memory_mut(|m| m.surrender_focus(id));
+            crate::android_bridge::hide_keyboard_now();
+            if crate::android_bridge::ime_height_for(ctx) > 40.0 {
+                return;
+            }
+        }
+        if self.confirm_discard.take().is_some() {
+            return;
+        }
+        if self.game.account.open {
+            self.game.account.open = false;
+            return;
+        }
+        if self.ui.about || self.ui.studio_settings.open {
+            self.ui.about = false;
+            self.ui.studio_settings.open = false;
+            return;
+        }
+        if self.start.visible {
+            if !self.rush_home_back() {
+                #[cfg(target_os = "android")]
+                rustudio_core::android_ffi::go_to_background();
+            }
+        } else if self.mobile_client_playing() {
+            self.stop_play();
+        } else if !self.mobile_handle_back() {
+            self.rush_go_home();
+        }
     }
 
     /// Creates a new place from a RushStudio template and opens it.

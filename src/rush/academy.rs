@@ -246,6 +246,21 @@ impl AcademyState {
         self.project_created = true;
     }
 
+    /// Shows a lesson's card in the editor, from its first open step.
+    pub fn follow(&mut self, lesson: usize) {
+        self.active = Some(lesson);
+        self.part_baseline = None;
+        self.coach_collapsed = false;
+    }
+
+    pub fn restart(&mut self, lesson: usize) {
+        self.reset(lesson);
+    }
+
+    pub fn tick_step(&mut self, lesson: usize, step: usize) {
+        self.mark(lesson, step);
+    }
+
     pub fn start_first_game_lesson(&mut self) {
         self.active = Some(0);
         self.part_baseline = None;

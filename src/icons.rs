@@ -6,7 +6,7 @@ use egui::{Painter, Rect, Sense, Vec2};
 const LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rushstudio-256.png");
 /// December variant: RushStudio has no festive artwork yet, so the regular mark is used
 /// (the snow easter egg still runs).
-const CHRISTMAS_LOGO_PNG: &[u8] = include_bytes!("../assets/icons/rushstudio-64.png");
+const CHRISTMAS_LOGO_PNG: &[u8] = LOGO_PNG;
 
 /// Recolor the regular app icon for the menu. Preserve its silhouette and
 /// use the original shading as opacity so the eyes and tile edges stay visible.
@@ -17,7 +17,7 @@ pub fn paint_menu_logo(p: &Painter, badge: Rect) {
     } else {
         rustudio_engine::theme::text()
     };
-    paint_logo_texture(p, r, "rustudio-menu-logo", tint, || {
+    paint_logo_texture(p, r, "rustudio-menu-logo", tint, 64, || {
         let mut icon = image::load_from_memory(LOGO_PNG).expect("embedded RushStudio icon").to_rgba8();
         for pixel in icon.pixels_mut() {
             // Keep only the white mark (the "R" and speed bars) and drop the
@@ -32,17 +32,20 @@ pub fn paint_menu_logo(p: &Painter, badge: Rect) {
 }
 
 pub fn paint_logo(p: &Painter, r: Rect) {
-    paint_logo_texture(p, r, "rustudio-app-icon", egui::Color32::WHITE, || logo_rgba(64));
+    // Close to its size on screen: a phone draws the 40-point logo at 105 to 160 pixels.
+    let px = r.width() * p.ctx().pixels_per_point();
+    let (name, n) = if px <= 72.0 { ("rush-logo-64", 64) } else if px <= 150.0 { ("rush-logo-128", 128) } else { ("rush-logo-256", 256) };
+    paint_logo_texture(p, r, name, egui::Color32::WHITE, n, || logo_rgba(n as u32));
 }
 
-fn paint_logo_texture(p: &Painter, r: Rect, name: &'static str, tint: egui::Color32, rgba: impl FnOnce() -> Vec<u8>) {
+fn paint_logo_texture(p: &Painter, r: Rect, name: &'static str, tint: egui::Color32, n: usize, rgba: impl FnOnce() -> Vec<u8>) {
     let id = egui::Id::new(name);
     let texture = p
         .ctx()
         .data_mut(|data| data.get_temp::<egui::TextureHandle>(id))
         .unwrap_or_else(|| {
             let rgba = rgba();
-            let image = egui::ColorImage::from_rgba_unmultiplied([64, 64], &rgba);
+            let image = egui::ColorImage::from_rgba_unmultiplied([n, n], &rgba);
             let texture =
                 p.ctx()
                     .load_texture(name, image, egui::TextureOptions::LINEAR);

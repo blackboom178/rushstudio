@@ -6347,6 +6347,8 @@ impl RustudioApp {
         });
         let ed = &mut self.ed;
         let mobile_mode = rustudio_core::rustudio_settings::mobile_ui();
+        crate::rush::kit::begin_frame(&ctx);
+        ed.rush_back_key(&ctx);
         if ed.ui.sync_zoom_for_mode(mobile_mode) {
             ed.virtual_mouse.sync_mode(mobile_mode);
             ed.mobile_ui.virtual_keyboard.sync_mode(mobile_mode);

@@ -36,6 +36,8 @@ mod builtin;
 mod group_cache;
 mod mobile;
 mod recent_files;
+mod rush_home;
+pub use rush_home::{HomeSheet, HomeState, HomeTab};
 pub mod template_prefs;
 #[cfg(test)]
 mod studio_diff;
@@ -934,7 +936,7 @@ impl Editor {
         let narrow = screen.width() < 680.0;
 
         if touch || narrow {
-            self.start_mobile_ui(ui, screen, insets, ime_h, &mut todo);
+            self.rush_start_ui(ui, screen, insets, ime_h, &mut todo);
         } else {
             let clamp_i8 = |v: f32| v.clamp(0.0, 120.0).round() as i8;
             let top_inset = insets[1].clamp(0.0, 120.0);

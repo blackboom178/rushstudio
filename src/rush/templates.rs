@@ -204,8 +204,14 @@ impl RushTemplate {
         let mut dom = upstream::builtin(upstream::DEFAULT_PLACE_ID).expect("Baseplate is built in");
         match self {
             Self::Baseplate => {}
-            Self::Obby => build_obby(&mut dom),
-            Self::Simulator => build_simulator(&mut dom),
+            Self::Obby => {
+                build_obby(&mut dom);
+                worlds::dress_obby(&mut dom);
+            }
+            Self::Simulator => {
+                build_simulator(&mut dom);
+                worlds::dress_simulator(&mut dom);
+            }
             Self::TowerObby => worlds::tower_obby(&mut dom),
             Self::Tycoon => worlds::tycoon(&mut dom),
             Self::Racing => worlds::racing(&mut dom),
@@ -474,6 +480,7 @@ mod tests {
             if let Some(dir) = &out_dir {
                 let name = format!("{}.rbxl", t.slug());
                 std::fs::write(dir.join(name), &bytes).expect("write template");
+                std::fs::write(dir.join(format!("{}.pic.rbxl", t.slug())), worlds::picture_copy(&doc)).expect("write picture copy");
             }
             let back = Document::from_place_bytes(&bytes, "reopened".into()).expect("decode");
             assert_eq!(scripts(&back).len(), scripts(&doc).len(), "{t:?} scripts survive save + reopen");

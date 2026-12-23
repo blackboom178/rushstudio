@@ -635,6 +635,36 @@ pub fn row(ui: &mut Ui, icon: Option<(&str, Color32)>, title: &str, sub: &str, t
     resp
 }
 
+/// A one-line text box with a lit edge while it is being typed in.
+pub fn text_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> egui::Response {
+    let w = ui.available_width();
+    let fid = Id::new(id);
+    let focused = ui.ctx().memory(|m| m.has_focus(fid));
+    let edge = motion::fade(ui.ctx(), fid, focused);
+    egui::Frame::new()
+        .fill(t::surface())
+        .stroke(Stroke::new(1.5, if edge > 0.0 { t::accent_ink().gamma_multiply(edge) } else { Color32::TRANSPARENT }))
+        .corner_radius(t::radius(14))
+        .inner_margin(egui::Margin::symmetric(16, 0))
+        .show(ui, |ui| {
+            ui.set_width(w - 32.0);
+            ui.set_height(50.0);
+            ui.centered_and_justified(|ui| {
+                ui.add(
+                    egui::TextEdit::singleline(s)
+                        .id(fid)
+                        .font(font(t::TYPE_HEADING - 0.5, W::Medium))
+                        .hint_text(egui::RichText::new(hint).color(t::text_dim()))
+                        .frame(egui::Frame::NONE)
+                        .vertical_align(egui::Align::Center)
+                        .char_limit(60),
+                )
+            })
+            .inner
+        })
+        .inner
+}
+
 // ── Sheets ───────────────────────────────────────────────────────────────────
 
 /// A modal sheet. Portrait: rises from the bottom and can be flicked away.

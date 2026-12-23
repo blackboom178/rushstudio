@@ -2446,6 +2446,11 @@ public class RushStudioActivity extends NativeActivity {
         return false;
     }
 
+    /** Back on the home screen: leaves the app the way Home would. */
+    public void goToBackground() {
+        runOnUiThread(() -> moveTaskToBack(true));
+    }
+
     /** The system's "Remove animations" accessibility setting. */
     public boolean isAnimationsOff() {
         try {

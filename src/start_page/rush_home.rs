@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
-use rustudio_account::creations::ExperienceSource;
+use rustudio_account::ExperienceSource;
 use rustudio_engine::{theme, ti};
 
 use super::{Do, Editor};
@@ -211,12 +211,12 @@ fn strip(ui: &mut Ui, id: &str, pad: f32, h: f32, gap: f32, body: impl FnOnce(&m
         .show(&mut c, |ui| {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = gap;
-                ui.add_space(pad - gap);
+                ui.add_space(pad);
                 ui.vertical(|ui| {
                     ui.add_space(6.0);
                     ui.horizontal_top(body);
                 });
-                ui.add_space(pad - gap);
+                ui.add_space(pad);
             });
         });
 }
@@ -1084,7 +1084,7 @@ impl Editor {
 
     fn rush_sheet_rename(&mut self, ui: &mut Ui, file: &Path, text: &str, err: Option<&str>, open: &mut bool, next: &mut Option<HomeSheet>) {
         let mut s = text.to_string();
-        let r = text_field(ui, "rush_rename", "Project name", &mut s);
+        let r = kit::text_field(ui, "rush_rename", "Project name", &mut s);
         if !ui.ctx().data(|d| d.get_temp::<bool>(Id::new("rush_rename_focused")).unwrap_or(false)) {
             r.request_focus();
             ui.ctx().data_mut(|d| d.insert_temp(Id::new("rush_rename_focused"), true));
@@ -1179,7 +1179,7 @@ impl Editor {
         });
         ui.add_space(20.0);
         let mut s = name.to_string();
-        text_field(ui, "rush_new_name", "Name your game", &mut s);
+        kit::text_field(ui, "rush_new_name", "Name your game", &mut s);
         ui.add_space(12.0);
         let problem = library::clean_name(&s).err();
         if let Some(e) = problem {
@@ -1337,35 +1337,6 @@ fn mode_art(p: &egui::Painter, r: Rect, m: EditorMode) {
             p.rect_filled(Rect::from_min_max(at(0.31, 0.10), at(0.68, 0.20)), t::radius(4), panel);
         }
     }
-}
-
-fn text_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> egui::Response {
-    let w = ui.available_width();
-    let fid = Id::new(id);
-    let focused = ui.ctx().memory(|m| m.has_focus(fid));
-    let edge = motion::fade(ui.ctx(), fid, focused);
-    egui::Frame::new()
-        .fill(t::surface())
-        .stroke(Stroke::new(1.5, if edge > 0.0 { t::accent_ink().gamma_multiply(edge) } else { Color32::TRANSPARENT }))
-        .corner_radius(t::radius(14))
-        .inner_margin(egui::Margin::symmetric(16, 0))
-        .show(ui, |ui| {
-            ui.set_width(w - 32.0);
-            ui.set_height(50.0);
-            ui.centered_and_justified(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(s)
-                        .id(fid)
-                        .font(kit::font(t::TYPE_HEADING - 0.5, W::Medium))
-                        .hint_text(egui::RichText::new(hint).color(t::text_dim()))
-                        .frame(egui::Frame::NONE)
-                        .vertical_align(egui::Align::Center)
-                        .char_limit(60),
-                )
-            })
-            .inner
-        })
-        .inner
 }
 
 fn search_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) {
