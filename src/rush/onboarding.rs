@@ -74,7 +74,12 @@ impl Editor {
     pub(crate) fn rush_onboarding_ui(&mut self, ctx: &egui::Context) {
         let show = motion::spring_from(ctx, Id::new("rush_onboarding_show"), 0.0, if self.rush.onboarding.visible { 1.0 } else { 0.0 }, Spring::MOVE);
         if show < 0.004 {
-            motion::hand_off(ctx, page_id(), 0.0, 0.0);
+            // Next time it starts on its first page. (Only when it isn't there:
+            // handing a spring over asks for another frame, and this runs on
+            // every frame of the app.)
+            if motion::now(ctx, page_id()).is_some_and(|m| m.x != 0.0 || m.v != 0.0) {
+                motion::hand_off(ctx, page_id(), 0.0, 0.0);
+            }
             return;
         }
         let screen = ctx.content_rect();

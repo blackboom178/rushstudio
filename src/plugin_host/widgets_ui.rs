@@ -592,6 +592,11 @@ impl PluginUi {
     /// True when screen point `p` lies inside any currently open plugin
     /// `DockWidgetPluginGui` panel (so Android/iOS `TouchScroll` yields to the
     /// plugin GUI's own drags and `ScrollingFrame` touch-scrolling).
+    /// A plugin's window is on screen, or asked for.
+    pub fn any_open(&self) -> bool {
+        self.slots.iter().any(|s| s.enabled && s.native_id.is_none() && (s.open || s.want))
+    }
+
     pub fn open_widget_contains(&self, p: Pos2) -> bool {
         self.slots.iter().any(|s| {
             s.enabled

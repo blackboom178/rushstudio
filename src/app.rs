@@ -5623,6 +5623,11 @@ impl eframe::App for RustudioApp {
         {
             crate::virtual_mouse::restore_soft_cursor();
         }
+        LAST_INPUT.with(|t| {
+            if t.get().is_none() || !raw.events.is_empty() {
+                t.set(Some(Instant::now()));
+            }
+        });
         crate::virtual_mouse::before_frame(ctx, raw);
         let game_owns_tab = self.ed.game.play_game_input()
             || (self.ed.game.is_multi_window() && self.ed.game.focused_play_client().is_some());
@@ -5667,6 +5672,26 @@ impl eframe::App for RustudioApp {
 }
 
 const PLUGIN_IDLE_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// How long an untouched screen may wait for its next plugin tick. Each one
+/// costs a phone a whole frame, so when only the bundled tools are loaded and
+/// none is in use, once a second is plenty (a touch draws, and ticks, at once).
+fn plugin_idle_interval(ed: &Editor) -> std::time::Duration {
+    if rustudio_core::rustudio_settings::mobile_ui() && ed.plugins.only_resting_builtins() && !ed.plugin_ui.any_open() {
+        // (not right after a touch: work it started in the background may
+        // only show its result on the next frame)
+        let rested = LAST_INPUT.with(|t| t.get().is_some_and(|t| t.elapsed().as_secs() >= 6));
+        if rested && !ed.place_loading() && !ed.game.is_play_starting() {
+            return std::time::Duration::from_secs(1);
+        }
+    }
+    PLUGIN_IDLE_INTERVAL
+}
+
+thread_local! {
+    /// The last touch, key or pointer move (or the first frame).
+    static LAST_INPUT: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
 /// Play's step while the window gets no redraws (Studio's 60 Hz).
 const HIDDEN_PLAY_INTERVAL: std::time::Duration = std::time::Duration::from_micros(16_667);
 /// Team Create alone: often enough that edits keep arriving in order.
@@ -5947,7 +5972,7 @@ impl RustudioApp {
         let interval = if active_audio {
             std::time::Duration::from_millis(33)
         } else {
-            PLUGIN_IDLE_INTERVAL
+            plugin_idle_interval(&self.ed)
         };
         if now >= self.last_plugin_tick + interval {
             Self::tick_plugins(&mut self.ed, &mut self.last_plugin_tick, now);
@@ -5961,7 +5986,7 @@ impl RustudioApp {
                     + if still_audio {
                         std::time::Duration::from_millis(33)
                     } else {
-                        PLUGIN_IDLE_INTERVAL
+                        plugin_idle_interval(&self.ed)
                     }
             })
     }
@@ -5978,7 +6003,7 @@ impl RustudioApp {
             // Frame-driven work (RunService, timers, and yielding services
             // such as HTTP) still needs a tick. Cap the idle gap at 100 ms
             // without keeping the renderer at its normal refresh rate.
-            ctx.request_repaint_after(PLUGIN_IDLE_INTERVAL);
+            ctx.request_repaint_after(plugin_idle_interval(ed));
         }
     }
 
@@ -6192,6 +6217,26 @@ impl RustudioApp {
         }
         if let crate::update::Action::Restart = self.updater.show(&ctx) {
             ed.request(PendingAction::Restart);
+        }
+        // RUSH_WHY=1: once a second, how many frames were drawn and who asked
+        // for them (finding what keeps an idle screen awake).
+        #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+        {
+            static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            if *ON.get_or_init(|| std::env::var_os("RUSH_WHY").is_some()) {
+                thread_local! { static WHY: std::cell::RefCell<(Option<Instant>, u32, std::collections::BTreeMap<String, u32>)> = const { std::cell::RefCell::new((None, 0, std::collections::BTreeMap::new())) }; }
+                WHY.with(|w| {
+                    let mut w = w.borrow_mut();
+                    w.1 += 1;
+                    for c in ctx.repaint_causes() {
+                        *w.2.entry(format!("{c}")).or_default() += 1;
+                    }
+                    if w.0.is_none_or(|t| t.elapsed().as_secs_f32() > 1.0) {
+                        eprintln!("[why] plugins={:?} frames={} assets={} decoding={} account={} grid={:?} {:?}", ed.plugins.awake(), w.1, ed.game.assets.busy(), ed.game.textures.decoding(), ed.game.account.busy(), ed.game.lighting.lightgrid_repaint_delay(false), w.2);
+                        *w = (Some(Instant::now()), 0, Default::default());
+                    }
+                });
+            }
         }
         ed.game.frame_no += 1;
         let frame_start = Instant::now();

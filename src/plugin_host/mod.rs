@@ -254,6 +254,28 @@ impl PluginHost {
         self.repaint_context = Some(ctx);
     }
 
+    /// Only the bundled suite is awake, and nobody is using any of it: no
+    /// command waiting and none of them holding the tools.
+    pub fn only_resting_builtins(&self) -> bool {
+        self.cmds.is_empty()
+            && self.pending_triggers.is_empty()
+            && self.playtest.is_none()
+            && self.active_plugin().is_none()
+            && self.specs.iter().all(|s| !s.running || s.source.is_builtin())
+    }
+
+    /// What keeps the plugins ticking (RUSH_WHY).
+    pub fn awake(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.specs.iter().filter(|s| s.running).map(|s| s.name.clone()).collect();
+        if !self.cmds.is_empty() {
+            v.push(format!("{} commands", self.cmds.len()));
+        }
+        if !self.pending_triggers.is_empty() {
+            v.push("triggers".into());
+        }
+        v
+    }
+
     pub fn needs_idle_tick(&self) -> bool {
         !self.cmds.is_empty() || !self.pending_triggers.is_empty() || self.specs.iter().any(|s| s.running)
     }
