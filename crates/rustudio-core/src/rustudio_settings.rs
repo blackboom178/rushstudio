@@ -919,13 +919,14 @@ pub fn debug_logging() -> bool {
 }
 
 /// Early-release mobile (Android / iOS) auto-upload of scrubbed diagnostics &
-/// perf heartbeats (`RUSTUDIO_AUTO_TELEMETRY`, then saved, defaulting to `true`
-/// on Android and iOS).
+/// perf heartbeats (`RUSTUDIO_AUTO_TELEMETRY`, then saved). Off by default in
+/// RushStudio: upstream's server belongs to another project, so nothing is
+/// sent there unless someone turns it on.
 pub fn android_auto_telemetry() -> bool {
     if !cfg!(any(target_os = "android", target_os = "ios")) {
         return false;
     }
-    resolve_bool_on_default(
+    resolve_bool_off_default(
         env("RUSTUDIO_AUTO_TELEMETRY").as_deref(),
         saved("android_auto_telemetry").as_ref(),
     )

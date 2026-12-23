@@ -38,6 +38,13 @@
 - On phones the first start goes straight to the welcome pages. The longer
   setup is still in Settings, under General.
 
+- **Nothing is sent to Rustudio's server any more unless you turn it on.**
+  Upstream's phone builds upload device details, logs and crash reports to
+  web.rustudio.org by default; in RushStudio that default is now off
+  (`android_auto_telemetry` in `rustudio_settings.rs`).
+- Bars are solid instead of blurred on phones that draw with OpenGL rather
+  than Vulkan.
+
 ### Removed
 - The first home screen (`src/rush/home.rs`), replaced by
   `src/start_page/rush_home.rs`.

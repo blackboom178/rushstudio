@@ -41,6 +41,16 @@ matter for a public release.
   Animation, Rigs, Profiler, Plugins) sit in the new panel frame and use the
   new colours, but their insides keep Rustudio's own layout.
 
+## Phones without Vulkan
+
+- RushStudio draws with Vulkan and switches to OpenGL ES when Vulkan fails.
+  On Google's Android emulator, whose software OpenGL ES driver is old, two
+  things went wrong: blurred bars left the screen black, and the editor's 3D
+  view came out purple. Blur is therefore off on OpenGL. The purple view has
+  not been fixed: the same scene draws correctly with Mesa's OpenGL ES 3.0
+  driver, which points at the emulator's driver, but a phone that has no
+  working Vulkan should be tried before release.
+
 ## Projects
 
 - Projects live in the app's own storage. **Uninstalling the app deletes

@@ -207,6 +207,11 @@ fn blur_texture(ctx: &Context, g: Glass) -> Option<TextureId> {
         return None;
     }
     let rs = scene(ctx)?;
+    // OpenGL drivers can lose the whole frame in the backdrop pass (seen on
+    // Android's GLES): phones without Vulkan get solid bars instead.
+    if rs.adapter.get_info().backend == eframe::egui_wgpu::wgpu::Backend::Gl {
+        return None;
+    }
     Some(rustudio_render::ui_blur::chrome_marker(&rs, if g == Glass::Thin { 1 } else { 2 }))
 }
 
@@ -235,8 +240,8 @@ pub fn glass_faded(p: &Painter, r: Rect, radius: u8, g: Glass, a: f32) {
         }
         None => {
             let c = if dark { Color32::from_rgb(30, 33, 39) } else { Color32::from_rgb(252, 252, 253) };
-            let solid = if reduce_transparency() { 1.0 } else { 0.94 };
-            p.rect_filled(r, cr, c.gamma_multiply(solid * a));
+            
+            p.rect_filled(r, cr, c.gamma_multiply(a));
         }
     }
     // Light catching the top edge; a full outline when contrast is raised.
@@ -654,7 +659,7 @@ pub fn text_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> egui::Re
         .corner_radius(t::radius(14))
         .inner_margin(egui::Margin::symmetric(16, 0))
         .show(ui, |ui| {
-            ui.set_width(w - 32.0);
+            ui.set_width(w - 35.0); // margins and edge
             ui.set_height(50.0);
             ui.centered_and_justified(|ui| {
                 ui.add(
