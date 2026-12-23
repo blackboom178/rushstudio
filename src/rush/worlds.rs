@@ -1,0 +1,1624 @@
+//! The worlds behind the offline game templates: scenery, layout and wiring.
+//!
+//! Every world is ordinary parts, smooth terrain, lights, interface and Luau
+//! (`luau/*.luau`), so it opens and plays with no network and can be taken
+//! apart in the editor. Cards show a real render of these places
+//! (`tools/rush/render_templates.sh`).
+
+use glam::{Mat3, Vec3};
+use rbx_dom_weak::types::{
+    Attributes, BinaryString, CFrame, Color3, ColorSequence, CustomPhysicalProperties, Enum, Matrix3, PhysicalProperties, Ref, UDim, UDim2, Variant, Vector3,
+};
+use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
+use rustudio_core::doc;
+
+use super::behaviors::Value;
+use super::templates::{add, label, model, with_behavior, workspace};
+
+type Rgb = [u8; 3];
+
+const SMOOTH: u32 = 272;
+const NEON: u32 = 288;
+const GLASS: u32 = 1568;
+const WOOD: u32 = 512;
+const PLANKS: u32 = 528;
+const GRASS: u32 = 1280;
+const SAND: u32 = 1296;
+const METAL: u32 = 1088;
+const CONCRETE: u32 = 816;
+const SLATE: u32 = 800;
+
+const BLOCK: u32 = 1;
+const BALL: u32 = 0;
+const CYL: u32 = 2;
+const WEDGE: u32 = 3;
+
+const WHITE: Rgb = [244, 246, 250];
+const INK: Rgb = [32, 36, 46];
+const COBALT: Rgb = [45, 105, 255];
+const SKY: Rgb = [96, 190, 255];
+const LEAF: Rgb = [92, 178, 92];
+const PINE: Rgb = [46, 116, 86];
+const BARK: Rgb = [112, 78, 56];
+const SUN: Rgb = [255, 200, 64];
+const CORAL: Rgb = [255, 104, 92];
+const MINT: Rgb = [84, 220, 170];
+const PLUM: Rgb = [150, 96, 230];
+const ORANGE: Rgb = [255, 146, 52];
+
+// ── Small deterministic random (the same world every time) ───────────────────
+
+struct Dice(u32);
+impl Dice {
+    fn f(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0 >> 8) as f32 / (1u32 << 24) as f32
+    }
+    fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.f()
+    }
+    fn pick<T: Copy>(&mut self, xs: &[T]) -> T {
+        xs[((self.f() * xs.len() as f32) as usize).min(xs.len() - 1)]
+    }
+}
+
+// ── Parts ────────────────────────────────────────────────────────────────────
+
+fn v3(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
+fn cframe(pos: Vec3, m: Mat3) -> CFrame {
+    CFrame::new(
+        v3(pos),
+        Matrix3::new(
+            Vector3::new(m.x_axis.x, m.y_axis.x, m.z_axis.x),
+            Vector3::new(m.x_axis.y, m.y_axis.y, m.z_axis.y),
+            Vector3::new(m.x_axis.z, m.y_axis.z, m.z_axis.z),
+        ),
+    )
+}
+
+/// Yaw, pitch, roll in degrees.
+fn rot(yaw: f32, pitch: f32, roll: f32) -> Mat3 {
+    Mat3::from_rotation_y(yaw.to_radians()) * Mat3::from_rotation_x(pitch.to_radians()) * Mat3::from_rotation_z(roll.to_radians())
+}
+
+fn look_at(eye: Vec3, at: Vec3) -> Mat3 {
+    let z = (eye - at).normalize_or(Vec3::Z);
+    let x = Vec3::Y.cross(z).normalize_or(Vec3::X);
+    Mat3::from_cols(x, z.cross(x), z)
+}
+
+fn solid(name: &str, shape: u32, pos: Vec3, size: Vec3, m: Mat3, color: Rgb, mat: u32) -> InstanceBuilder {
+    doc::new_part(name, shape, pos, size, color).with_property("Material", Enum::from_u32(mat)).with_property("CFrame", cframe(pos, m))
+}
+
+fn block(name: &str, pos: [f32; 3], size: [f32; 3], color: Rgb, mat: u32) -> InstanceBuilder {
+    solid(name, BLOCK, pos.into(), size.into(), Mat3::IDENTITY, color, mat)
+}
+
+fn turned(name: &str, pos: [f32; 3], size: [f32; 3], yaw: f32, color: Rgb, mat: u32) -> InstanceBuilder {
+    solid(name, BLOCK, pos.into(), size.into(), rot(yaw, 0.0, 0.0), color, mat)
+}
+
+fn ball(name: &str, pos: [f32; 3], d: f32, color: Rgb, mat: u32) -> InstanceBuilder {
+    solid(name, BALL, pos.into(), Vec3::splat(d), Mat3::IDENTITY, color, mat)
+}
+
+/// An upright cylinder: `d` across, `h` tall.
+fn pillar(name: &str, pos: [f32; 3], d: f32, h: f32, color: Rgb, mat: u32) -> InstanceBuilder {
+    solid(name, CYL, pos.into(), Vec3::new(h, d, d), rot(0.0, 0.0, 90.0), color, mat)
+}
+
+fn wedge(name: &str, pos: [f32; 3], size: [f32; 3], yaw: f32, color: Rgb, mat: u32) -> InstanceBuilder {
+    solid(name, WEDGE, pos.into(), size.into(), rot(yaw, 0.0, 0.0), color, mat)
+}
+
+/// Scenery nobody should bump into.
+fn ghost(b: InstanceBuilder) -> InstanceBuilder {
+    b.with_property("CanCollide", false).with_property("CanTouch", false)
+}
+
+fn hidden(b: InstanceBuilder) -> InstanceBuilder {
+    b.with_property("Transparency", 1.0f32).with_property("CanCollide", false)
+}
+
+fn clear(b: InstanceBuilder, t: f32) -> InstanceBuilder {
+    b.with_property("Transparency", t)
+}
+
+fn lamp(color: Rgb, range: f32, brightness: f32) -> InstanceBuilder {
+    InstanceBuilder::new("PointLight")
+        .with_name("Light")
+        .with_property("Color", rgb(color))
+        .with_property("Range", range)
+        .with_property("Brightness", brightness)
+        .with_property("Shadows", false)
+}
+
+fn rgb(c: Rgb) -> Color3 {
+    Color3::new(c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0)
+}
+
+fn attrs(b: InstanceBuilder, list: &[(&str, Variant)]) -> InstanceBuilder {
+    let mut a = Attributes::new();
+    for (k, v) in list {
+        a.insert((*k).to_string(), v.clone());
+    }
+    b.with_property("Attributes", Variant::Attributes(a))
+}
+
+fn n(v: f64) -> Variant {
+    Variant::Float64(v)
+}
+fn s(v: &str) -> Variant {
+    Variant::String(v.into())
+}
+
+fn code(class: &str, name: &str, source: &str, settings: &[(&str, Variant)]) -> InstanceBuilder {
+    attrs(InstanceBuilder::new(class).with_name(name).with_property("Source", source.to_string()), settings)
+}
+
+/// A round-topped tree or a layered pine.
+fn tree(r: &mut Dice, pos: [f32; 3], scale: f32, pine: bool) -> InstanceBuilder {
+    let [x, y, z] = pos;
+    let h = 7.0 * scale;
+    let mut m = model("Tree").with_child(pillar("Trunk", [x, y + h * 0.5, z], 1.5 * scale, h, BARK, WOOD));
+    if pine {
+        for (i, (w, up)) in [(9.0, 0.55), (7.0, 0.95), (4.6, 1.32)].into_iter().enumerate() {
+            let shade = [PINE, [52, 128, 94], [62, 142, 104]][i];
+            m = m.with_child(ghost(turned("Leaves", [x, y + h * up + 1.0, z], [w * scale, 3.6 * scale, w * scale], r.range(0.0, 90.0), shade, SMOOTH)));
+        }
+    } else {
+        let shades = [LEAF, [112, 194, 98], [78, 160, 86]];
+        m = m.with_child(ghost(ball("Leaves", [x, y + h + 1.5 * scale, z], 8.0 * scale, r.pick(&shades), SMOOTH)));
+        for _ in 0..2 {
+            let a = r.range(0.0, 6.28);
+            m = m.with_child(ghost(ball("Leaves", [x + a.cos() * 2.8 * scale, y + h + r.range(-0.4, 1.4) * scale, z + a.sin() * 2.8 * scale], r.range(4.6, 6.0) * scale, r.pick(&shades), SMOOTH)));
+        }
+    }
+    m
+}
+
+fn rock(r: &mut Dice, pos: [f32; 3], size: f32) -> InstanceBuilder {
+    let g = r.range(118.0, 150.0) as u8;
+    solid(
+        "Rock",
+        BLOCK,
+        Vec3::new(pos[0], pos[1] + size * 0.22, pos[2]),
+        Vec3::new(size * r.range(0.8, 1.3), size * r.range(0.6, 0.9), size),
+        rot(r.range(0.0, 360.0), r.range(-16.0, 16.0), r.range(-16.0, 16.0)),
+        [g, g, g + 8],
+        SLATE,
+    )
+}
+
+fn cloud(r: &mut Dice, pos: [f32; 3], w: f32) -> InstanceBuilder {
+    let mut m = model("Cloud");
+    for i in 0..4 {
+        let t = i as f32 / 3.0 - 0.5;
+        let d = w * r.range(0.32, 0.5) * (1.0 - t.abs() * 0.7);
+        m = m.with_child(ghost(ball("Puff", [pos[0] + t * w, pos[1] + d * 0.2, pos[2] + r.range(-2.0, 2.0)], d, WHITE, SMOOTH)).with_property("CastShadow", false));
+    }
+    m
+}
+
+// ── The place around them ────────────────────────────────────────────────────
+
+fn find(dom: &WeakDom, class: &str) -> Option<Ref> {
+    dom.descendants().find(|i| i.class == class).map(|i| i.referent())
+}
+
+fn named(dom: &WeakDom, name: &str) -> Option<Ref> {
+    dom.descendants().find(|i| i.name == name).map(|i| i.referent())
+}
+
+fn service(dom: &mut WeakDom, class: &str) -> Ref {
+    match find(dom, class) {
+        Some(r) => r,
+        None => {
+            let root = dom.root_ref();
+            dom.insert(root, InstanceBuilder::new(class).with_name(class))
+        }
+    }
+}
+
+fn set(dom: &mut WeakDom, r: Option<Ref>, props: &[(&str, Variant)]) {
+    if let Some(i) = r.and_then(|r| dom.get_by_ref_mut(r)) {
+        for (k, v) in props {
+            i.properties.insert(ustr(k), v.clone());
+        }
+    }
+}
+
+fn camera(dom: &mut WeakDom, eye: [f32; 3], at: [f32; 3]) {
+    let (e, a) = (Vec3::from(eye), Vec3::from(at));
+    let r = find(dom, "Camera");
+    set(dom, r, &[("CFrame", cframe(e, look_at(e, a)).into()), ("Focus", CFrame::new(v3(a), Matrix3::identity()).into())]);
+}
+
+/// Replaces the grey grid with a floor of this size and colour, top at y = 0.
+fn floor(dom: &mut WeakDom, size: [f32; 2], color: Rgb, mat: u32) {
+    if let Some(b) = named(dom, "Baseplate") {
+        for c in dom.get_by_ref(b).map(|i| i.children().to_vec()).unwrap_or_default() {
+            dom.destroy(c);
+        }
+        set(
+            dom,
+            Some(b),
+            &[
+                ("Size", Vector3::new(size[0], 16.0, size[1]).into()),
+                ("Color", rbx_dom_weak::types::Color3uint8::new(color[0], color[1], color[2]).into()),
+                ("Material", Enum::from_u32(mat).into()),
+            ],
+        );
+    }
+}
+
+fn no_floor(dom: &mut WeakDom) {
+    if let Some(b) = named(dom, "Baseplate") {
+        dom.destroy(b);
+    }
+}
+
+fn spawn(dom: &mut WeakDom, pos: [f32; 3], yaw: f32, size: f32, color: Option<Rgb>) {
+    let r = find(dom, "SpawnLocation");
+    if let Some(sp) = r {
+        for c in dom.get_by_ref(sp).map(|i| i.children().to_vec()).unwrap_or_default() {
+            dom.destroy(c);
+        }
+    }
+    let p = Vec3::from(pos);
+    set(
+        dom,
+        r,
+        &[("CFrame", cframe(p, rot(yaw, 0.0, 0.0)).into()), ("Size", Vector3::new(size, 1.0, size).into()), ("Transparency", if color.is_some() { 0.0f32 } else { 1.0 }.into())],
+    );
+    if let Some(c) = color {
+        set(dom, r, &[("Color", rbx_dom_weak::types::Color3uint8::new(c[0], c[1], c[2]).into()), ("Material", Enum::from_u32(SMOOTH).into())]);
+    }
+}
+
+struct Mood {
+    time: &'static str,
+    latitude: f32,
+    ambient: Rgb,
+    sun: f32,
+    haze: Rgb,
+    density: f32,
+}
+
+const DAY: Mood = Mood { time: "14:10:00", latitude: 32.0, ambient: [132, 140, 160], sun: 3.0, haze: [196, 220, 245], density: 0.26 };
+
+fn mood(dom: &mut WeakDom, m: Mood) {
+    let l = find(dom, "Lighting");
+    set(
+        dom,
+        l,
+        &[
+            ("TimeOfDay", s(m.time)),
+            ("GeographicLatitude", m.latitude.into()),
+            ("Ambient", rgb([m.ambient[0] / 2, m.ambient[1] / 2, m.ambient[2] / 2]).into()),
+            ("OutdoorAmbient", rgb(m.ambient).into()),
+            ("Brightness", m.sun.into()),
+        ],
+    );
+    let a = find(dom, "Atmosphere");
+    set(dom, a, &[("Color", rgb(m.haze).into()), ("Density", m.density.into()), ("Haze", 0.6f32.into())]);
+}
+
+fn put(dom: &mut WeakDom, b: InstanceBuilder) {
+    let ws = workspace(dom);
+    add(dom, ws, b);
+}
+
+fn server(dom: &mut WeakDom, b: InstanceBuilder) {
+    let r = service(dom, "ServerScriptService");
+    dom.insert(r, b);
+}
+
+fn screen(dom: &mut WeakDom, b: InstanceBuilder) {
+    let r = service(dom, "StarterGui");
+    dom.insert(r, b);
+}
+
+// ── Interface pieces ─────────────────────────────────────────────────────────
+
+fn ud(xs: f32, xo: i32, ys: f32, yo: i32) -> UDim2 {
+    UDim2::new(UDim::new(xs, xo), UDim::new(ys, yo))
+}
+
+fn gui(name: &str) -> InstanceBuilder {
+    InstanceBuilder::new("ScreenGui").with_name(name).with_property("ResetOnSpawn", false).with_property("IgnoreGuiInset", true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn text(class: &str, name: &str, words: &str, anchor: [f32; 2], pos: UDim2, size: UDim2, pt: f32, bg: Option<Rgb>) -> InstanceBuilder {
+    let mut b = InstanceBuilder::new(class)
+        .with_name(name)
+        .with_property("AnchorPoint", rbx_dom_weak::types::Vector2::new(anchor[0], anchor[1]))
+        .with_property("Position", pos)
+        .with_property("Size", size)
+        .with_property("Text", words.to_string())
+        .with_property("TextSize", pt)
+        .with_property("Font", Enum::from_u32(19))
+        .with_property("TextColor3", Color3::new(1.0, 1.0, 1.0))
+        .with_property("BorderSizePixel", 0i32);
+    match bg {
+        Some(c) => {
+            b = b.with_property("BackgroundColor3", rgb(c)).with_child(InstanceBuilder::new("UICorner").with_property("CornerRadius", UDim::new(0.0, 14)));
+        }
+        None => b = b.with_property("BackgroundTransparency", 1.0f32).with_property("TextStrokeTransparency", 0.6f32),
+    }
+    b
+}
+
+fn notice_gui(dom: &mut WeakDom) {
+    let line = |name: &str, y: i32, pt: f32| {
+        text("TextLabel", name, "", [0.5, 0.0], ud(0.5, 0, 0.16, y), ud(0.9, 0, 0.0, 44), pt, None)
+            .with_property("TextTransparency", 1.0f32)
+            .with_property("TextStrokeTransparency", 1.0f32)
+    };
+    let g = gui("Notice").with_child(line("Title", 0, 38.0)).with_child(line("Text", 40, 20.0)).with_child(code("LocalScript", "NoticeScript", include_str!("luau/notice_hud.luau"), &[]));
+    screen(dom, g);
+}
+
+// ── Tower Obby ───────────────────────────────────────────────────────────────
+
+pub fn tower_obby(dom: &mut WeakDom) {
+    let mut r = Dice(77);
+    let floors: [Rgb; 5] = [COBALT, MINT, SUN, CORAL, PLUM];
+    floor(dom, [420.0, 420.0], [116, 196, 108], GRASS);
+    spawn(dom, [0.0, 1.6, 46.0], 0.0, 10.0, Some(WHITE));
+    let mut t = model("Tower")
+        .with_child(pillar("Plinth", [0.0, 0.5, 0.0], 72.0, 1.0, [206, 212, 224], CONCRETE))
+        .with_child(pillar("Core", [0.0, 68.0, 0.0], 22.0, 136.0, WHITE, SMOOTH))
+        .with_child(turned("Path", [0.0, 0.55, 40.0], [10.0, 1.1, 26.0], 0.0, [226, 230, 238], CONCRETE));
+    for (i, c) in floors.into_iter().enumerate() {
+        let y = 4.0 + i as f32 * 26.5;
+        t = t
+            .with_child(pillar("Band", [0.0, y + 13.0, 0.0], 23.0, 1.4, c, NEON))
+            .with_child(pillar("Collar", [0.0, y, 0.0], 25.0, 2.0, INK, SMOOTH));
+        for w in 0..6 {
+            let a = (w as f32 * 60.0 + i as f32 * 20.0).to_radians();
+            t = t.with_child(solid("Window", BLOCK, Vec3::new(a.sin() * 10.7, y + 7.0, a.cos() * 10.7), Vec3::new(3.2, 5.0, 1.2), Mat3::from_rotation_y(a), [150, 214, 255], GLASS));
+        }
+    }
+    let mut steps = model("Steps");
+    for i in 0..60 {
+        let a = (i as f32 * 18.0).to_radians();
+        let c = floors[i / 12];
+        let k = i % 12;
+        let y = 2.6 + i as f32 * 2.15;
+        let (rad, size) = match k {
+            0 => (20.0, [11.0, 1.2, 11.0]),
+            3 | 8 => (20.5, [4.0, 1.2, 4.0]),
+            _ => (20.0, [5.6, 1.2, 5.6]),
+        };
+        let p = Vec3::new(a.sin() * rad, y, a.cos() * rad);
+        let mut b = solid(&format!("Step{:02}", i + 1), BLOCK, p, size.into(), Mat3::from_rotation_y(a), if k == 0 { WHITE } else { c }, SMOOTH);
+        if k == 0 {
+            b = b.with_child(with_behavior("checkpoint", &[("Stage", Value::Num((i / 12 + 1) as f64))])).with_child(label(&format!("Floor {}", i / 12 + 1), 4.5));
+        } else if k == 5 {
+            b = clear(b, 0.25).with_child(with_behavior("disappearing_platform", &[("VisibleTime", Value::Num(0.9))]));
+        } else if k == 10 && i > 12 {
+            // A low bar sweeps over these steps: jump it.
+            let bar = solid("Sweeper", BLOCK, Vec3::new(0.0, y + 1.5, 0.0), Vec3::new(52.0, 0.9, 0.9), Mat3::from_rotation_y(a + 1.6), CORAL, NEON)
+                .with_property("CanCollide", false)
+                .with_child(with_behavior("rotating_object", &[("Speed", Value::Num(55.0 + i as f64 * 0.6))]))
+                .with_child(with_behavior("damage_block", &[("Damage", Value::Num(35.0))]));
+            steps = steps.with_child(bar);
+        }
+        steps = steps.with_child(b);
+        if k == 7 {
+            steps = steps.with_child(super::templates::coin(&format!("Coin{}", i / 12 + 1), [p.x, y + 3.2, p.z]));
+        }
+    }
+    let top = 2.6 + 60.0 * 2.15;
+    t = t
+        .with_child(pillar("Crown", [0.0, top + 5.0, 0.0], 40.0, 2.0, WHITE, SMOOTH).with_child(with_behavior("win_zone", &[])).with_child(label("SUMMIT", 12.0)))
+        .with_child(pillar("CrownRim", [0.0, top + 4.6, 0.0], 42.0, 1.4, SUN, NEON))
+        .with_child(ghost(ball("Beacon", [0.0, top + 14.0, 0.0], 7.0, SUN, NEON)).with_child(lamp(SUN, 50.0, 2.0)));
+    let mut sky = model("Sky");
+    for (x, y, z, w) in [(-60.0, 58.0, -30.0, 34.0), (62.0, 88.0, -10.0, 40.0), (-52.0, 116.0, 20.0, 30.0), (48.0, 36.0, 34.0, 26.0), (0.0, 74.0, -80.0, 50.0)] {
+        sky = sky.with_child(cloud(&mut r, [x, y, z], w));
+    }
+    let mut garden = model("Garden");
+    for i in 0..26 {
+        let a = i as f32 * 0.71;
+        let d = r.range(56.0, 150.0);
+        let p = [a.sin() * d, 0.0, a.cos() * d];
+        if p[0].abs() < 14.0 && p[2] > 0.0 {
+            continue;
+        }
+        let k = r.range(1.0, 1.7);
+        garden = garden.with_child(if i % 5 == 0 { rock(&mut r, p, 7.0 * k) } else { tree(&mut r, p, k, false) });
+    }
+    for b in [t, steps, sky, garden, folder_stat("Coins")] {
+        put(dom, b);
+    }
+    mood(dom, DAY);
+    camera(dom, [50.0, 30.0, 82.0], [0.0, 46.0, 0.0]);
+}
+
+fn folder_stat(stat: &str) -> InstanceBuilder {
+    InstanceBuilder::new("Folder").with_name("RushGame").with_child(with_behavior("score_counter", &[("Stat", Value::Text(stat.into()))]))
+}
+
+// ── Tycoon ───────────────────────────────────────────────────────────────────
+
+pub fn tycoon(dom: &mut WeakDom) {
+    let mut r = Dice(5);
+    floor(dom, [420.0, 300.0], [122, 188, 112], GRASS);
+    spawn(dom, [0.0, 0.7, 62.0], 0.0, 10.0, Some([214, 220, 232]));
+    let mut plots = InstanceBuilder::new("Folder").with_name("Plots");
+    for (i, (ox, tint)) in [(-52.0f32, COBALT), (52.0, ORANGE)].into_iter().enumerate() {
+        plots = plots.with_child(tycoon_plot(&format!("Plot{}", i + 1), ox, tint));
+    }
+    let mut town = model("Town")
+        .with_child(block("Road", [0.0, 0.1, 58.0], [420.0, 0.2, 20.0], [72, 78, 92], CONCRETE))
+        .with_child(block("Walk", [0.0, 0.15, 45.0], [420.0, 0.3, 5.0], [208, 212, 222], CONCRETE));
+    for i in 0..20 {
+        town = town.with_child(block("Line", [-190.0 + i as f32 * 20.0, 0.22, 58.0], [8.0, 0.1, 0.8], WHITE, SMOOTH));
+    }
+    for i in 0..22 {
+        let x = -200.0 + i as f32 * 19.0;
+        let k = r.range(1.1, 1.8);
+        town = town.with_child(tree(&mut r, [x, 0.0, -62.0 - (i % 3) as f32 * 14.0], k, i % 4 == 0));
+    }
+    put(dom, plots);
+    put(dom, town);
+    server(dom, code("Script", "Tycoon", include_str!("luau/tycoon.luau"), &[]));
+    mood(dom, DAY);
+    camera(dom, [-8.0, 40.0, 66.0], [-50.0, 5.0, -4.0]);
+}
+
+fn tycoon_plot(name: &str, ox: f32, tint: Rgb) -> InstanceBuilder {
+    let at = |x: f32, y: f32, z: f32| [ox + x, y, z];
+    let steel: Rgb = [196, 204, 218];
+    let mut items = InstanceBuilder::new("Folder").with_name("Items");
+    let free = |b: InstanceBuilder, more: &[(&str, Variant)]| {
+        let mut l = vec![("Free", Variant::Bool(true))];
+        l.extend(more.iter().cloned());
+        attrs(b, &l)
+    };
+    // Belt runs away from the street (its front is -Z).
+    items = items
+        .with_child(free(block("Belt", at(-18.0, 1.9, 1.0), [6.0, 0.6, 52.0], [58, 64, 78], SMOOTH), &[("Speed", n(9.0))]))
+        .with_child(free(block("Collector", at(-18.0, 3.4, -28.0), [8.0, 5.0, 6.0], [44, 200, 128], NEON), &[]));
+    let dropper = |id: &str, z: f32, value: f64, every: f64, ore: Rgb, is_free: bool| {
+        let mut l = vec![("Value", n(value)), ("Every", n(every)), ("OreColor", Variant::Color3(rgb(ore)))];
+        if is_free {
+            l.push(("Free", Variant::Bool(true)));
+        }
+        attrs(model(id), &l)
+            .with_child(block("Body", at(-28.0, 5.5, z), [7.0, 10.0, 7.0], steel, SMOOTH))
+            .with_child(block("Stripe", at(-28.0, 8.0, z), [7.2, 1.2, 7.2], ore, NEON))
+            .with_child(block("Arm", at(-21.5, 9.6, z), [8.0, 1.8, 3.0], [92, 100, 118], SMOOTH))
+            .with_child(block("Spout", at(-18.0, 8.2, z), [2.6, 1.6, 2.6], ore, NEON))
+            .with_child(pillar("Chimney", at(-30.0, 13.0, z + 1.5), 1.8, 5.0, [92, 100, 118], SMOOTH))
+    };
+    items = items
+        .with_child(dropper("Dropper1", 20.0, 5.0, 1.4, SUN, true))
+        .with_child(dropper("Dropper2", 9.0, 12.0, 1.4, SKY, false))
+        .with_child(dropper("Dropper3", -2.0, 30.0, 1.6, PLUM, false));
+    items = items.with_child(
+        attrs(model("Upgrader"), &[("Multiply", n(2.0))])
+            .with_child(block("PostA", at(-22.4, 5.0, -13.0), [1.6, 9.0, 4.0], INK, SMOOTH))
+            .with_child(block("PostB", at(-13.6, 5.0, -13.0), [1.6, 9.0, 4.0], INK, SMOOTH))
+            .with_child(block("Top", at(-18.0, 10.2, -13.0), [10.4, 1.6, 4.0], INK, SMOOTH))
+            .with_child(clear(block("Beam", at(-18.0, 5.6, -13.0), [7.2, 7.0, 1.0], MINT, NEON), 0.45).with_property("CanCollide", false)),
+    );
+    let wall: Rgb = [232, 236, 243];
+    let mut walls = model("Walls").with_child(block("Back", at(0.0, 9.0, -38.0), [80.0, 17.0, 1.6], wall, SMOOTH));
+    for x in [-39.2f32, 39.2] {
+        walls = walls.with_child(block("Side", at(x, 9.0, -8.0), [1.6, 17.0, 60.0], wall, SMOOTH));
+        for z in [-26.0f32, -10.0, 6.0] {
+            walls = walls.with_child(block("Glass", at(x, 10.0, z), [1.9, 9.0, 10.0], [150, 208, 250], GLASS));
+        }
+    }
+    for x in [-24.0f32, 0.0, 24.0] {
+        walls = walls.with_child(block("Glass", at(x, 10.0, -38.0), [16.0, 9.0, 1.9], [150, 208, 250], GLASS));
+    }
+    items = items.with_child(walls);
+    items = items.with_child(
+        model("Office")
+            .with_child(block("Floor", at(20.0, 9.6, -26.0), [36.0, 1.0, 22.0], [196, 160, 120], PLANKS))
+            .with_child(block("Desk", at(20.0, 12.0, -30.0), [10.0, 3.6, 4.0], INK, SMOOTH))
+            .with_child(block("Rail", at(20.0, 12.4, -15.2), [36.0, 0.5, 0.5], tint, NEON))
+            .with_child(solid("Stairs", WEDGE, Vec3::from(at(34.0, 5.1, -8.0)), Vec3::new(7.0, 9.0, 14.0), rot(180.0, 0.0, 0.0), [196, 160, 120], PLANKS)),
+    );
+    let mut buttons = InstanceBuilder::new("Folder").with_name("Buttons");
+    for (id, z, cost, unlocks, requires, words) in [
+        ("BuyDropper2", 24.0, 60.0, "Dropper2", "", "Second dropper"),
+        ("BuyUpgrader", 14.0, 200.0, "Upgrader", "BuyDropper2", "Upgrader x2"),
+        ("BuyWalls", 4.0, 350.0, "Walls", "BuyDropper2", "Factory walls"),
+        ("BuyDropper3", -6.0, 900.0, "Dropper3", "BuyUpgrader", "Crystal dropper"),
+        ("BuyOffice", -16.0, 1500.0, "Office", "BuyWalls", "Office"),
+    ] {
+        buttons = buttons.with_child(
+            attrs(pillar(id, at(-4.0, 1.25, z), 5.0, 0.5, tint, NEON), &[("Cost", n(cost)), ("Unlocks", s(unlocks)), ("Requires", s(requires))]).with_child(label(&format!("{words}\n${cost}"), 3.4)),
+        );
+    }
+    model(name)
+        .with_child(block("Base", at(0.0, 0.5, 0.0), [82.0, 1.0, 80.0], [222, 227, 236], SMOOTH))
+        .with_child(block("Trim", at(0.0, 0.45, 40.6), [82.0, 1.1, 1.4], tint, NEON))
+        .with_child(block("BeltLeft", at(-21.4, 2.0, 1.0), [0.8, 1.6, 52.0], tint, SMOOTH))
+        .with_child(block("BeltRight", at(-14.6, 2.0, 1.0), [0.8, 1.6, 52.0], tint, SMOOTH))
+        .with_child(pillar("Claim", at(16.0, 1.2, 30.0), 9.0, 0.4, tint, NEON).with_child(label("CLAIM", 5.0)))
+        .with_child(pillar("Collect", at(14.0, 1.2, 8.0), 8.0, 0.4, [44, 200, 128], NEON).with_child(label("COLLECT\n$0", 4.0)))
+        .with_child(items)
+        .with_child(buttons)
+}
+
+// ── Racing ───────────────────────────────────────────────────────────────────
+
+/// A point on the oval and its heading, `t` in 0..1.
+fn oval(t: f32) -> (Vec3, f32) {
+    const HALF: f32 = 90.0;
+    const R: f32 = 58.0;
+    let arc = std::f32::consts::PI * R;
+    let total = HALF * 4.0 + arc * 2.0;
+    let mut d = t.rem_euclid(1.0) * total;
+    if d < HALF * 2.0 {
+        return (Vec3::new(-HALF + d, 0.0, R), 90.0);
+    }
+    d -= HALF * 2.0;
+    if d < arc {
+        let a = d / R;
+        return (Vec3::new(HALF + a.sin() * R, 0.0, a.cos() * R), 90.0 + a.to_degrees());
+    }
+    d -= arc;
+    if d < HALF * 2.0 {
+        return (Vec3::new(HALF - d, 0.0, -R), 270.0);
+    }
+    d -= HALF * 2.0;
+    let a = d / R;
+    (Vec3::new(-HALF - a.sin() * R, 0.0, -a.cos() * R), 270.0 + a.to_degrees())
+}
+
+pub fn racing(dom: &mut WeakDom) {
+    let mut r = Dice(12);
+    floor(dom, [460.0, 340.0], [112, 184, 104], GRASS);
+    spawn(dom, [-46.0, 0.8, 84.0], 0.0, 10.0, Some(WHITE));
+    const N: usize = 88;
+    let mut road = model("Road");
+    for i in 0..N {
+        let (p, yaw) = oval(i as f32 / N as f32);
+        let side = rot(yaw, 0.0, 0.0) * Vec3::X;
+        // Alternate heights a hair apart so overlapping pieces don't flicker.
+        let lift = if i % 2 == 0 { 0.0 } else { 0.03 };
+        road = road.with_child(solid("Tarmac", BLOCK, p + Vec3::Y * (0.2 + lift), Vec3::new(26.0, 0.4, 9.6), rot(yaw, 0.0, 0.0), [62, 67, 80], SMOOTH));
+        for (k, c) in [(-1.0f32, CORAL), (1.0, WHITE)] {
+            let c = if i % 2 == 0 { c } else if c == CORAL { WHITE } else { CORAL };
+            let len = if p.x.abs() > 90.0 { 8.4 + k * 2.2 } else { 8.4 };
+            road = road.with_child(solid("Kerb", BLOCK, p + side * (13.6 * k) + Vec3::Y * 0.3, Vec3::new(1.8, 0.6, len), rot(yaw, 0.0, 0.0), c, SMOOTH));
+        }
+        if i % 4 == 0 {
+            road = road.with_child(solid("Dash", BLOCK, p + Vec3::Y * 0.44, Vec3::new(0.7, 0.08, 4.0), rot(yaw, 0.0, 0.0), WHITE, SMOOTH));
+        }
+    }
+    // Chequered start line.
+    let start_x = -20.0;
+    for i in 0..13 {
+        for k in 0..2 {
+            let c = if (i + k) % 2 == 0 { WHITE } else { [24, 26, 32] };
+            road = road.with_child(block("Chequer", [start_x + k as f32 * 2.0, 0.46, 46.0 + i as f32 * 2.0], [2.0, 0.08, 2.0], c, SMOOTH));
+        }
+    }
+    let mut gates = InstanceBuilder::new("Folder").with_name("Gates");
+    let mut arches = model("Arches");
+    let start_t = 70.0 / (360.0 + std::f32::consts::TAU * 58.0);
+    for i in 0..5 {
+        let (p, yaw) = oval(start_t + i as f32 / 5.0);
+        let m = rot(yaw, 0.0, 0.0);
+        let c = if i == 0 { COBALT } else { ORANGE };
+        gates = gates.with_child(attrs(hidden(solid(&format!("Gate{}", i + 1), BLOCK, p + Vec3::Y * 6.0, Vec3::new(28.0, 12.0, 3.0), m, c, SMOOTH)), &[("Order", n(i as f64 + 1.0))]));
+        for k in [-1.0f32, 1.0] {
+            arches = arches.with_child(solid("Post", BLOCK, p + m * Vec3::new(16.4 * k, 7.5, 0.0), Vec3::new(1.8, 15.0, 1.8), m, INK, SMOOTH));
+        }
+        let mut banner = solid("Banner", BLOCK, p + Vec3::Y * 15.4, Vec3::new(35.0, 4.2, 1.8), m, c, if i == 0 { SMOOTH } else { NEON });
+        if i == 0 {
+            banner = banner.with_child(label("START", 4.0));
+        }
+        arches = arches.with_child(banner);
+    }
+    let track = InstanceBuilder::new("Folder").with_name("Track").with_child(road).with_child(gates).with_child(arches);
+
+    let mut karts = InstanceBuilder::new("Folder").with_name("Karts");
+    for (i, c) in [COBALT, CORAL, SUN, MINT].into_iter().enumerate() {
+        karts = karts.with_child(kart(&format!("Kart{}", i + 1), Vec3::new(-34.0 - (i / 2) as f32 * 11.0, 1.7, 53.0 + (i % 2) as f32 * 10.0), c));
+    }
+
+    let mut side = model("Trackside");
+    for row in 0..4 {
+        let (y, z) = (1.5 + row as f32 * 2.4, 84.0 + row as f32 * 4.0);
+        side = side.with_child(block("Stand", [20.0, y * 0.5 + 0.4, z], [90.0, y + 0.8, 4.0], [206, 212, 224], CONCRETE));
+        side = side.with_child(block("Seats", [20.0, y + 1.3, z + 0.6], [88.0, 1.0, 1.6], [COBALT, WHITE][row % 2], SMOOTH));
+    }
+    side = side.with_child(solid("StandRoof", BLOCK, Vec3::new(20.0, 21.0, 92.0), Vec3::new(94.0, 0.8, 22.0), rot(0.0, 6.0, 0.0), WHITE, SMOOTH));
+    for x in [-24.0f32, 20.0, 64.0] {
+        side = side.with_child(block("StandPost", [x, 10.5, 100.0], [1.2, 21.0, 1.2], INK, SMOOTH));
+    }
+    for i in 0..18 {
+        let a = i as f32 / 18.0;
+        let (p, yaw) = oval(a);
+        if p.x.abs() > 92.0 {
+            let out = rot(yaw, 0.0, 0.0) * Vec3::X * -18.0;
+            for k in 0..3 {
+                let q = p + out + rot(yaw, 0.0, 0.0) * Vec3::Z * (k as f32 * 3.0 - 3.0);
+                side = side.with_child(pillar("Tyres", [q.x, 1.6, q.z], 3.0, 3.2, if k % 2 == 0 { [28, 30, 36] } else { WHITE }, SMOOTH));
+            }
+        }
+    }
+    // Infield: a pond, trees and a scoreboard.
+    side = side
+        .with_child(pillar("Pond", [34.0, 0.12, -2.0], 44.0, 0.3, [84, 172, 236], GLASS))
+        .with_child(block("Board", [-44.0, 13.0, -4.0], [34.0, 14.0, 2.0], INK, SMOOTH))
+        .with_child(block("BoardFace", [-44.0, 13.0, -2.8], [31.0, 11.0, 0.6], COBALT, NEON).with_child(label("RUSH CIRCUIT", 0.0)))
+        .with_child(block("BoardLegA", [-56.0, 3.0, -4.0], [1.6, 6.0, 1.6], INK, SMOOTH))
+        .with_child(block("BoardLegB", [-32.0, 3.0, -4.0], [1.6, 6.0, 1.6], INK, SMOOTH));
+    for i in 0..44 {
+        let inside = i < 9;
+        let (x, z) = if inside { (r.range(-80.0, 100.0), r.range(-30.0, 30.0)) } else { (r.range(-215.0, 215.0), r.range(-155.0, -84.0)) };
+        if inside && ((x - 34.0).hypot(z + 2.0) < 27.0 || (x + 44.0).abs() < 22.0) {
+            continue;
+        }
+        let k = r.range(1.0, 1.9);
+        side = side.with_child(tree(&mut r, [x, 0.0, z], k, i % 3 == 0));
+    }
+    for b in [track, karts, side] {
+        put(dom, b);
+    }
+    server(
+        dom,
+        code("Script", "Race", include_str!("luau/racing.luau"), &[("Laps", n(3.0)), ("TopSpeed", n(85.0)), ("Acceleration", n(45.0)), ("Turning", n(1.9))]),
+    );
+    screen(
+        dom,
+        gui("RaceHud")
+            .with_child(text("TextLabel", "Message", "", [0.5, 0.0], ud(0.5, 0, 0.14, 0), ud(0.8, 0, 0.0, 56), 34.0, None).with_property("Visible", false))
+            .with_child(code("LocalScript", "RaceHudScript", include_str!("luau/race_hud.luau"), &[])),
+    );
+    mood(dom, DAY);
+    camera(dom, [-78.0, 19.0, 88.0], [2.0, 2.0, 44.0]);
+}
+
+/// A kart: one VehicleSeat with its body welded on. Its front is -Z of the
+/// seat, turned to face along the straight.
+fn kart(name: &str, at: Vec3, color: Rgb) -> InstanceBuilder {
+    let m = rot(-90.0, 0.0, 0.0);
+    let slick = PhysicalProperties::Custom(CustomPhysicalProperties::new(1.2, 0.05, 0.0, 100.0, 1.0, 1.0));
+    let seat = InstanceBuilder::new("VehicleSeat")
+        .with_name("Seat")
+        .with_property("Size", Vector3::new(3.0, 0.8, 3.2))
+        .with_property("CFrame", cframe(at + m * Vec3::new(0.0, 0.3, 1.0), m))
+        .with_property("Color", rbx_dom_weak::types::Color3uint8::new(38, 42, 52))
+        .with_property("Material", Enum::from_u32(SMOOTH))
+        .with_property("TopSurface", Enum::from_u32(0))
+        .with_property("BottomSurface", Enum::from_u32(0))
+        .with_property("MaxSpeed", 0.0f32)
+        .with_property("Torque", 0.0f32)
+        .with_property("HeadsUpDisplay", false)
+        .with_property("Anchored", false);
+    let seat_ref = seat.referent();
+    let mut k = model(name);
+    let mut weld = |b: InstanceBuilder, collide: bool| {
+        let b = b
+            .with_property("Anchored", false)
+            .with_property("CanCollide", collide)
+            .with_property("Massless", !collide)
+            .with_property("CustomPhysicalProperties", Variant::PhysicalProperties(slick));
+        let part = b.referent();
+        let joint = InstanceBuilder::new("WeldConstraint").with_property("Part0", Variant::Ref(seat_ref)).with_property("Part1", Variant::Ref(part));
+        b.with_child(joint)
+    };
+    let p = |x: f32, y: f32, z: f32| at + m * Vec3::new(x, y, z);
+    let mut parts = vec![
+        weld(solid("Chassis", BLOCK, p(0.0, -0.6, 0.0), Vec3::new(4.6, 0.9, 9.0), m, color, SMOOTH), true),
+        weld(solid("Nose", WEDGE, p(0.0, 0.2, -3.2), Vec3::new(3.0, 1.0, 3.4), m, color, SMOOTH), false),
+        weld(solid("Back", BLOCK, p(0.0, 1.5, 3.0), Vec3::new(3.2, 2.6, 0.7), m, [38, 42, 52], SMOOTH), false),
+        weld(solid("Engine", BLOCK, p(0.0, 0.5, 4.0), Vec3::new(3.0, 1.4, 1.6), m, [150, 158, 172], METAL), false),
+        weld(solid("Wing", BLOCK, p(0.0, 2.6, 4.6), Vec3::new(5.4, 0.3, 1.5), m, color, SMOOTH), false),
+        weld(solid("LightL", BALL, p(-1.2, 0.2, -4.4), Vec3::splat(0.8), m, [255, 246, 210], NEON), false),
+        weld(solid("LightR", BALL, p(1.2, 0.2, -4.4), Vec3::splat(0.8), m, [255, 246, 210], NEON), false),
+    ];
+    for (x, z) in [(-2.9f32, -3.0f32), (2.9, -3.0), (-2.9, 3.0), (2.9, 3.0)] {
+        parts.push(weld(solid("Wheel", CYL, p(x, -0.5, z), Vec3::new(1.3, 2.3, 2.3), m, [26, 28, 34], SMOOTH), false));
+        parts.push(weld(solid("Hub", CYL, p(x, -0.5, z), Vec3::new(1.4, 1.0, 1.0), m, WHITE, SMOOTH), false));
+    }
+    k = k.with_child(seat);
+    for b in parts {
+        k = k.with_child(b);
+    }
+    k
+}
+
+// ── Survival ─────────────────────────────────────────────────────────────────
+
+pub fn survival(dom: &mut WeakDom) {
+    let mut r = Dice(31);
+    floor(dom, [380.0, 380.0], [74, 122, 84], GRASS);
+    spawn(dom, [0.0, 0.2, 20.0], 0.0, 8.0, None);
+    let mut camp = model("Camp")
+        .with_child(pillar("Clearing", [0.0, 0.05, 0.0], 62.0, 0.3, [122, 102, 80], SMOOTH))
+        .with_child(pillar("FireBase", [0.0, 0.5, 0.0], 6.0, 0.8, [84, 86, 94], SLATE))
+        .with_child(ghost(ball("Flame", [0.0, 2.8, 0.0], 3.2, ORANGE, NEON)).with_child(lamp([255, 150, 70], 50.0, 3.2)))
+        .with_child(ghost(ball("Ember", [0.3, 4.4, 0.2], 1.7, SUN, NEON)))
+        .with_child(hidden(block("FireSign", [0.0, 6.0, 0.0], [1.0, 1.0, 1.0], WHITE, SMOOTH)).with_child(label("Campfire", 2.0)));
+    for i in 0..5 {
+        let a = i as f32 * 72.0;
+        camp = camp.with_child(solid("Log", CYL, rot(a, 0.0, 0.0) * Vec3::new(1.2, 1.4, 0.0), Vec3::new(4.2, 0.9, 0.9), rot(a, 0.0, 32.0), BARK, WOOD));
+        let q = rot(a + 20.0, 0.0, 0.0) * Vec3::new(11.0, 0.9, 0.0);
+        if i != 3 {
+            camp = camp.with_child(solid("Bench", CYL, q, Vec3::new(7.0, 1.8, 1.8), rot(a + 110.0, 0.0, 0.0), [136, 98, 70], WOOD));
+        }
+    }
+    for (x, z, yaw, c) in [(-19.0f32, -9.0f32, 60.0f32, CORAL), (18.0, -12.0, -52.0, COBALT), (-2.0, -23.0, 4.0, SUN)] {
+        let m = rot(yaw, 0.0, 0.0);
+        let at = |v: [f32; 3]| Vec3::new(x, 0.0, z) + m * Vec3::from(v);
+        for k in [-1.0f32, 1.0] {
+            camp = camp.with_child(solid("Tent", BLOCK, at([k * 2.6, 3.4, 0.0]), Vec3::new(0.4, 8.6, 11.0), m * rot(0.0, 0.0, k * 38.0), c, SMOOTH));
+        }
+        camp = camp
+            .with_child(solid("TentBack", WEDGE, at([0.0, 3.0, -5.0]), Vec3::new(0.3, 6.0, 5.0), m * rot(90.0, 0.0, 0.0), c, SMOOTH))
+            .with_child(solid("Bedroll", BLOCK, at([0.0, 0.5, 0.0]), Vec3::new(4.0, 0.6, 8.0), m, WHITE, SMOOTH))
+            .with_child(ghost(ball("Lantern", at([0.0, 4.6, 3.0]).into(), 0.9, SUN, NEON)).with_child(lamp([255, 196, 110], 18.0, 1.6)));
+    }
+    for (x, z) in [(13.0f32, 12.0f32), (15.5, 10.0), (14.4, 11.2)] {
+        let y = if x == 14.4 { 4.6 } else { 1.6 };
+        camp = camp.with_child(turned("Crate", [x, y, z], [3.0, 3.0, 3.0], x * 9.0, [164, 122, 82], PLANKS));
+    }
+    let mut trees = InstanceBuilder::new("Folder").with_name("Trees");
+    let mut wild = model("Forest");
+    for i in 0..86 {
+        let a = i as f32 * 2.399;
+        let d = 40.0 + (i as f32 / 86.0).sqrt() * 118.0;
+        let p = [a.sin() * d, 0.0, a.cos() * d];
+        // Keep a gap towards the camera so the camp can be seen.
+        if p[2] > 20.0 && p[0].abs() < 26.0 {
+            continue;
+        }
+        if i % 9 == 4 {
+            let sz = r.range(5.0, 11.0);
+            wild = wild.with_child(rock(&mut r, p, sz));
+        } else {
+            let k = r.range(1.4, 2.5);
+            trees = trees.with_child(tree(&mut r, p, k, true));
+        }
+    }
+    for b in [camp, trees, wild] {
+        put(dom, b);
+    }
+    server(
+        dom,
+        code(
+            "Script",
+            "Survival",
+            include_str!("luau/survival.luau"),
+            &[("DayLength", n(60.0)), ("NightLength", n(45.0)), ("StartFuel", n(60.0)), ("FuelPerWood", n(12.0)), ("WoodPerTree", n(3.0)), ("SlimeSpeed", n(11.0)), ("SlimeDamage", n(12.0)), ("SlimeHealth", n(60.0))],
+        ),
+    );
+    let pack = service(dom, "StarterPack");
+    dom.insert(pack, sword());
+    mood(dom, Mood { time: "18:12:00", latitude: 24.0, ambient: [70, 78, 116], sun: 1.6, haze: [150, 128, 150], density: 0.36 });
+    camera(dom, [4.0, 13.0, 44.0], [-1.0, 4.0, -4.0]);
+}
+
+fn sword() -> InstanceBuilder {
+    let part = |name: &str, y: f32, size: [f32; 3], c: Rgb, mat: u32| {
+        block(name, [0.0, 10.0 + y, 0.0], size, c, mat).with_property("Anchored", false).with_property("CanCollide", false).with_property("Massless", true)
+    };
+    let handle = part("Handle", 0.0, [0.4, 1.4, 0.4], BARK, WOOD);
+    let hr = handle.referent();
+    let mut tool = attrs(
+        InstanceBuilder::new("Tool")
+            .with_name("Sword")
+            .with_property("ToolTip", "Tap to swing".to_string())
+            .with_property("Grip", CFrame::new(Vector3::new(0.0, -0.3, 0.0), Matrix3::identity())),
+        &[("Damage", n(30.0)), ("Reach", n(11.0)), ("Cooldown", n(0.45))],
+    )
+    .with_child(handle);
+    for b in [part("Guard", 0.8, [1.5, 0.3, 0.5], SUN, SMOOTH), part("Blade", 2.9, [0.5, 4.0, 0.16], [214, 226, 240], METAL)] {
+        let joint = InstanceBuilder::new("WeldConstraint").with_property("Part0", Variant::Ref(hr)).with_property("Part1", Variant::Ref(b.referent()));
+        tool = tool.with_child(b.with_child(joint));
+    }
+    tool.with_child(code("Script", "SwordScript", include_str!("luau/sword.luau"), &[]))
+}
+
+// ── Parkour ──────────────────────────────────────────────────────────────────
+
+pub fn parkour(dom: &mut WeakDom) {
+    let mut r = Dice(9);
+    floor(dom, [640.0, 640.0], [52, 56, 74], CONCRETE);
+    let mut city = model("City");
+    // The run: rooftops in order (x, z, width, depth, roof height).
+    let run: [([f32; 5], Rgb); 9] = [
+        ([0.0, 0.0, 34.0, 30.0, 60.0], [226, 150, 116]),
+        ([4.0, -44.0, 26.0, 24.0, 62.0], [92, 118, 176]),
+        ([36.0, -60.0, 24.0, 24.0, 67.0], [236, 196, 140]),
+        ([70.0, -48.0, 22.0, 26.0, 72.0], [204, 112, 112]),
+        ([84.0, -86.0, 26.0, 24.0, 70.0], [120, 146, 196]),
+        ([52.0, -106.0, 22.0, 22.0, 76.0], [230, 170, 122]),
+        ([18.0, -112.0, 26.0, 24.0, 82.0], [104, 128, 182]),
+        ([-14.0, -92.0, 20.0, 22.0, 88.0], [214, 126, 118]),
+        ([-46.0, -104.0, 34.0, 32.0, 94.0], [240, 204, 150]),
+    ];
+    let mut route = model("Route");
+    let edge: Rgb = ORANGE;
+    for (i, ([x, z, w, d, h], c)) in run.into_iter().enumerate() {
+        city = city.with_child(tower(&mut r, [x, z], [w, d], h, c));
+        // Bright edges mark where to go next.
+        route = route
+            .with_child(block("Edge", [x, h + 0.55, z - d * 0.5 + 0.6], [w, 0.5, 1.2], edge, NEON))
+            .with_child(block("Edge", [x, h + 0.55, z + d * 0.5 - 0.6], [w, 0.5, 1.2], edge, NEON));
+        if i > 0 {
+            route = route.with_child(
+                block(&format!("Checkpoint{i}"), [x, h + 0.6, z], [7.0, 0.4, 7.0], MINT, NEON).with_child(with_behavior("checkpoint", &[("Stage", Value::Num(i as f64))])),
+            );
+        }
+    }
+    let top = 60.0;
+    spawn(dom, [0.0, top + 0.6, 6.0], 0.0, 8.0, Some(WHITE));
+    route = route
+        .with_child(block("StartLine", [0.0, top + 0.75, -6.0], [16.0, 0.2, 1.6], WHITE, NEON).with_property("CanCollide", false).with_child(with_behavior("timer", &[])).with_child(label("GO", 5.0)))
+        // Planks, walls to kick off, a zip pad and a crane to cross.
+        .with_child(block("Plank", [2.0, 61.6, -24.0], [4.0, 0.6, 18.0], [186, 138, 92], PLANKS))
+        .with_child(block("Vault", [4.0, 64.0, -44.0], [16.0, 3.0, 2.0], [188, 194, 208], SMOOTH))
+        .with_child(block("WallA", [21.0, 71.0, -58.0], [1.6, 18.0, 14.0], CORAL, SMOOTH))
+        .with_child(block("Sign", [53.0, 73.0, -62.0], [14.0, 1.0, 5.0], COBALT, SMOOTH))
+        .with_child(block("ZipPad", [70.0, 72.7, -54.0], [6.0, 0.4, 6.0], SKY, NEON).with_child(with_behavior("speed_boost", &[("WalkSpeed", Value::Num(46.0)), ("Duration", Value::Num(3.0))])).with_child(label("SPRINT", 3.5)))
+        .with_child(block("Crane", [68.0, 76.0, -98.0], [26.0, 1.4, 2.2], SUN, METAL))
+        .with_child(block("LiftA", [35.0, 78.0, -110.0], [6.0, 0.8, 6.0], WHITE, SMOOTH).with_child(with_behavior("moving_platform", &[("Axis", Value::Text("Y".into())), ("Distance", Value::Num(6.0)), ("Speed", Value::Num(4.0))])))
+        .with_child(block("StepA", [2.0, 85.0, -101.0], [4.0, 0.8, 4.0], WHITE, SMOOTH))
+        .with_child(block("LedgeA", [-26.0, 91.0, -96.0], [4.0, 0.8, 4.0], WHITE, SMOOTH));
+    route = route.with_child(
+        pillar("Helipad", [-46.0, 94.8, -104.0], 22.0, 0.6, SUN, NEON).with_child(with_behavior("win_zone", &[])).with_child(label("FINISH", 7.0)),
+    );
+    // The rest of the skyline.
+    let walls: [Rgb; 5] = [[70, 84, 128], [92, 100, 146], [132, 104, 140], [84, 110, 150], [150, 116, 128]];
+    for gx in -4..=5 {
+        for gz in -6..=2 {
+            let (x, z) = (gx as f32 * 50.0 + r.range(-8.0, 8.0), gz as f32 * 46.0 + r.range(-8.0, 8.0));
+            let near = run.iter().any(|([rx, rz, rw, rd, _], _)| (x - rx).abs() < rw * 0.5 + 21.0 && (z - rz).abs() < rd * 0.5 + 21.0);
+            // Open air in front of the camera.
+            if near || (z > 14.0 && x.abs() < 70.0) || (x < -6.0 && z > -60.0 && x > -70.0) {
+                continue;
+            }
+            let h = r.range(26.0, 58.0) + if z < -140.0 { 40.0 } else { 0.0 };
+            let (w, d) = (r.range(22.0, 32.0), r.range(22.0, 32.0));
+            let c = r.pick(&walls);
+            city = city.with_child(tower(&mut r, [x, z], [w, d], h, c));
+        }
+    }
+    let net = hidden(block("StreetNet", [0.0, 14.0, -60.0], [640.0, 2.0, 640.0], WHITE, SMOOTH)).with_child(with_behavior("damage_block", &[("InstantKill", Value::Bool(true))]));
+    for b in [city, route, net] {
+        put(dom, b);
+    }
+    let sps = service(dom, "StarterPlayerScripts");
+    dom.insert(sps, code("LocalScript", "ParkourMoves", include_str!("luau/parkour_moves.luau"), &[("DoubleJumpPower", n(58.0)), ("RunSpeed", n(24.0)), ("WallJump", Variant::Bool(true))]));
+    screen(
+        dom,
+        gui("Tip").with_child(text("TextLabel", "Tip", "Jump again in the air. Jump off walls.", [0.5, 1.0], ud(0.5, 0, 1.0, -24), ud(0.0, 330, 0.0, 34), 16.0, Some([20, 24, 40])).with_property("BackgroundTransparency", 0.35f32)),
+    );
+    mood(dom, Mood { time: "17:20:00", latitude: 18.0, ambient: [136, 116, 150], sun: 2.6, haze: [255, 184, 140], density: 0.36 });
+    camera(dom, [-34.0, 82.0, 26.0], [26.0, 60.0, -58.0]);
+}
+
+fn tower(r: &mut Dice, at: [f32; 2], size: [f32; 2], h: f32, c: Rgb) -> InstanceBuilder {
+    let [x, z] = at;
+    let [w, d] = size;
+    let mut b = model("Building")
+        .with_child(block("Walls", [x, h * 0.5, z], [w, h, d], c, SMOOTH))
+        .with_child(block("Roof", [x, h + 0.2, z], [w + 1.2, 0.6, d + 1.2], [62, 66, 82], CONCRETE));
+    let lit: [Rgb; 3] = [[255, 214, 140], [130, 160, 210], [255, 226, 170]];
+    let mut y = h - 7.0;
+    let mut row = 0;
+    while y > 8.0 && row < 5 {
+        let g = r.pick(&lit);
+        let mat = if g[0] == 255 { NEON } else { GLASS };
+        b = b
+            .with_child(block("Windows", [x, y, z], [w * 0.82, 3.6, d + 0.5], g, mat))
+            .with_child(block("Windows", [x, y, z], [w + 0.5, 3.6, d * 0.78], g, mat));
+        y -= 9.0;
+        row += 1;
+    }
+    // Rooftop clutter stays in a corner, off the running line.
+    b = b
+        .with_child(block("Vent", [x + w * 0.34, h + 1.9, z + d * 0.3], [4.0, 3.0, 4.0], [150, 156, 172], METAL))
+        .with_child(pillar("Tank", [x - w * 0.34, h + 3.2, z + d * 0.28], 4.2, 5.6, [122, 92, 80], PLANKS));
+    b
+}
+
+// ── Showcase ─────────────────────────────────────────────────────────────────
+
+pub fn showcase(dom: &mut WeakDom) {
+    let mut r = Dice(41);
+    floor(dom, [420.0, 420.0], [96, 156, 92], GRASS);
+    spawn(dom, [-26.0, 1.4, 46.0], 0.0, 8.0, None);
+    let stone: Rgb = [226, 222, 214];
+    let wood: Rgb = [170, 118, 78];
+    let glass: Rgb = [170, 214, 240];
+    let mut v = model("Villa")
+        .with_child(block("Terrace", [0.0, 0.5, 8.0], [96.0, 1.0, 76.0], stone, CONCRETE))
+        .with_child(block("Deck", [22.0, 1.15, 20.0], [44.0, 0.4, 46.0], wood, PLANKS))
+        // Pool, set into the deck.
+        .with_child(block("PoolRim", [22.0, 1.3, 20.0], [31.0, 0.6, 33.0], WHITE, SMOOTH))
+        .with_child(clear(block("Water", [22.0, 1.5, 20.0], [28.0, 0.5, 30.0], [54, 178, 226], GLASS), 0.15))
+        // Ground floor.
+        .with_child(block("LivingFloor", [-18.0, 1.2, -12.0], [50.0, 0.6, 30.0], [206, 176, 140], PLANKS))
+        .with_child(block("BackWall", [-18.0, 7.5, -26.6], [50.0, 12.0, 1.2], WHITE, SMOOTH))
+        .with_child(block("SideWall", [-42.6, 7.5, -12.0], [1.2, 12.0, 30.0], [186, 178, 168], SLATE))
+        .with_child(clear(block("FrontGlass", [-18.0, 7.5, 2.6], [48.0, 12.0, 0.4], glass, GLASS), 0.55))
+        .with_child(clear(block("RightGlass", [6.6, 7.5, -12.0], [0.4, 12.0, 29.0], glass, GLASS), 0.55))
+        .with_child(block("Slab", [-14.0, 14.2, -10.0], [66.0, 1.4, 40.0], WHITE, SMOOTH))
+        // Upper floor pushed out over the terrace.
+        .with_child(block("UpperBack", [-4.0, 20.6, -25.0], [46.0, 11.4, 1.2], wood, PLANKS))
+        .with_child(block("UpperSide", [18.4, 20.6, -11.0], [1.2, 11.4, 29.0], wood, PLANKS))
+        .with_child(block("UpperSideL", [-26.4, 20.6, -11.0], [1.2, 11.4, 29.0], WHITE, SMOOTH))
+        .with_child(clear(block("UpperGlass", [-4.0, 20.6, 1.4], [44.0, 11.4, 0.4], glass, GLASS), 0.5))
+        .with_child(block("Roof", [-4.0, 27.0, -9.0], [56.0, 1.4, 42.0], [58, 62, 74], SMOOTH))
+        .with_child(block("Rail", [-14.0, 16.8, 9.6], [64.0, 0.4, 0.4], INK, METAL))
+        .with_child(clear(block("RailGlass", [-14.0, 15.8, 9.6], [64.0, 2.0, 0.2], glass, GLASS), 0.6));
+    for x in [-38.0f32, -20.0, -2.0, 16.0] {
+        v = v.with_child(block("Column", [x, 7.5, 8.4], [1.4, 12.6, 1.4], WHITE, SMOOTH));
+    }
+    // Furniture and warm light inside.
+    v = v
+        .with_child(block("Sofa", [-26.0, 2.8, -10.0], [14.0, 2.4, 5.0], [92, 112, 150], SMOOTH))
+        .with_child(block("SofaBack", [-26.0, 4.4, -12.0], [14.0, 3.0, 1.4], [92, 112, 150], SMOOTH))
+        .with_child(block("Rug", [-24.0, 1.55, -4.0], [18.0, 0.1, 10.0], [230, 214, 190], SMOOTH))
+        .with_child(block("Counter", [-2.0, 3.4, -20.0], [12.0, 3.8, 4.0], WHITE, SMOOTH))
+        .with_child(block("Bed", [-4.0, 16.4, -16.0], [12.0, 2.6, 14.0], WHITE, SMOOTH))
+        .with_child(block("Headboard", [-4.0, 18.0, -23.0], [14.0, 5.0, 1.0], [92, 112, 150], SMOOTH));
+    let glow = |b: InstanceBuilder, range: f32| ghost(b).with_child(attrs(lamp([255, 206, 140], range, 2.0), &[("Lamp", Variant::Bool(true))]));
+    for (x, y, z, rg) in [(-26.0f32, 11.6f32, -8.0f32, 34.0f32), (-6.0, 11.6, -12.0, 30.0), (-4.0, 24.4, -10.0, 36.0)] {
+        v = v.with_child(glow(ball("Pendant", [x, y, z], 1.8, [255, 226, 176], NEON), rg));
+    }
+    for x in [2.0f32, 42.0] {
+        for z in [6.0f32, 20.0, 34.0] {
+            v = v
+                .with_child(block("LampPost", [x, 2.6, z], [0.5, 3.0, 0.5], INK, METAL))
+                .with_child(glow(block("LampHead", [x, 4.4, z], [1.0, 0.8, 1.0], [255, 226, 176], NEON), 16.0));
+        }
+    }
+    for i in 0..3 {
+        let z = 10.0 + i as f32 * 9.0;
+        v = v
+            .with_child(block("Lounger", [41.0, 2.4, z + 2.0], [7.0, 0.7, 3.2], WHITE, SMOOTH).with_property("CanCollide", false))
+            .with_child(solid("LoungerBack", BLOCK, Vec3::new(44.6, 3.6, z + 2.0), Vec3::new(3.6, 0.7, 3.2), rot(0.0, 0.0, 42.0), WHITE, SMOOTH));
+    }
+    let mut garden = model("Garden");
+    for (x, z, h) in [(-54.0f32, 30.0f32, 1.0f32), (-50.0, 8.0, 1.15), (52.0, 40.0, 1.1), (56.0, 2.0, 1.25), (30.0, -34.0, 1.3), (-58.0, -26.0, 1.2), (12.0, 52.0, 0.9)] {
+        garden = garden.with_child(palm(&mut r, [x, 0.0, z], h));
+    }
+    for i in 0..30 {
+        let (x, z) = (r.range(-190.0, 190.0), r.range(-190.0, -52.0));
+        let k = r.range(1.4, 2.6);
+        garden = garden.with_child(tree(&mut r, [x, 0.0, z], k, i % 2 == 0));
+    }
+    for i in 0..12 {
+        garden = garden.with_child(turned("Stepping", [-26.0 + (i as f32 * 0.7).sin() * 2.0, 0.2, 50.0 + i as f32 * 5.0], [6.0, 0.5, 3.4], (i * 13) as f32, stone, SLATE));
+    }
+    let dial = pillar("Sundial", [-34.0, 2.6, 34.0], 5.0, 3.2, SUN, METAL).with_child(code("Script", "TimeOfDay", include_str!("luau/showcase_lights.luau"), &[]));
+    let mut tour = InstanceBuilder::new("Folder").with_name("Tour");
+    for (i, (eye, at, secs)) in [
+        ([-70.0, 26.0, 84.0], [0.0, 8.0, 0.0], 0.0_f64),
+        ([50.0, 10.0, 66.0], [10.0, 6.0, 4.0], 6.0),
+        ([34.0, 5.0, 30.0], [-20.0, 8.0, -8.0], 5.0),
+        ([-6.0, 7.0, 16.0], [-26.0, 5.0, -14.0], 5.0),
+        ([-4.0, 22.0, 24.0], [-4.0, 20.0, -14.0], 5.0),
+        ([64.0, 44.0, 62.0], [0.0, 8.0, 0.0], 7.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (e, a): (Vec3, Vec3) = (Vec3::from(eye), Vec3::from(at));
+        tour = tour.with_child(attrs(hidden(solid(&format!("Camera{}", i + 1), BLOCK, e, Vec3::ONE, look_at(e, a), WHITE, SMOOTH)), &[("Seconds", n(secs.max(1.0)))]));
+    }
+    for b in [v, garden, dial, tour] {
+        put(dom, b);
+    }
+    screen(
+        dom,
+        gui("TourGui")
+            .with_child(text("TextButton", "TourButton", "Tour", [0.5, 1.0], ud(0.5, 0, 1.0, -28), ud(0.0, 150, 0.0, 50), 19.0, Some(COBALT)))
+            .with_child(code("LocalScript", "TourScript", include_str!("luau/showcase_tour.luau"), &[])),
+    );
+    mood(dom, Mood { time: "17:24:00", latitude: 16.0, ambient: [126, 118, 140], sun: 2.8, haze: [255, 198, 156], density: 0.3 });
+    camera(dom, [52.0, 15.0, 66.0], [-4.0, 9.0, -4.0]);
+}
+
+fn palm(r: &mut Dice, at: [f32; 3], k: f32) -> InstanceBuilder {
+    let lean = r.range(-5.0, 5.0);
+    let mut m = model("Palm");
+    let mut p = Vec3::from(at);
+    for i in 0..5 {
+        let q = p + Vec3::new(lean * 0.12 * i as f32, 4.6 * k, 0.0);
+        m = m.with_child(pillar("Trunk", ((p + q) * 0.5).into(), (1.9 - i as f32 * 0.16) * k, 4.9 * k, [156, 122, 88], WOOD));
+        p = q;
+    }
+    for i in 0..8 {
+        let a = i as f32 * 45.0 + r.range(-8.0, 8.0);
+        let shade = r.pick(&[[74, 156, 86], [92, 174, 92], [64, 140, 80]]);
+        for (reach, drop, len) in [(3.4, 0.3, 6.6), (8.4, 2.0, 5.6)] {
+            let m3 = rot(a, 0.0, 0.0);
+            let pitch = if drop < 1.0 { 8.0 } else { 36.0 };
+            m = m.with_child(ghost(solid("Frond", BLOCK, p + m3 * Vec3::new(0.0, 0.6 - drop * k, reach * k), Vec3::new(2.4 * k, 0.3, len * k), m3 * rot(0.0, pitch, 0.0), shade, SMOOTH)));
+        }
+    }
+    m
+}
+
+// ── Open World ───────────────────────────────────────────────────────────────
+
+/// Island height in studs at (x, z); below 0 is sea bed.
+fn island(x: f32, z: f32) -> f32 {
+    let d = (x * x + z * z).sqrt();
+    let coast = 1.0 - (d / (218.0 + 24.0 * (z / 61.0).sin() + 20.0 * (x / 47.0).cos())).powi(4);
+    let roll = 5.0 * (x / 39.0).sin() * (z / 47.0).cos() + 3.0 * ((x + z) / 23.0).sin();
+    let peak = |px: f32, pz: f32, h: f32, w: f32| h * (-((x - px).powi(2) + (z - pz).powi(2)) / (w * w)).exp();
+    let hills = peak(-78.0, -92.0, 92.0, 52.0) + peak(-122.0, -40.0, 46.0, 40.0) + peak(-30.0, -132.0, 40.0, 36.0) + peak(116.0, -84.0, 34.0, 44.0);
+    let lake = peak(52.0, 6.0, 26.0, 34.0);
+    (10.0 + roll + hills - lake) * coast.clamp(-1.5, 1.0) - if coast < 0.0 { 8.0 } else { 0.0 }
+}
+
+pub fn open_world(dom: &mut WeakDom) {
+    use rustudio_core::terrain::{material_index, Voxels, WATER};
+    let mut r = Dice(1234);
+    no_floor(dom);
+    let mat = |n: &str, d: u8| material_index(n).unwrap_or(d);
+    let (grass, sand, rock_m, snow, ground) = (mat("Grass", 2), mat("Sand", 6), mat("Rock", 8), mat("Snow", 10), mat("Ground", 11));
+    let mut v = Voxels::empty();
+    let mut cells = Vec::new();
+    const E: i32 = 68;
+    for cx in -E..E {
+        for cz in -E..E {
+            let (x, z) = (cx as f32 * 4.0 + 2.0, cz as f32 * 4.0 + 2.0);
+            let h = island(x, z);
+            let slope = (island(x + 4.0, z) - h).abs().max((island(x, z + 4.0) - h).abs());
+            let top = if h < 2.6 {
+                sand
+            } else if h > 74.0 {
+                snow
+            } else if slope > 4.2 || h > 56.0 {
+                rock_m
+            } else if slope > 2.9 {
+                ground
+            } else {
+                grass
+            };
+            for cy in -5..=((h.max(0.0) / 4.0) as i32 + 1) {
+                let base = cy as f32 * 4.0;
+                let fill = ((h - base) / 4.0).clamp(0.0, 1.0);
+                if fill > 0.02 {
+                    cells.push(([cx, cy, cz], if h - base > 8.0 { rock_m } else { top }, fill));
+                } else if base < 0.0 {
+                    cells.push(([cx, cy, cz], WATER, 1.0));
+                }
+            }
+        }
+    }
+    v.set_many(cells);
+    let terrain = find(dom, "Terrain");
+    set(
+        dom,
+        terrain,
+        &[("SmoothGrid", Variant::BinaryString(BinaryString::from(v.encode()))), ("WaterColor", rgb([24, 118, 168]).into()), ("WaterTransparency", 0.35f32.into()), ("WaterWaveSize", 0.12f32.into())],
+    );
+    let g = |x: f32, z: f32| island(x, z).max(0.0);
+    spawn(dom, [14.0, g(14.0, 118.0) + 0.6, 118.0], 0.0, 8.0, None);
+
+    // Village by the lake.
+    let mut village = model("Lake Village");
+    for (x, z, yaw, c) in [(6.0f32, 40.0f32, 70.0f32, [232, 214, 188]), (22.0, 66.0, 20.0, [216, 226, 236]), (62.0, 62.0, -24.0, [236, 206, 180]), (92.0, 44.0, -70.0, [222, 228, 214])] {
+        village = village.with_child(house([x, g(x, z) - 0.6, z], yaw, c));
+    }
+    village = village
+        .with_child(solid("Pier", BLOCK, Vec3::new(44.0, 2.2, 33.0), Vec3::new(5.0, 0.6, 26.0), rot(-10.0, 0.0, 0.0), [160, 118, 80], PLANKS))
+        .with_child(solid("Boat", BLOCK, Vec3::new(38.0, 1.0, 14.0), Vec3::new(4.0, 1.6, 9.0), rot(34.0, 0.0, 0.0), CORAL, SMOOTH));
+    // Watchtower, stone circle, lighthouse.
+    let (tx, tz) = (116.0f32, -84.0f32);
+    let ty = g(tx, tz);
+    let mut marks = model("Landmarks")
+        .with_child(block("TowerBase", [tx, ty + 11.0, tz], [12.0, 26.0, 12.0], [170, 170, 180], SLATE))
+        .with_child(block("TowerTop", [tx, ty + 25.0, tz], [16.0, 3.0, 16.0], [120, 120, 134], SLATE))
+        .with_child(ghost(ball("TowerFire", [tx, ty + 29.0, tz], 4.0, ORANGE, NEON)).with_child(lamp(ORANGE, 44.0, 2.4)));
+    for k in 0..8 {
+        let a = (k as f32 * 45.0).to_radians();
+        let (x, z) = (-104.0 + a.cos() * 15.0, 74.0 + a.sin() * 15.0);
+        marks = marks.with_child(solid("Stone", BLOCK, Vec3::new(x, g(x, z) + 5.0, z), Vec3::new(4.0, 12.0 + (k % 3) as f32 * 2.0, 2.6), Mat3::from_rotation_y(-a) * rot(0.0, 0.0, (k as f32 - 3.0) * 1.8), [150, 154, 164], SLATE));
+    }
+    let (lx, lz) = (148.0f32, 106.0f32);
+    let ly = g(lx, lz);
+    marks = marks
+        .with_child(pillar("LightA", [lx, ly + 9.0, lz], 11.0, 20.0, WHITE, SMOOTH))
+        .with_child(pillar("LightB", [lx, ly + 23.0, lz], 9.4, 8.0, CORAL, SMOOTH))
+        .with_child(pillar("LightC", [lx, ly + 31.0, lz], 8.2, 8.0, WHITE, SMOOTH))
+        .with_child(ghost(pillar("LightGlow", [lx, ly + 37.0, lz], 6.4, 4.0, SUN, NEON)).with_child(lamp(SUN, 60.0, 2.0)))
+        .with_child(pillar("LightRoof", [lx, ly + 40.0, lz], 8.6, 2.0, INK, SMOOTH));
+
+    let mut woods = model("Woods");
+    let mut placed = 0;
+    for _ in 0..900 {
+        if placed >= 120 {
+            break;
+        }
+        let (x, z) = (r.range(-205.0, 205.0), r.range(-205.0, 205.0));
+        let h = island(x, z);
+        let steep = (island(x + 4.0, z) - h).abs().max((island(x, z + 4.0) - h).abs());
+        let clear_spot = [(6.0, 40.0), (22.0, 66.0), (62.0, 62.0), (92.0, 44.0), (116.0, -84.0), (-104.0, 74.0), (148.0, 106.0), (14.0, 118.0)].iter().all(|&(a, b): &(f32, f32)| (x - a).hypot(z - b) > 21.0);
+        // Leave the view from the spawn beach open.
+        let view = x > -12.0 && x < 64.0 && z > 76.0;
+        if h < 5.0 || h > 52.0 || steep > 2.6 || !clear_spot || view {
+            continue;
+        }
+        placed += 1;
+        let k = r.range(1.2, 2.2);
+        woods = woods.with_child(tree(&mut r, [x, h - 0.8, z], k, h > 16.0 || x < -40.0));
+    }
+    let mut places = InstanceBuilder::new("Folder").with_name("Places");
+    let mut relics = InstanceBuilder::new("Folder").with_name("Relics");
+    for (name, x, z, rad, dx, dz) in [
+        ("Lake Village", 44.0f32, 54.0f32, 44.0, 2.0f32, 4.0f32),
+        ("Old Watchtower", 116.0, -84.0, 34.0, 13.0, 0.0),
+        ("Stone Circle", -104.0, 74.0, 28.0, 0.0, 0.0),
+        ("Lighthouse Point", 148.0, 106.0, 32.0, -12.0, 0.0),
+        ("Snow Peak", -78.0, -92.0, 40.0, 0.0, 0.0),
+    ] {
+        places = places.with_child(attrs(hidden(block(name, [x, g(x, z) + 6.0, z], [2.0, 2.0, 2.0], WHITE, SMOOTH)), &[("Radius", n(rad))]));
+        let (px, pz) = (x + dx, z + dz);
+        relics = relics.with_child(
+            solid(&format!("Relic of {name}"), BLOCK, Vec3::new(px, g(px, pz) + 5.0, pz), Vec3::new(2.4, 2.4, 2.4), rot(0.0, 45.0, 35.0), [120, 240, 255], NEON)
+                .with_property("CanCollide", false)
+                .with_child(lamp(SKY, 22.0, 2.0)),
+        );
+    }
+    for b in [village, marks, woods, places, relics] {
+        put(dom, b);
+    }
+    server(dom, code("Script", "OpenWorld", include_str!("luau/open_world.luau"), &[("HoursPerSecond", n(0.03))]));
+    notice_gui(dom);
+    mood(dom, Mood { time: "15:40:00", latitude: 30.0, ambient: [128, 138, 160], sun: 3.0, haze: [188, 214, 240], density: 0.3 });
+    camera(dom, [66.0, 44.0, 146.0], [-14.0, 24.0, -20.0]);
+}
+
+fn house(at: [f32; 3], yaw: f32, c: Rgb) -> InstanceBuilder {
+    let m = rot(yaw, 0.0, 0.0);
+    let o = Vec3::from(at);
+    let p = |x: f32, y: f32, z: f32| o + m * Vec3::new(x, y, z);
+    let roof: Rgb = [176, 84, 72];
+    model("House")
+        .with_child(solid("Base", BLOCK, p(0.0, 0.6, 0.0), Vec3::new(17.0, 2.4, 13.0), m, [140, 140, 150], SLATE))
+        .with_child(solid("Walls", BLOCK, p(0.0, 5.8, 0.0), Vec3::new(15.6, 8.4, 11.6), m, c, SMOOTH))
+        .with_child(solid("RoofA", WEDGE, p(0.0, 12.8, -3.5), Vec3::new(18.0, 6.4, 7.0), m, roof, SMOOTH))
+        .with_child(solid("RoofB", WEDGE, p(0.0, 12.8, 3.5), Vec3::new(18.0, 6.4, 7.0), m * rot(180.0, 0.0, 0.0), roof, SMOOTH))
+        .with_child(solid("Door", BLOCK, p(0.0, 4.4, 5.9), Vec3::new(3.0, 5.6, 0.4), m, BARK, WOOD))
+        .with_child(solid("WindowL", BLOCK, p(-5.0, 6.4, 5.9), Vec3::new(2.8, 2.8, 0.4), m, [255, 226, 160], NEON))
+        .with_child(solid("WindowR", BLOCK, p(5.0, 6.4, 5.9), Vec3::new(2.8, 2.8, 0.4), m, [255, 226, 160], NEON))
+        .with_child(solid("Chimney", BLOCK, p(5.4, 15.0, -3.0), Vec3::new(2.2, 6.0, 2.2), m, [140, 140, 150], SLATE))
+}
+
+// ── Clicker ──────────────────────────────────────────────────────────────────
+
+fn shard(name: &str, at: Vec3, d: f32, h: f32, tilt: Mat3, c: Rgb) -> Vec<InstanceBuilder> {
+    // Two boxes turned 45 degrees read as an eight-sided gem.
+    (0..2).map(|k| ghost(clear(solid(name, BLOCK, at, Vec3::new(d, h, d), tilt * rot(k as f32 * 45.0, 0.0, 0.0), c, GLASS), 0.1))).collect()
+}
+
+pub fn clicker(dom: &mut WeakDom) {
+    let mut r = Dice(8);
+    floor(dom, [360.0, 360.0], [38, 36, 66], SLATE);
+    spawn(dom, [0.0, 1.6, 34.0], 0.0, 8.0, None);
+    let mut cave = model("Cavern")
+        .with_child(pillar("Dais", [0.0, 0.6, 0.0], 62.0, 1.2, [70, 66, 110], SLATE))
+        .with_child(pillar("DaisStep", [0.0, 1.8, 0.0], 40.0, 1.2, [88, 82, 134], SLATE))
+        .with_child(pillar("Ring", [0.0, 2.45, 0.0], 32.0, 0.2, [110, 220, 255], NEON))
+        .with_child(pillar("RingIn", [0.0, 2.5, 0.0], 29.4, 0.2, [88, 82, 134], SLATE))
+        .with_child(pillar("Seat", [0.0, 3.4, 0.0], 13.0, 2.0, [54, 50, 88], SLATE))
+        .with_child(pillar("Halo", [0.0, 4.5, 0.0], 14.6, 0.5, SUN, NEON));
+    // The crystal players tap: one solid part, with a bright heart.
+    let crystal = clear(solid("Crystal", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(9.0, 9.0, 9.0), rot(0.0, 35.26, 45.0), [96, 200, 255], GLASS), 0.12).with_child(lamp([110, 210, 255], 56.0, 3.0));
+    cave = cave
+        .with_child(ghost(ball("Heart", [0.0, 14.0, 0.0], 5.4, [190, 240, 255], NEON)))
+        .with_child(ghost(clear(solid("Facet", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(8.6, 8.6, 8.6), rot(45.0, 35.26, 45.0), [150, 120, 255], GLASS), 0.35)));
+    let hues: [Rgb; 4] = [[96, 200, 255], [168, 120, 255], [96, 236, 200], [255, 130, 200]];
+    for i in 0..16 {
+        let a = i as f32 / 16.0 * std::f32::consts::TAU + 0.2;
+        if a.sin() > 0.75 {
+            continue;
+        }
+        let d = r.range(38.0, 50.0);
+        let c = hues[i % 4];
+        let base = Vec3::new(a.cos() * d, 0.0, a.sin() * d);
+        let out = Mat3::from_rotation_y(-a);
+        for k in 0..3 {
+            let h = r.range(9.0, 24.0) * if k == 0 { 1.0 } else { 0.55 };
+            let w = r.range(2.6, 4.4) * if k == 0 { 1.0 } else { 0.7 };
+            let tilt = out * rot(0.0, r.range(-16.0, 16.0) * k as f32, -10.0 - k as f32 * 14.0);
+            let at = base + out * Vec3::new(0.0, 0.0, (k as f32 - 1.0) * 5.0) + tilt * Vec3::new(0.0, h * 0.4, 0.0);
+            for b in shard("Shard", at, w, h, tilt, c) {
+                cave = cave.with_child(b);
+            }
+        }
+        if i % 2 == 0 {
+            cave = cave.with_child(ghost(ball("Glow", (base + Vec3::Y * 2.0).into(), 1.4, c, NEON)).with_child(lamp(c, 28.0, 2.4)));
+        }
+    }
+    for i in 0..20 {
+        let a = i as f32 / 20.0 * std::f32::consts::TAU;
+        if a.sin() > 0.86 {
+            continue;
+        }
+        let sz = r.range(26.0, 46.0);
+        cave = cave.with_child(rock(&mut r, [a.cos() * 82.0, 0.0, a.sin() * 82.0], sz));
+    }
+    let repl = service(dom, "ReplicatedStorage");
+    let mut remotes = InstanceBuilder::new("Folder").with_name("ClickerRemotes");
+    for name in ["Click", "Buy", "Update", "Ready"] {
+        remotes = remotes.with_child(InstanceBuilder::new("RemoteEvent").with_name(name));
+    }
+    dom.insert(repl, remotes);
+    put(dom, cave);
+    put(dom, crystal);
+    server(
+        dom,
+        code("Script", "Clicker", include_str!("luau/clicker.luau"), &[("PowerPrice", n(25.0)), ("AutoPrice", n(100.0)), ("Growth", n(1.35)), ("RebirthPrice", n(5000.0))]),
+    );
+    let shop_button = |name: &str, i: i32, c: Rgb| {
+        text("TextButton", name, name, [0.0, 0.0], ud(0.0, 0, 0.0, i * 62), ud(1.0, 0, 0.0, 54), 14.0, Some(c)).with_property("TextWrapped", true)
+    };
+    let shop = InstanceBuilder::new("Frame")
+        .with_name("Shop")
+        .with_property("AnchorPoint", rbx_dom_weak::types::Vector2::new(1.0, 0.5))
+        .with_property("Position", ud(1.0, -16, 0.5, 0))
+        .with_property("Size", ud(0.0, 136, 0.0, 180))
+        .with_property("BackgroundTransparency", 1.0f32)
+        .with_child(shop_button("Power", 0, COBALT))
+        .with_child(shop_button("Auto", 1, [28, 150, 110]))
+        .with_child(shop_button("Rebirth", 2, [128, 78, 214]));
+    let tap = text("TextButton", "Tap", "TAP", [0.5, 1.0], ud(0.5, 0, 1.0, -30), ud(0.0, 118, 0.0, 118), 28.0, None)
+        .with_property("BackgroundTransparency", 0.0f32)
+        .with_property("BackgroundColor3", rgb(COBALT))
+        .with_child(InstanceBuilder::new("UICorner").with_property("CornerRadius", UDim::new(1.0, 0)))
+        .with_child(
+            InstanceBuilder::new("UIGradient")
+                .with_property("Rotation", 90.0f32)
+                .with_property(
+                    "Color",
+                    ColorSequence {
+                        keypoints: vec![rbx_dom_weak::types::ColorSequenceKeypoint::new(0.0, rgb([255, 255, 255])), rbx_dom_weak::types::ColorSequenceKeypoint::new(1.0, rgb([190, 200, 255]))],
+                    },
+                ),
+        );
+    screen(
+        dom,
+        gui("ClickerGui")
+            .with_child(text("TextLabel", "Gems", "0 gems", [0.5, 0.0], ud(0.5, 0, 0.09, 0), ud(0.8, 0, 0.0, 48), 40.0, None))
+            .with_child(text("TextLabel", "Rate", "", [0.5, 0.0], ud(0.5, 0, 0.09, 46), ud(0.9, 0, 0.0, 24), 16.0, None))
+            .with_child(tap)
+            .with_child(shop)
+            .with_child(code("LocalScript", "ClickerHud", include_str!("luau/clicker_hud.luau"), &[])),
+    );
+    mood(dom, Mood { time: "20:30:00", latitude: 20.0, ambient: [96, 88, 150], sun: 1.2, haze: [90, 80, 150], density: 0.3 });
+    camera(dom, [18.0, 15.0, 44.0], [0.0, 10.0, 0.0]);
+}
+
+// ── Collect & Upgrade ────────────────────────────────────────────────────────
+
+pub fn collect(dom: &mut WeakDom) {
+    let mut r = Dice(3);
+    floor(dom, [260.0, 420.0], [96, 168, 214], SMOOTH);
+    spawn(dom, [0.0, 1.2, 52.0], 0.0, 8.0, Some(WHITE));
+    let mut zones = InstanceBuilder::new("Folder").with_name("Zones");
+    let looks: [(&str, Rgb, u32, Rgb, f64, f64); 3] = [
+        ("Meadow", [128, 206, 116], GRASS, [80, 200, 255], 1.0, 0.0),
+        ("Desert", [238, 208, 146], SAND, [255, 120, 90], 5.0, 150.0),
+        ("Glacier", [216, 236, 250], SMOOTH, [170, 110, 255], 25.0, 1200.0),
+    ];
+    for (i, (name, ground, mat, gem, value, cost)) in looks.into_iter().enumerate() {
+        let cz = -10.0 - i as f32 * 82.0;
+        let mut set = model("Scenery").with_child(block("Ground", [0.0, 0.5, cz], [110.0, 1.0, 78.0], ground, mat)).with_child(block("Edge", [0.0, 0.0, cz], [114.0, 1.0, 82.0], [ground[0] / 5 * 4, ground[1] / 5 * 4, ground[2] / 5 * 4], SMOOTH));
+        for k in 0..18 {
+            let side = if k % 2 == 0 { -1.0 } else { 1.0 };
+            let p = [side * r.range(40.0, 52.0), 1.0, cz + r.range(-34.0, 34.0)];
+            let sz = r.range(1.0, 1.6);
+            set = match i {
+                0 => set.with_child(tree(&mut r, p, sz, false)),
+                1 if k % 3 == 0 => set.with_child(rock(&mut r, p, 6.0 * sz)),
+                1 => set
+                    .with_child(pillar("Cactus", [p[0], 1.0 + 4.0 * sz, p[2]], 2.0, 8.0 * sz, [86, 156, 92], SMOOTH))
+                    .with_child(pillar("CactusArm", [p[0] + 1.8, 1.0 + 5.0 * sz, p[2]], 1.2, 4.0, [86, 156, 92], SMOOTH)),
+                _ => {
+                    let h = r.range(6.0, 14.0);
+                    let tilt = rot(r.range(0.0, 90.0), 0.0, r.range(-14.0, 14.0));
+                    let mut s2 = set;
+                    for b in shard("Ice", Vec3::new(p[0], 1.0 + h * 0.4, p[2]), 3.6, h, tilt, [150, 216, 255]) {
+                        s2 = s2.with_child(b);
+                    }
+                    s2
+                }
+            };
+        }
+        let mut gems = InstanceBuilder::new("Folder").with_name("Gems");
+        for gx in 0..6 {
+            for gz in 0..5 {
+                let (x, z) = (-30.0 + gx as f32 * 12.0 + r.range(-2.5, 2.5), cz - 26.0 + gz as f32 * 12.0 + r.range(-2.5, 2.5));
+                gems = gems.with_child(solid("Gem", BLOCK, Vec3::new(x, 3.2, z), Vec3::splat(1.9), rot(0.0, 35.26, 45.0), gem, NEON).with_property("CanCollide", false));
+            }
+        }
+        let mut zone = attrs(InstanceBuilder::new("Folder").with_name(name), &[("GemValue", n(value)), ("UnlockCost", n(cost))]).with_child(set).with_child(gems);
+        if i > 0 {
+            let z = cz + 41.0;
+            zone = zone
+                .with_child(clear(block("Gate", [0.0, 8.0, z], [22.0, 14.0, 1.2], gem, NEON), 0.35).with_child(label(&format!("{name}\n${cost}"), 0.0)))
+                .with_child(block("GatePostL", [-13.0, 9.0, z], [4.0, 18.0, 4.0], WHITE, SMOOTH))
+                .with_child(block("GatePostR", [13.0, 9.0, z], [4.0, 18.0, 4.0], WHITE, SMOOTH))
+                .with_child(block("GateTop", [0.0, 17.4, z], [30.0, 3.0, 4.4], gem, SMOOTH))
+                .with_child(block("WallL", [-35.0, 6.0, z], [40.0, 12.0, 2.0], WHITE, SMOOTH))
+                .with_child(block("WallR", [35.0, 6.0, z], [40.0, 12.0, 2.0], WHITE, SMOOTH));
+        }
+        zones = zones.with_child(zone);
+    }
+    let mut shop = InstanceBuilder::new("Folder").with_name("Shop").with_child(block("Plaza", [0.0, 0.5, 54.0], [110.0, 1.0, 44.0], [226, 230, 238], CONCRETE));
+    for (name, x, c, words) in [("Sell", 0.0f32, SUN, "SELL"), ("Backpack", -26.0, COBALT, "Backpack +10\n$25"), ("Gloves", 26.0, [44, 200, 128], "Better gloves\n$60")] {
+        let z = 38.0;
+        shop = shop.with_child(pillar(name, [x, 1.2, z], 11.0, 0.4, c, NEON).with_child(label(words, 6.0)));
+        if name != "Sell" {
+            for px in [-6.4f32, 6.4] {
+                shop = shop.with_child(block("StallPost", [x + px, 6.0, z + 7.0], [0.9, 10.0, 0.9], WHITE, SMOOTH));
+            }
+            for k in 0..5 {
+                shop = shop.with_child(solid("Awning", BLOCK, Vec3::new(x - 5.6 + k as f32 * 2.8, 11.4, z + 5.0), Vec3::new(2.8, 0.4, 7.0), rot(0.0, 14.0, 0.0), if k % 2 == 0 { c } else { WHITE }, SMOOTH));
+            }
+            shop = shop.with_child(block("Counter", [x, 2.8, z + 8.0], [13.0, 3.6, 2.4], [170, 122, 84], PLANKS));
+        }
+    }
+    put(dom, zones);
+    put(dom, shop);
+    server(
+        dom,
+        code(
+            "Script",
+            "CollectAndUpgrade",
+            include_str!("luau/collect.luau"),
+            &[("StartBackpack", n(10.0)), ("BackpackStep", n(10.0)), ("BackpackCost", n(25.0)), ("GlovesCost", n(60.0)), ("GemRespawn", n(7.0))],
+        ),
+    );
+    mood(dom, DAY);
+    camera(dom, [34.0, 34.0, 76.0], [-2.0, 2.0, -24.0]);
+}
+
+// ── Grow a Character ─────────────────────────────────────────────────────────
+
+pub fn grow(dom: &mut WeakDom) {
+    let mut r = Dice(2024);
+    floor(dom, [420.0, 420.0], [255, 206, 216], SMOOTH);
+    spawn(dom, [0.0, 0.9, 26.0], 0.0, 8.0, None);
+    let mut land = model("Candyland").with_child(pillar("Arena", [0.0, 0.2, 0.0], 250.0, 0.8, [255, 240, 224], SMOOTH)).with_child(pillar("Centre", [0.0, 0.55, 0.0], 40.0, 0.3, [255, 176, 196], SMOOTH));
+    for i in 0..44 {
+        let a = i as f32 / 44.0 * std::f32::consts::TAU;
+        let c = [CORAL, WHITE, SKY, WHITE][i % 4];
+        land = land.with_child(solid("Rim", BLOCK, Vec3::new(a.sin() * 125.0, 3.0, a.cos() * 125.0), Vec3::new(18.4, 6.0, 4.0), Mat3::from_rotation_y(a), c, SMOOTH));
+    }
+    for i in 0..9 {
+        // Candy canes.
+        let a = i as f32 * 0.698 + 0.35;
+        let (x, z) = (a.sin() * 96.0, a.cos() * 96.0);
+        for k in 0..8 {
+            land = land.with_child(pillar("Cane", [x, 2.0 + k as f32 * 3.0, z], 3.0, 3.0, if k % 2 == 0 { [240, 70, 90] } else { WHITE }, SMOOTH));
+        }
+        for k in 0..7 {
+            let t = k as f32 / 6.0 * std::f32::consts::PI;
+            land = land.with_child(ball("CaneHook", [x + 4.0 - t.cos() * 4.0, 25.0 + t.sin() * 4.2, z], 3.1, if k % 2 == 0 { WHITE } else { [240, 70, 90] }, SMOOTH));
+        }
+    }
+    for (x, z, c, k) in [(-52.0f32, -44.0f32, PLUM, 1.5f32), (58.0, -40.0, MINT, 1.7), (8.0, -84.0, CORAL, 2.0), (-76.0, 14.0, SUN, 1.3), (80.0, 26.0, SKY, 1.3)] {
+        // Lollipops.
+        land = land
+            .with_child(pillar("Stick", [x, 9.0 * k, z], 1.2 * k, 18.0 * k, WHITE, SMOOTH))
+            .with_child(solid("Lolly", CYL, Vec3::new(x, 20.0 * k, z), Vec3::new(2.6 * k, 14.0 * k, 14.0 * k), rot(90.0, 0.0, 0.0), c, SMOOTH))
+            .with_child(solid("Swirl", CYL, Vec3::new(x, 20.0 * k, z), Vec3::new(3.0 * k, 9.4 * k, 9.4 * k), rot(90.0, 0.0, 0.0), WHITE, SMOOTH))
+            .with_child(solid("Middle", CYL, Vec3::new(x, 20.0 * k, z), Vec3::new(3.4 * k, 5.0 * k, 5.0 * k), rot(90.0, 0.0, 0.0), c, SMOOTH));
+    }
+    for (x, z, s0, c) in [(-26.0f32, -20.0f32, 11.0f32, [255, 120, 160]), (30.0, -10.0, 9.0, [130, 220, 170]), (-46.0, 40.0, 8.0, [255, 190, 90])] {
+        // Gumdrops to hide behind.
+        land = land.with_child(ball("Gumdrop", [x, s0 * 0.35, z], s0 * 1.5, c, SMOOTH));
+    }
+    let mut food = InstanceBuilder::new("Folder").with_name("Food");
+    let hues: [Rgb; 6] = [COBALT, CORAL, SUN, MINT, PLUM, ORANGE];
+    for i in 0..110 {
+        let (a, d) = (r.range(0.0, std::f32::consts::TAU), r.f().sqrt() * 110.0);
+        let big = i % 11 == 0;
+        let size = if big { 3.6 } else { 1.8 };
+        food = food.with_child(
+            attrs(ball("Food", [a.cos() * d, 0.8 + size * 0.5 + 0.4, a.sin() * d], size, r.pick(&hues), if big { NEON } else { SMOOTH }), &[("Feeds", n(if big { 0.2 } else { 0.05 }))]).with_property("CanCollide", false),
+        );
+    }
+    put(dom, land);
+    put(dom, food);
+    server(
+        dom,
+        code("Script", "Grow", include_str!("luau/grow.luau"), &[("MaxSize", n(12.0)), ("StartSpeed", n(26.0)), ("FoodRespawn", n(5.0)), ("ArenaRadius", n(110.0))]),
+    );
+    mood(dom, Mood { time: "13:20:00", latitude: 34.0, ambient: [156, 146, 164], sun: 2.8, haze: [255, 220, 232], density: 0.24 });
+    camera(dom, [26.0, 19.0, 58.0], [-6.0, 9.0, -22.0]);
+}
+
+// ── Ready-made pieces (the Add sheet) ────────────────────────────────────────
+
+/// Something finished that can be dropped into a game: scenery, or a part
+/// that already does its job.
+pub struct Piece {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub group: PieceGroup,
+    /// Rough size, for placing it on the ground.
+    pub size: [f32; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PieceGroup {
+    Gameplay,
+    Scenery,
+}
+
+const fn piece(id: &'static str, name: &'static str, group: PieceGroup, size: [f32; 3]) -> Piece {
+    Piece { id, name, group, size }
+}
+
+pub static PIECES: [Piece; 20] = [
+    piece("coin", "Coin", PieceGroup::Gameplay, [2.5, 3.0, 2.5]),
+    piece("lava", "Lava", PieceGroup::Gameplay, [10.0, 1.0, 10.0]),
+    piece("checkpoint", "Checkpoint", PieceGroup::Gameplay, [8.0, 8.0, 8.0]),
+    piece("finish", "Finish", PieceGroup::Gameplay, [10.0, 9.0, 10.0]),
+    piece("mover", "Moving platform", PieceGroup::Gameplay, [8.0, 1.0, 8.0]),
+    piece("vanish", "Vanishing platform", PieceGroup::Gameplay, [7.0, 1.0, 7.0]),
+    piece("spinner", "Spinning bar", PieceGroup::Gameplay, [18.0, 4.0, 18.0]),
+    piece("jump-pad", "Jump pad", PieceGroup::Gameplay, [6.0, 1.0, 6.0]),
+    piece("speed-pad", "Speed pad", PieceGroup::Gameplay, [6.0, 1.0, 10.0]),
+    piece("teleporter", "Teleporters", PieceGroup::Gameplay, [26.0, 8.0, 7.0]),
+    piece("door", "Door", PieceGroup::Gameplay, [10.0, 11.0, 2.0]),
+    piece("upgrade", "Upgrade pad", PieceGroup::Gameplay, [8.0, 1.0, 8.0]),
+    piece("tree", "Tree", PieceGroup::Scenery, [9.0, 13.0, 9.0]),
+    piece("pine", "Pine tree", PieceGroup::Scenery, [10.0, 14.0, 10.0]),
+    piece("rock", "Rock", PieceGroup::Scenery, [7.0, 4.0, 6.0]),
+    piece("house", "House", PieceGroup::Scenery, [18.0, 16.0, 14.0]),
+    piece("palm", "Palm tree", PieceGroup::Scenery, [14.0, 24.0, 14.0]),
+    piece("lamp", "Street lamp", PieceGroup::Scenery, [4.0, 13.0, 4.0]),
+    piece("tent", "Tent", PieceGroup::Scenery, [10.0, 7.0, 11.0]),
+    piece("cloud", "Cloud", PieceGroup::Scenery, [18.0, 6.0, 8.0]),
+];
+
+/// Builds a piece standing on the ground at `at`.
+/// `tag` tells pairs apart (two teleporter pairs need four names).
+pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> {
+    let [x, y, z] = at;
+    // Same spot, same tree; another spot, another tree.
+    let mut r = Dice(((x * 13.0) as i32 as u32) ^ (((z * 29.0) as i32 as u32) << 7) | 1);
+    let base = |c: Rgb, d: f32| pillar("Base", [x, y + 0.4, z], d, 0.8, c, SMOOTH);
+    Some(match id {
+        "coin" => super::templates::coin("Coin", [x, y + 2.2, z]),
+        "lava" => block("Lava", [x, y + 0.4, z], [10.0, 0.8, 10.0], [255, 92, 40], NEON).with_child(with_behavior("damage_block", &[("InstantKill", Value::Bool(true))])),
+        "checkpoint" => model("Checkpoint")
+            .with_child(block("Pad", [x, y + 0.4, z], [8.0, 0.8, 8.0], MINT, SMOOTH).with_child(with_behavior("checkpoint", &[])))
+            .with_child(block("Pole", [x - 3.4, y + 4.6, z - 3.4], [0.5, 8.4, 0.5], WHITE, METAL))
+            .with_child(ghost(block("Flag", [x - 1.4, y + 7.4, z - 3.4], [3.6, 2.4, 0.3], MINT, NEON))),
+        "finish" => model("Finish")
+            .with_child(block("Zone", [x, y + 0.4, z], [10.0, 0.8, 10.0], SUN, NEON).with_child(with_behavior("win_zone", &[])))
+            .with_child(block("PostL", [x - 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
+            .with_child(block("PostR", [x + 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
+            .with_child(block("Banner", [x, y + 9.0, z], [11.7, 2.2, 0.6], COBALT, SMOOTH).with_child(label("FINISH", 0.0))),
+        "mover" => block("MovingPlatform", [x, y + 0.5, z], [8.0, 1.0, 8.0], PLUM, SMOOTH).with_child(with_behavior("moving_platform", &[])),
+        "vanish" => clear(block("VanishingPlatform", [x, y + 0.5, z], [7.0, 1.0, 7.0], ORANGE, SMOOTH), 0.2).with_child(with_behavior("disappearing_platform", &[])),
+        "spinner" => model("SpinningBar").with_child(base(INK, 5.0)).with_child(pillar("Hub", [x, y + 2.0, z], 2.4, 3.2, WHITE, SMOOTH)).with_child(
+            block("Bar", [x, y + 2.6, z], [18.0, 1.0, 1.0], CORAL, NEON)
+                .with_property("CanCollide", false)
+                .with_child(with_behavior("rotating_object", &[("Speed", Value::Num(80.0))]))
+                .with_child(with_behavior("damage_block", &[])),
+        ),
+        "jump-pad" => model("JumpPad")
+            .with_child(base([54, 62, 82], 6.4))
+            .with_child(pillar("Pad", [x, y + 0.9, z], 5.0, 0.5, SKY, NEON).with_child(with_behavior("jump_boost", &[("JumpPower", Value::Num(110.0)), ("Duration", Value::Num(3.0))]))),
+        "speed-pad" => model("SpeedPad")
+            .with_child(block("Frame", [x, y + 0.2, z], [6.6, 0.4, 10.6], [54, 62, 82], SMOOTH))
+            .with_child(block("Pad", [x, y + 0.5, z], [5.6, 0.3, 9.6], SUN, NEON).with_child(with_behavior("speed_boost", &[]))),
+        "teleporter" => {
+            let (a, b) = (format!("Teleport{tag}A"), format!("Teleport{tag}B"));
+            let mut m = model("Teleporters");
+            for (name, to, dx, c) in [(&a, &b, -9.0f32, COBALT), (&b, &a, 9.0, PLUM)] {
+                m = m
+                    .with_child(pillar("Rim", [x + dx, y + 0.3, z], 7.0, 0.6, [54, 62, 82], SMOOTH))
+                    .with_child(pillar(name, [x + dx, y + 0.7, z], 5.6, 0.4, c, NEON).with_child(with_behavior("teleporter", &[("Target", Value::Text(to.clone())), ("Cooldown", Value::Num(3.0))])))
+                    .with_child(ghost(clear(pillar("Beam", [x + dx, y + 4.0, z], 5.0, 6.4, c, NEON), 0.75)));
+            }
+            m
+        }
+        "door" => model("Doorway")
+            .with_child(block("Left", [x - 4.0, y + 5.0, z], [2.0, 10.0, 2.0], [170, 176, 190], CONCRETE))
+            .with_child(block("Right", [x + 4.0, y + 5.0, z], [2.0, 10.0, 2.0], [170, 176, 190], CONCRETE))
+            .with_child(block("Top", [x, y + 10.6, z], [10.0, 1.6, 2.0], [150, 156, 172], CONCRETE))
+            .with_child(block("Door", [x, y + 4.9, z], [6.0, 9.8, 0.7], [176, 116, 72], PLANKS).with_child(with_behavior("door", &[]))),
+        "upgrade" => pillar("UpgradePad", [x, y + 0.3, z], 8.0, 0.6, COBALT, NEON).with_child(with_behavior("upgrade_pad", &[])).with_child(label("Upgrade\n10 Coins", 4.0)),
+        "tree" => tree(&mut r, at, 1.0, false),
+        "pine" => tree(&mut r, at, 1.1, true),
+        "rock" => rock(&mut r, at, 6.0),
+        "house" => house(at, 0.0, [232, 214, 188]),
+        "palm" => palm(&mut r, at, 0.9),
+        "lamp" => model("StreetLamp")
+            .with_child(base(INK, 2.4))
+            .with_child(pillar("Post", [x, y + 6.0, z], 0.6, 11.0, INK, METAL))
+            .with_child(block("Arm", [x + 1.0, y + 11.4, z], [2.6, 0.4, 0.4], INK, METAL))
+            .with_child(ghost(ball("Bulb", [x + 2.0, y + 10.6, z], 1.5, [255, 230, 176], NEON)).with_child(lamp([255, 214, 150], 26.0, 2.0))),
+        "tent" => {
+            let mut m = model("Tent");
+            for k in [-1.0f32, 1.0] {
+                m = m.with_child(solid("Side", BLOCK, Vec3::new(x + k * 2.6, y + 3.4, z), Vec3::new(0.4, 8.6, 11.0), rot(0.0, 0.0, k * 38.0), CORAL, SMOOTH));
+            }
+            m.with_child(block("Bedroll", [x, y + 0.4, z], [4.0, 0.6, 8.0], WHITE, SMOOTH))
+        }
+        "cloud" => cloud(&mut r, [x, y + 34.0, z], 18.0),
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_piece_builds_and_gameplay_pieces_do_something() {
+        for p in &PIECES {
+            let b = build_piece(p.id, [4.0, 0.0, 9.0], 1).unwrap_or_else(|| panic!("{}", p.id));
+            let dom = WeakDom::new(InstanceBuilder::new("Folder").with_child(b));
+            assert!(dom.descendants().any(|i| doc::is_a(i.class.as_str(), "BasePart")), "{}", p.id);
+            let works = dom.descendants().any(|i| i.class == "Script");
+            assert_eq!(works, p.group == PieceGroup::Gameplay, "{}", p.id);
+        }
+        assert!(build_piece("nothing", [0.0; 3], 1).is_none());
+        // RUSH_TEMPLATE_OUT also gets each piece alone on a baseplate, for its picture.
+        if let Some(dir) = std::env::var_os("RUSH_TEMPLATE_OUT").map(std::path::PathBuf::from) {
+            for p in &PIECES {
+                let mut dom = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
+                floor(&mut dom, [2048.0, 2048.0], [214, 220, 232], SMOOTH);
+                spawn(&mut dom, [0.0, -40.0, 0.0], 0.0, 4.0, None);
+                put(&mut dom, build_piece(p.id, [0.0, 0.0, 0.0], 1).unwrap());
+                mood(&mut dom, DAY);
+                let s = Vec3::from(p.size);
+                let lift = if p.id == "cloud" { 34.0 } else { 0.0 };
+                let d = s.length().max(5.0) * 1.12;
+                camera(&mut dom, [d * 0.62, lift + s.y * 0.5 + d * 0.5, d * 0.86], [0.0, lift + s.y * 0.42, 0.0]);
+                let d = rustudio_core::doc::Document::from_template_dom(dom, p.id.into());
+                std::fs::write(dir.join(format!("piece-{}.rbxl", p.id)), d.encode_all(false).unwrap()).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn teleporters_point_at_each_other() {
+        let dom = WeakDom::new(InstanceBuilder::new("Folder").with_child(build_piece("teleporter", [0.0; 3], 1).unwrap()));
+        let names: Vec<String> = dom.descendants().filter(|i| i.name.starts_with("Teleport") && i.class == "Part").map(|i| i.name.clone()).collect();
+        assert_eq!(names.len(), 2);
+        for i in dom.descendants().filter(|i| i.class == "Script") {
+            let Some(Variant::Attributes(a)) = i.properties.get(&ustr("Attributes")) else { panic!() };
+            let to = super::super::behaviors::attr_string(a.get("Target").unwrap()).unwrap();
+            let own = &dom.get_by_ref(i.parent()).unwrap().name;
+            assert!(names.contains(&to) && &to != own);
+        }
+    }
+
+    #[test]
+    fn the_oval_closes() {
+        let (a, _) = oval(0.0);
+        let (b, _) = oval(0.999_99);
+        assert!((a - b).length() < 0.2, "{a} {b}");
+        for i in 0..200 {
+            let (p, _) = oval(i as f32 / 200.0);
+            let (q, _) = oval((i + 1) as f32 / 200.0);
+            assert!((p - q).length() < 4.0, "no jumps at {i}");
+        }
+    }
+}

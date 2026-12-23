@@ -33,6 +33,17 @@ impl StartPage {
         self.local_thumbs.remove(&path);
         let _ = std::fs::remove_file(path);
     }
+
+    /// A project was renamed or copied: its picture goes along.
+    pub(crate) fn move_file_preview(&mut self, from: &Path, to: &Path) {
+        self.copy_file_preview(from, to);
+        self.forget_file_preview(from);
+    }
+    pub(crate) fn copy_file_preview(&mut self, from: &Path, to: &Path) {
+        let (a, b) = (preview_path(from), preview_path(to));
+        self.local_thumbs.remove(&b);
+        let _ = std::fs::copy(a, b);
+    }
 }
 
 pub(super) struct FileCard {
@@ -84,6 +95,11 @@ impl FileCard {
 }
 
 impl Editor {
+    /// The saved picture of a project file, if there is one.
+    pub(crate) fn file_preview(&mut self, ctx: &egui::Context, file: &Path) -> Option<(egui::TextureId, Vec2)> {
+        self.local_thumb_sized(ctx, &preview_path(file))
+    }
+
     pub(super) fn recent_file_card(
         &mut self,
         ui: &mut egui::Ui,
@@ -134,7 +150,7 @@ impl Editor {
             && self.game.doc.path.as_deref() == Some(file)
             && self.harness.plain()
             && std::env::var_os("RUSTUDIO_NO_RECENT").is_none()
-            && self.ui.recent.iter().any(|p| p == file)
+            && (self.ui.recent.iter().any(|p| p == file) || crate::rush::library::contains(file))
         {
             self.start.preview_capture =
                 Some((PreviewTarget::Recent(file.to_owned()), self.game.doc.id, Instant::now()));

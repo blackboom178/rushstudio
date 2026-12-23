@@ -602,6 +602,46 @@ pub fn bundled_fonts() -> egui::FontDefinitions {
 
 /// Builds `FontDefinitions` with optional addon font/icon-font overrides
 /// prepended ahead of Studio's Builder Sans / Builder Mono and fallback chains.
+/// The platform's interface font in four weights. Android ships Roboto as one
+/// variable file (12 and later) or as one file per weight (before that).
+/// Elsewhere `RUSTUDIO_UI_FONT_DIR` can point at such a folder.
+fn system_ui_fonts() -> Vec<(&'static str, FontFamily, egui::FontData)> {
+    let dir = if cfg!(target_os = "android") {
+        std::path::PathBuf::from("/system/fonts")
+    } else {
+        match std::env::var_os("RUSTUDIO_UI_FONT_DIR") {
+            Some(d) => d.into(),
+            None => return Vec::new(),
+        }
+    };
+    let read = |f: &str| std::fs::read(dir.join(f)).ok().filter(|b| b.len() > 1000);
+    let Some(regular) = read("Roboto-Regular.ttf") else { return Vec::new() };
+    let name = |n: &str| FontFamily::Name(n.into());
+    let faces = [
+        ("system-ui", FontFamily::Proportional, 400.0_f32, "Roboto-Regular.ttf"),
+        ("system-ui-medium", name("medium"), 500.0, "Roboto-Medium.ttf"),
+        ("system-ui-semibold", name("semibold"), 600.0, "Roboto-Bold.ttf"),
+        ("system-ui-bold", name("bold"), 700.0, "Roboto-Bold.ttf"),
+    ];
+    let tag = egui::epaint::text::Tag::new(b"wght");
+    let axis = egui::FontData::from_owned(regular.clone()).variation_axes().into_iter().find(|a| a.tag == tag);
+    faces
+        .into_iter()
+        .filter_map(|(key, family, weight, file)| {
+            let data = match &axis {
+                Some(a) => {
+                    let mut tweak = egui::FontTweak::default();
+                    tweak.coords.push(tag, weight.clamp(a.range.min, a.range.max));
+                    egui::FontData::from_owned(regular.clone()).tweak(tweak)
+                }
+                None if weight == 400.0 => egui::FontData::from_owned(regular.clone()),
+                None => egui::FontData::from_owned(read(file)?),
+            };
+            Some((key, family, data))
+        })
+        .collect()
+}
+
 pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefinitions {
     let mut defs = bundled_fonts();
 
@@ -632,6 +672,13 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
             );
             defs.families.entry(family).or_default().insert(0, key.into());
         }
+    }
+
+    // 1b. RushStudio: the phone's own interface font leads, so text looks and
+    //     reads like the rest of the system (Builder Sans stays the fallback).
+    for (key, family, data) in system_ui_fonts() {
+        defs.font_data.insert(key.into(), Arc::new(data));
+        defs.families.entry(family).or_default().insert(0, key.into());
     }
 
     // 2. Addon Font Pack overrides prepended at index 0 so Builder Sans / Builder Mono
@@ -682,7 +729,10 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         .or_default()
         .extend(mono);
 
-    // 5. Bold and medium fall back to the full proportional chain (including fallbacks).
+    // 5. Bold, semibold and medium fall back to the full proportional chain
+    //    (including fallbacks). Semibold without a face of its own is bold.
+    let bold = defs.families.get(&FontFamily::Name("bold".into())).cloned().unwrap_or_default();
+    defs.families.entry(FontFamily::Name("semibold".into())).or_default().extend(bold);
     let prop = defs.families[&FontFamily::Proportional].clone();
     defs.families
         .entry(FontFamily::Name("bold".into()))
@@ -690,6 +740,10 @@ pub fn build_font_definitions(overrides: &FontPackOverrides) -> egui::FontDefini
         .extend(prop.clone());
     defs.families
         .entry(FontFamily::Name("medium".into()))
+        .or_default()
+        .extend(prop.clone());
+    defs.families
+        .entry(FontFamily::Name("semibold".into()))
         .or_default()
         .extend(prop);
 

@@ -2446,6 +2446,26 @@ public class RushStudioActivity extends NativeActivity {
         return false;
     }
 
+    /** The system's "Remove animations" accessibility setting. */
+    public boolean isAnimationsOff() {
+        try {
+            return android.provider.Settings.Global.getFloat(
+                    getContentResolver(),
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f) == 0.0f;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** The system font size setting (1.0 = default). */
+    public float getFontScale() {
+        try {
+            return getResources().getConfiguration().fontScale;
+        } catch (Exception ignored) {
+            return 1.0f;
+        }
+    }
+
     public boolean hasHardwareKeyboard() {
         try {
             android.content.res.Configuration cfg = getResources().getConfiguration();

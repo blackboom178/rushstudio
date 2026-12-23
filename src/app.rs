@@ -815,6 +815,7 @@ impl RustudioApp {
         crate::studio_hooks::install();
         crate::addons::apply_fonts(egui_ctx);
         theme::apply(egui_ctx);
+        crate::rush::kit::install(egui_ctx, render_state.as_ref());
         rustudio_engine::mouse_lock::note_window(wayland);
         let builtin_tools = rustudio_core::rustudio_settings::BuiltinToolChoices::from_settings();
         let initial_tool = if builtin_tools.use_roblox(rustudio_core::rustudio_settings::BuiltinTool::Draggers) {
@@ -1603,7 +1604,7 @@ impl Editor {
                 self.insert_model_file(path);
             }
         } else {
-            self.request(PendingAction::Open(Some(path)));
+            self.rush_import(path);
         }
     }
 
@@ -1989,7 +1990,9 @@ impl Editor {
             return;
         };
         match purpose {
+            Purpose::OpenPlace if cfg!(any(target_os = "android", target_os = "ios")) => self.rush_import(path),
             Purpose::OpenPlace => self.open_path(path),
+            Purpose::ExportProject(from) => self.rush_finish_export(&from, path),
             Purpose::OpenFolder => self.open_folder(path, true),
             Purpose::SaveAs => {
                 let mut target = path;
@@ -2137,6 +2140,10 @@ impl Editor {
         self.flush_clip_scene();
         if self.project.is_some() {
             return self.save_project();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.rush_save(false) {
+            return;
         }
         // A local copy of a Team Create place saves to a file.
         if self.game.doc.cloud.as_ref().is_some_and(|o| o.local_copy) {
@@ -5482,6 +5489,7 @@ impl eframe::App for RustudioApp {
                 || explorer_dragging;
             let scrolling = self.touch_scroll.process(raw, |pos| {
                 if block_scroll
+                    || crate::rush::kit::drag_claimed(ctx, pos)
                     || stick_zone.contains(pos)
                     || alt_zone.contains(pos)
                     || vm_rect.is_some_and(|r| r.contains(pos))
@@ -5528,6 +5536,7 @@ impl eframe::App for RustudioApp {
                     && (layer.is_none() || (viewport_layer.is_some() && layer == viewport_layer));
                 !on_viewport
             });
+            crate::rush::kit::set_touch_down(ctx, self.touch_scroll.pending_pos());
             if scrolling {
                 ctx.request_repaint();
             } else if self.touch_scroll.pending_hold() {
@@ -5795,6 +5804,7 @@ impl RustudioApp {
     /// to the foreground (e.g. after switching apps on iOS) to avoid a
     /// post-resume delta/FPS spike.
     pub fn on_resumed(&mut self) {
+        crate::rush::motion::refresh();
         let now = Instant::now();
         self.ed.app_suspended = false;
         let suspended_for = self.ed.app_suspended_at.take().map(|t| t.elapsed());

@@ -35,6 +35,15 @@ pub fn marker(rs: &egui_wgpu::RenderState, detail: Option<u8>, strength: u32) ->
     )
 }
 
+/// Marker for the app's own chrome (RushStudio's glass bars and buttons):
+/// like [`marker`], but not tied to the UIBlur beta feature, and always on
+/// the cheap pyramid path.
+const CHROME: u64 = 1 << 3;
+pub fn chrome_marker(rs: &egui_wgpu::RenderState, strength: u32) -> TextureId {
+    let TextureId::User(n) = marker(rs, Some(1), strength) else { unreachable!() };
+    TextureId::User(n | CHROME)
+}
+
 fn reserve(usage: &mut BackdropUsage, area: f32, screen: f32) -> bool {
     if !(area > 0.)
         || usage.count >= mech::UI_BLUR_LIMIT
@@ -207,7 +216,7 @@ fn prepare(
     let TextureId::User(n) = id else { return None };
     let tier = ((n >> 4) & 3) as usize;
     let strength = (n & 3) as usize;
-    if !beta::enabled(&beta::UI_BLUR)
+    if !(n & CHROME != 0 || beta::enabled(&beta::UI_BLUR))
         || !rect.is_positive()
         || !reserve(
             usage,

@@ -66,6 +66,11 @@ impl TouchScroll {
         self.mode == Mode::Pending
     }
 
+    /// Where that undecided finger is, for highlighting what it touches.
+    pub fn pending_pos(&self) -> Option<Pos2> {
+        (self.mode == Mode::Pending).then_some(self.pending_pos)
+    }
+
     pub fn process(&mut self, raw: &mut egui::RawInput, eligible: impl Fn(Pos2) -> bool) -> bool {
         let now = Instant::now();
         let dt = now.duration_since(self.tick).as_secs_f32().clamp(0.008, 0.1);

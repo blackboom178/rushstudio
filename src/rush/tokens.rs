@@ -1,5 +1,6 @@
 //! RushStudio design tokens: spacing, radii, type scale, touch targets and the
-//! provisional Rushverse palette, in one place.
+//! palette, in one place. Graphite neutrals carry the interface; one cobalt
+//! blue marks what can be acted on.
 //!
 //! Colors used at run time come from the active UI theme (`theme::*`), so a
 //! theme switch (RushStudio Dark / Light, or any addon theme) recolors every
@@ -11,20 +12,20 @@
 use egui::{Color32, CornerRadius, FontId, Stroke};
 use rustudio_engine::theme;
 
-/// Provisional Rushverse palette (dark).
+/// The dark palette.
 pub mod dark {
     use egui::Color32;
-    pub const BG: Color32 = Color32::from_rgb(0x0C, 0x0E, 0x14);
-    pub const SURFACE: Color32 = Color32::from_rgb(0x14, 0x17, 0x20);
-    pub const ELEVATED: Color32 = Color32::from_rgb(0x1C, 0x20, 0x2B);
-    pub const ACCENT: Color32 = Color32::from_rgb(0x79, 0x55, 0xFF);
-    pub const ACCENT_2: Color32 = Color32::from_rgb(0xA7, 0x8B, 0xFA);
-    pub const TEXT: Color32 = Color32::from_rgb(0xF5, 0xF5, 0xF7);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(0x9C, 0xA3, 0xAF);
-    pub const BORDER: Color32 = Color32::from_rgb(0x2A, 0x2E, 0x3B);
-    pub const SUCCESS: Color32 = Color32::from_rgb(0x22, 0xC5, 0x5E);
-    pub const WARNING: Color32 = Color32::from_rgb(0xF5, 0x9E, 0x0B);
-    pub const ERROR: Color32 = Color32::from_rgb(0xEF, 0x44, 0x44);
+    pub const BG: Color32 = Color32::from_rgb(0x0B, 0x0C, 0x0F);
+    pub const SURFACE: Color32 = Color32::from_rgb(0x17, 0x19, 0x1E);
+    pub const ELEVATED: Color32 = Color32::from_rgb(0x22, 0x25, 0x2C);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x2D, 0x69, 0xFF);
+    pub const ACCENT_2: Color32 = Color32::from_rgb(0x6B, 0x9B, 0xFF);
+    pub const TEXT: Color32 = Color32::from_rgb(0xF5, 0xF6, 0xF8);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(0x9B, 0xA1, 0xAC);
+    pub const BORDER: Color32 = Color32::from_rgb(0x2C, 0x30, 0x38);
+    pub const SUCCESS: Color32 = Color32::from_rgb(0x34, 0xC7, 0x7B);
+    pub const WARNING: Color32 = Color32::from_rgb(0xFF, 0xB3, 0x40);
+    pub const ERROR: Color32 = Color32::from_rgb(0xFF, 0x5A, 0x52);
 }
 
 // ── Spacing (dp) ─────────────────────────────────────────────────────────────
@@ -36,9 +37,9 @@ pub const SPACE_XL: f32 = 24.0;
 pub const SPACE_2XL: f32 = 32.0;
 
 // ── Radii ────────────────────────────────────────────────────────────────────
-pub const RADIUS_SM: u8 = 6;
-pub const RADIUS_MD: u8 = 10;
-pub const RADIUS_LG: u8 = 14;
+pub const RADIUS_SM: u8 = 8;
+pub const RADIUS_MD: u8 = 12;
+pub const RADIUS_LG: u8 = 20;
 pub const RADIUS_PILL: u8 = 255;
 
 // ── Touch targets ────────────────────────────────────────────────────────────
@@ -48,12 +49,12 @@ pub const TOUCH_MIN: f32 = 48.0;
 pub const TOUCH_COMPACT: f32 = 44.0;
 
 // ── Type scale (logical px) ──────────────────────────────────────────────────
-pub const TYPE_DISPLAY: f32 = 26.0;
-pub const TYPE_TITLE: f32 = 20.0;
-pub const TYPE_HEADING: f32 = 16.0;
-pub const TYPE_BODY: f32 = 14.0;
-pub const TYPE_LABEL: f32 = 12.5;
-pub const TYPE_CAPTION: f32 = 11.0;
+pub const TYPE_DISPLAY: f32 = 32.0;
+pub const TYPE_TITLE: f32 = 21.0;
+pub const TYPE_HEADING: f32 = 17.0;
+pub const TYPE_BODY: f32 = 15.0;
+pub const TYPE_LABEL: f32 = 13.0;
+pub const TYPE_CAPTION: f32 = 12.0;
 
 pub fn font(size: f32) -> FontId {
     FontId::proportional(size)
@@ -83,6 +84,10 @@ pub fn accent() -> Color32 {
 }
 pub fn on_accent() -> Color32 {
     theme::text_on(theme::accent())
+}
+/// Accent for text and icons on a surface (the fill accent is too dark there).
+pub fn accent_ink() -> Color32 {
+    theme::select()
 }
 /// A low-alpha accent wash for selected cards and chips.
 pub fn accent_wash() -> Color32 {
@@ -199,9 +204,12 @@ mod tests {
             assert!(contrast_ratio(dark::TEXT, s) >= 4.5);
             assert!(contrast_ratio(dark::TEXT_DIM, s) >= 4.5, "dim text on {}", hex(s));
         }
-        // White label on the accent fill: AA for large/bold UI text (3:1),
-        // which is how buttons use it.
-        assert!(contrast_ratio(Color32::WHITE, dark::ACCENT) >= 3.0);
+        // White label on the accent fill.
+        assert!(contrast_ratio(Color32::WHITE, dark::ACCENT) >= 4.5);
+        // Accent text on every surface.
+        for s in [dark::BG, dark::SURFACE, dark::ELEVATED] {
+            assert!(contrast_ratio(dark::ACCENT_2, s) >= 4.5, "accent text on {}", hex(s));
+        }
     }
 
     #[test]

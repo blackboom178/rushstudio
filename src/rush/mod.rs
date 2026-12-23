@@ -17,11 +17,15 @@ pub mod academy;
 pub mod behaviors;
 pub mod behaviors_ui;
 pub mod home;
+pub mod kit;
+pub mod library;
 pub mod mode;
+pub mod motion;
 pub mod onboarding;
 pub mod orientation;
 pub mod templates;
 pub mod tokens;
+mod worlds;
 
 use crate::app::Editor;
 
@@ -41,6 +45,11 @@ pub struct RushState {
     pub orientation: orientation::OrientationState,
     /// Cached `orientation::enabled()` (read once, updated on toggle).
     pub landscape_editor: bool,
+    pub library: library::LibraryState,
+    /// The project just deleted, while its Undo is on offer.
+    pub undo_delete: Option<library::Deleted>,
+    /// A short message on the home screens, and when it came up.
+    pub note: Option<(String, rustudio_core::time::Instant)>,
 }
 
 impl Default for RushState {
@@ -54,11 +63,19 @@ impl Default for RushState {
             behaviors_window: false,
             orientation: Default::default(),
             landscape_editor: true,
+            library: Default::default(),
+            undo_delete: None,
+            note: None,
         }
     }
 }
 
 impl Editor {
+    /// Shows a short message on the home screens.
+    pub fn rush_note(&mut self, s: impl Into<String>) {
+        self.rush.note = Some((s.into(), rustudio_core::time::Instant::now()));
+    }
+
     /// Switches Easy / Pro. Presentation only: the document is untouched.
     pub fn rush_set_mode(&mut self, m: EditorMode) {
         self.rush.mode = m;

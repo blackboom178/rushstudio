@@ -21,6 +21,8 @@ pub enum Purpose {
     OpenPlace,
     OpenFolder,
     SaveAs,
+    /// Project library > Export: the project file to copy out.
+    ExportProject(PathBuf),
     InsertModel,
     /// The selection when the dialog opened.
     SaveSelection { selection: Vec<Ref>, document: u64 },

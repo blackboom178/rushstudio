@@ -14,19 +14,31 @@ use rbx_dom_weak::{InstanceBuilder, WeakDom};
 use rustudio_core::doc::{self, Document};
 
 use super::behaviors::{self, Value, Values};
+use super::worlds;
 use crate::start_page::templates as upstream;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RushTemplate {
     Baseplate,
     Obby,
+    TowerObby,
+    Tycoon,
     Simulator,
+    Racing,
+    Survival,
+    Parkour,
+    Showcase,
+    OpenWorld,
+    Clicker,
+    Collect,
+    Grow,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Difficulty {
     Beginner,
     Intermediate,
+    Advanced,
 }
 
 impl Difficulty {
@@ -34,18 +46,84 @@ impl Difficulty {
         match self {
             Difficulty::Beginner => "Beginner",
             Difficulty::Intermediate => "Intermediate",
+            Difficulty::Advanced => "Advanced",
+        }
+    }
+}
+
+/// What a template is about, for browsing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Genre {
+    Jump,
+    Earn,
+    Action,
+    World,
+}
+
+impl Genre {
+    pub const ALL: [Genre; 4] = [Genre::Jump, Genre::Earn, Genre::Action, Genre::World];
+    pub fn label(self) -> &'static str {
+        match self {
+            Genre::Jump => "Jump",
+            Genre::Earn => "Earn",
+            Genre::Action => "Action",
+            Genre::World => "World",
         }
     }
 }
 
 impl RushTemplate {
-    pub const ALL: [RushTemplate; 3] = [RushTemplate::Baseplate, RushTemplate::Obby, RushTemplate::Simulator];
+    /// In browsing order.
+    pub const ALL: [RushTemplate; 13] = [
+        Self::TowerObby,
+        Self::Racing,
+        Self::OpenWorld,
+        Self::Tycoon,
+        Self::Survival,
+        Self::Clicker,
+        Self::Parkour,
+        Self::Grow,
+        Self::Collect,
+        Self::Showcase,
+        Self::Obby,
+        Self::Simulator,
+        Self::Baseplate,
+    ];
+
+    /// File-name id (preview images, exports).
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Baseplate => "baseplate",
+            Self::Obby => "obby",
+            Self::TowerObby => "tower-obby",
+            Self::Tycoon => "tycoon",
+            Self::Simulator => "simulator",
+            Self::Racing => "racing",
+            Self::Survival => "survival",
+            Self::Parkour => "parkour",
+            Self::Showcase => "showcase",
+            Self::OpenWorld => "open-world",
+            Self::Clicker => "clicker",
+            Self::Collect => "collect",
+            Self::Grow => "grow",
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Baseplate => "Empty Baseplate",
             Self::Obby => "Classic Obby",
+            Self::TowerObby => "Tower Obby",
+            Self::Tycoon => "Tycoon",
             Self::Simulator => "Coin Simulator",
+            Self::Racing => "Racing",
+            Self::Survival => "Survival",
+            Self::Parkour => "Parkour",
+            Self::Showcase => "Showcase",
+            Self::OpenWorld => "Open World",
+            Self::Clicker => "Clicker",
+            Self::Collect => "Collect & Upgrade",
+            Self::Grow => "Grow a Character",
         }
     }
 
@@ -53,14 +131,34 @@ impl RushTemplate {
         match self {
             Self::Baseplate => "A clean grey world and a spawn point. Build anything.",
             Self::Obby => "A finished obstacle course: jumps, lava, moving and vanishing platforms, checkpoints and a timed finish.",
+            Self::TowerObby => "Climb sixty steps around a tower. Five floors, each with its own colour, checkpoint and sweeping bar.",
+            Self::Tycoon => "Claim a plot, collect what your machines make, and buy the next one. Two plots, ready for friends.",
             Self::Simulator => "Collect coins, spend them on upgrades, collect faster. The core loop of every simulator.",
+            Self::Racing => "A full circuit with four karts to drive, gates that count laps, and best times.",
+            Self::Survival => "Chop wood by day, keep the campfire burning at night, and fight off the slimes.",
+            Self::Parkour => "Run nine rooftops at sunset with double jumps, wall jumps, checkpoints and a timer.",
+            Self::Showcase => "A villa with a pool, warm lights and a camera tour. Show off a build of your own.",
+            Self::OpenWorld => "An island of terrain with five places to discover, hidden relics, and day and night.",
+            Self::Clicker => "Tap the crystal, buy stronger taps and an auto miner, then rebirth for a bonus.",
+            Self::Collect => "Fill your backpack with gems, sell them, upgrade, and open the gates to two richer zones.",
+            Self::Grow => "Eat candy to grow. The bigger you are, the slower you run, and you can eat smaller players.",
         }
     }
 
     pub fn difficulty(self) -> Difficulty {
         match self {
-            Self::Baseplate | Self::Obby => Difficulty::Beginner,
-            Self::Simulator => Difficulty::Intermediate,
+            Self::Baseplate | Self::Obby | Self::TowerObby | Self::Showcase => Difficulty::Beginner,
+            Self::Simulator | Self::Parkour | Self::OpenWorld | Self::Clicker | Self::Collect | Self::Grow => Difficulty::Intermediate,
+            Self::Tycoon | Self::Racing | Self::Survival => Difficulty::Advanced,
+        }
+    }
+
+    pub fn genre(self) -> Genre {
+        match self {
+            Self::Obby | Self::TowerObby | Self::Parkour => Genre::Jump,
+            Self::Tycoon | Self::Simulator | Self::Clicker | Self::Collect => Genre::Earn,
+            Self::Racing | Self::Survival | Self::Grow => Genre::Action,
+            Self::Baseplate | Self::Showcase | Self::OpenWorld => Genre::World,
         }
     }
 
@@ -68,8 +166,18 @@ impl RushTemplate {
     pub fn mechanics(self) -> &'static [&'static str] {
         match self {
             Self::Baseplate => &["Spawn point"],
-            Self::Obby => &["Checkpoints", "Lava", "Moving platform", "Vanishing platforms", "Jump boost", "Coins", "Timer + Win zone"],
+            Self::Obby => &["Checkpoints", "Lava", "Moving platform", "Vanishing platforms", "Jump boost", "Coins", "Timer", "Win zone"],
+            Self::TowerObby => &["Checkpoints", "Sweeping bars", "Vanishing steps", "Coins", "Win zone"],
+            Self::Tycoon => &["Claim a plot", "Droppers", "Conveyor", "Upgrader", "Buy buttons", "Cash"],
             Self::Simulator => &["Coins", "Leaderboard", "Multiplier upgrade", "Speed upgrade", "Jump upgrade"],
+            Self::Racing => &["Drivable karts", "Lap counter", "Gates in order", "Best times"],
+            Self::Survival => &["Day and night", "Chop trees", "Campfire that heals", "Slime waves", "Sword"],
+            Self::Parkour => &["Double jump", "Wall jump", "Sprint pad", "Checkpoints", "Timer"],
+            Self::Showcase => &["Camera tour", "Time of day", "Lamps that switch on"],
+            Self::OpenWorld => &["Smooth terrain", "Places to discover", "Relics", "Day and night"],
+            Self::Clicker => &["Tap to earn", "Upgrades", "Auto miner", "Rebirth"],
+            Self::Collect => &["Backpack", "Sell pad", "Upgrades", "Locked zones"],
+            Self::Grow => &["Grow by eating", "Eat smaller players", "Size leaderboard"],
         }
     }
 
@@ -77,7 +185,17 @@ impl RushTemplate {
         match self {
             Self::Baseplate => "square-plus",
             Self::Obby => "stairs",
+            Self::TowerObby => "tower",
+            Self::Tycoon => "building-factory-2",
             Self::Simulator => "coin",
+            Self::Racing => "flag",
+            Self::Survival => "campfire",
+            Self::Parkour => "run",
+            Self::Showcase => "camera",
+            Self::OpenWorld => "mountain",
+            Self::Clicker => "diamond",
+            Self::Collect => "backpack",
+            Self::Grow => "candy",
         }
     }
 
@@ -88,6 +206,16 @@ impl RushTemplate {
             Self::Baseplate => {}
             Self::Obby => build_obby(&mut dom),
             Self::Simulator => build_simulator(&mut dom),
+            Self::TowerObby => worlds::tower_obby(&mut dom),
+            Self::Tycoon => worlds::tycoon(&mut dom),
+            Self::Racing => worlds::racing(&mut dom),
+            Self::Survival => worlds::survival(&mut dom),
+            Self::Parkour => worlds::parkour(&mut dom),
+            Self::Showcase => worlds::showcase(&mut dom),
+            Self::OpenWorld => worlds::open_world(&mut dom),
+            Self::Clicker => worlds::clicker(&mut dom),
+            Self::Collect => worlds::collect(&mut dom),
+            Self::Grow => worlds::grow(&mut dom),
         }
         let mut doc = Document::from_template_dom(dom, self.name().to_string());
         upstream::strip_template_root_metadata(&mut doc);
@@ -109,7 +237,7 @@ const GOLD: [u8; 3] = [250, 204, 21];
 const SKY: [u8; 3] = [56, 189, 248];
 const SLATE: [u8; 3] = [71, 85, 105];
 
-fn workspace(dom: &WeakDom) -> rbx_dom_weak::types::Ref {
+pub(super) fn workspace(dom: &WeakDom) -> rbx_dom_weak::types::Ref {
     let root = dom.root();
     root.children()
         .iter()
@@ -122,7 +250,7 @@ fn block(name: &str, pos: [f32; 3], size: [f32; 3], color: [u8; 3], material: u3
     doc::new_part(name, 1, Vec3::from(pos), Vec3::from(size), color).with_property("Material", Enum::from_u32(material))
 }
 
-fn coin(name: &str, pos: [f32; 3]) -> InstanceBuilder {
+pub(super) fn coin(name: &str, pos: [f32; 3]) -> InstanceBuilder {
     // A cylinder's axis is X, so a thin X size makes an upright disc.
     doc::new_part(name, 2, Vec3::from(pos), Vec3::new(0.4, 2.5, 2.5), GOLD)
         .with_property("Material", Enum::from_u32(MAT_NEON))
@@ -131,7 +259,7 @@ fn coin(name: &str, pos: [f32; 3]) -> InstanceBuilder {
 }
 
 /// The behavior's Script with some settings overridden.
-fn with_behavior(id: &str, overrides: &[(&'static str, Value)]) -> InstanceBuilder {
+pub(super) fn with_behavior(id: &str, overrides: &[(&'static str, Value)]) -> InstanceBuilder {
     let b = behaviors::by_id(id).unwrap_or_else(|| panic!("unknown behavior {id}"));
     let mut v: Values = b.defaults();
     for (k, val) in overrides {
@@ -141,7 +269,7 @@ fn with_behavior(id: &str, overrides: &[(&'static str, Value)]) -> InstanceBuild
 }
 
 /// A floating label above a part (BillboardGui + TextLabel).
-fn label(text: &str, height: f32) -> InstanceBuilder {
+pub(super) fn label(text: &str, height: f32) -> InstanceBuilder {
     InstanceBuilder::new("BillboardGui")
         .with_name("Label")
         .with_property("Size", UDim2::new(rbx_dom_weak::types::UDim::new(0.0, 220), rbx_dom_weak::types::UDim::new(0.0, 56)))
@@ -160,11 +288,11 @@ fn label(text: &str, height: f32) -> InstanceBuilder {
         )
 }
 
-fn add(dom: &mut WeakDom, parent: rbx_dom_weak::types::Ref, b: InstanceBuilder) {
+pub(super) fn add(dom: &mut WeakDom, parent: rbx_dom_weak::types::Ref, b: InstanceBuilder) {
     dom.insert(parent, b);
 }
 
-fn model(name: &str) -> InstanceBuilder {
+pub(super) fn model(name: &str) -> InstanceBuilder {
     InstanceBuilder::new("Model").with_name(name)
 }
 
@@ -312,6 +440,13 @@ mod tests {
             assert_eq!(doc.title, t.name());
             assert!(doc.dom.descendants().any(|i| i.class == "SpawnLocation"), "{t:?} has a spawn");
             assert!(!t.mechanics().is_empty());
+            // Nothing opens as an empty shell: everything but the blank
+            // baseplate is a built scene with working code in it.
+            if t != RushTemplate::Baseplate {
+                let parts = doc.dom.descendants().filter(|i| rustudio_core::doc::is_a(i.class.as_str(), "BasePart")).count();
+                assert!(parts >= 20, "{t:?} has {parts} parts");
+                assert!(doc.dom.descendants().any(|i| i.class == "Script"), "{t:?} has a script");
+            }
         }
     }
 
@@ -337,7 +472,7 @@ mod tests {
             let doc = t.build();
             let bytes = doc.encode_all(false).expect("encode");
             if let Some(dir) = &out_dir {
-                let name = format!("{:?}.rbxl", t).to_lowercase();
+                let name = format!("{}.rbxl", t.slug());
                 std::fs::write(dir.join(name), &bytes).expect("write template");
             }
             let back = Document::from_place_bytes(&bytes, "reopened".into()).expect("decode");
@@ -348,8 +483,32 @@ mod tests {
                 .descendants()
                 .filter(|i| matches!(i.properties.get(&rbx_dom_weak::ustr("Attributes")), Some(Variant::Attributes(a)) if behaviors::kind_of(a).is_some()))
                 .count();
-            assert_eq!(with_marker, scripts(&doc).len());
+            let rush = scripts(&doc).iter().filter(|(n, _)| n.starts_with("Rush_")).count();
+            assert_eq!(with_marker, rush);
         }
+    }
+
+    #[test]
+    fn template_code_is_valid_luau() {
+        for t in RushTemplate::ALL {
+            let doc = t.build();
+            for i in doc.dom.descendants().filter(|i| matches!(i.class.as_str(), "Script" | "LocalScript")) {
+                let Some(Variant::String(src)) = i.properties.get(&rbx_dom_weak::ustr("Source")) else { panic!("{} has no source", i.name) };
+                let lua = mlua::Lua::new();
+                if let Err(e) = lua.load(src.as_str()).set_name(i.name.as_str()).into_function() {
+                    panic!("{t:?} / {}: {e}", i.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn template_ids_are_unique() {
+        let mut ids: Vec<_> = RushTemplate::ALL.iter().map(|t| t.slug()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), RushTemplate::ALL.len());
+        assert!(RushTemplate::ALL.iter().all(|t| rustudio_engine::ti::has(t.icon())), "every icon exists");
     }
 
     #[test]

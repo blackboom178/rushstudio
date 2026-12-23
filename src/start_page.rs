@@ -749,7 +749,7 @@ impl Editor {
                     }
                     Ok((PreviewTarget::Recent(file), path)) => {
                         self.start.local_thumbs.remove(&path);
-                        if !self.ui.recent.contains(&file) {
+                        if !self.ui.recent.contains(&file) && !crate::rush::library::contains(&file) {
                             let _ = std::fs::remove_file(path);
                         }
                     }

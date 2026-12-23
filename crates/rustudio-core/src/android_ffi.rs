@@ -675,6 +675,16 @@ pub fn is_chromeos() -> bool {
     call_bool("isChromeOs")
 }
 
+/// The system's "Remove animations" accessibility setting.
+pub fn animations_off() -> bool {
+    call_bool("isAnimationsOff")
+}
+
+/// The system font size setting (1.0 = default; 0 when it can't be read).
+pub fn font_scale() -> f32 {
+    call_float("getFontScale")
+}
+
 /// Returns `true` when an attached physical QWERTY keyboard is currently active.
 pub fn has_hardware_keyboard() -> bool {
     if HARDWARE_KEYBOARD_CHECKED.load(Ordering::Acquire) {

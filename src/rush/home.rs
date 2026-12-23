@@ -384,5 +384,6 @@ fn paint_preview(p: &egui::Painter, r: egui::Rect, tpl: RushTemplate) {
                 slab(&p, at(fx, 0.9), w * 0.18, 3.0, 9.0, c);
             }
         }
+        _ => {}
     }
 }
