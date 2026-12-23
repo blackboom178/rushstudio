@@ -41,6 +41,8 @@ pub enum ShellSheet {
     More,
     Rename(String, Option<String>),
     Versions,
+    /// Before the first Play: Roblox's character and controls are on their way.
+    GettingReady,
 }
 
 #[derive(Default)]
@@ -53,6 +55,8 @@ pub struct ShellState {
     pub settings: bool,
     add_tab: usize,
     pieces: u32,
+    /// They chose to play without Roblox's character this session.
+    play_bare: bool,
     /// Custom layout, read once a frame.
     custom: Option<bool>,
 }
@@ -383,6 +387,11 @@ impl Editor {
         haptic(HapticKind::Double);
         if self.rush_in_library() {
             self.rush_save(true);
+        }
+        if self.harness.plain() && !self.rush.shell.play_bare && rustudio_core::default_scripts::studio_dir().is_none() {
+            rustudio_core::studio_content::spawn_background_install_if_missing();
+            self.rush.shell.show(ShellSheet::GettingReady);
+            return;
         }
         self.mobile_ui.open_drawer = None;
         self.rush.shell.paint = false;
@@ -934,7 +943,7 @@ impl Editor {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
                         for (name, n) in &mats {
-                            let words = crate::ribbon_quick::display_name(name);
+                            let words = crate::ribbon_quick::display_name(name).replace("Smooth Plastic", "Smooth");
                             let on = mat == Some(*n);
                             let resp = kit::pressable(ui, vec2(66.0, 84.0), &words, |ui, r, _| {
                                 let q = Rect::from_min_size(r.min, Vec2::splat(66.0)).shrink(2.0);
@@ -1001,6 +1010,7 @@ impl Editor {
             ShellSheet::More => (if name.is_empty() { "Untitled" } else { &name }, 0.86),
             ShellSheet::Rename(..) => ("Rename", 0.62),
             ShellSheet::Versions => ("Earlier versions", 0.70),
+            ShellSheet::GettingReady => ("Getting Play ready", 0.62),
         };
         let shown = kit::sheet(ctx, kit::Sheet { id: "shell", title, tall }, &mut open, |ui, open| {
             if sheet == ShellSheet::Add {
@@ -1015,6 +1025,7 @@ impl Editor {
                     ShellSheet::More => self.rush_sheet_more(ui, open, &mut next),
                     ShellSheet::Rename(s, e) => self.rush_sheet_rename_open(ui, s, e.as_deref(), open, &mut next),
                     ShellSheet::Versions => self.rush_sheet_versions(ui, open),
+                    ShellSheet::GettingReady => self.rush_sheet_getting_ready(ui, open),
                 }
                 ui.add_space(crate::android_bridge::safe_insets_for(ui.ctx())[3] + 24.0);
             });
@@ -1027,6 +1038,47 @@ impl Editor {
             self.rush.shell.sheet = None;
             ctx.data_mut(|d| d.remove::<bool>(Id::new("rush_more_share")));
         }
+    }
+
+    /// Waits for Roblox's character, camera and joystick, then starts Play.
+    fn rush_sheet_getting_ready(&mut self, ui: &mut Ui, open: &mut bool) {
+        use rustudio_core::studio_content::{self as content, InstallState};
+        let ctx = ui.ctx().clone();
+        let w = ui.available_width();
+        if rustudio_core::default_scripts::studio_dir().is_some() && *open {
+            *open = false;
+            self.rush_play(&ctx);
+            return;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(300));
+        let state = content::install_state();
+        let failed = matches!(state, InstallState::Failed(_));
+        kit::label(ui, "Play uses Roblox's own character, camera and joystick. RushStudio downloads them from Roblox once, about 60 MB.", t::TYPE_BODY, W::Regular, t::text_dim());
+        ui.add_space(20.0);
+        let (r, _) = ui.allocate_exact_size(vec2(w, 74.0), Sense::hover());
+        let to = if let InstallState::Working(k) = state { k.max(0.03) } else { 0.03 };
+        let k = motion::spring(&ctx, Id::new("rush_ready_bar"), to, Spring::MOVE);
+        let p = ui.painter();
+        p.rect_filled(r, t::radius(18), t::surface());
+        let word = if failed { "The download stopped. Check your internet." } else { "Downloading. Your game starts by itself." };
+        kit::text_in(p, pos2(r.left() + 18.0, r.top() + 27.0), Align2::LEFT_CENTER, word, t::TYPE_BODY, W::Semibold, if failed { t::danger() } else { t::text() }, w - 36.0);
+        let line = Rect::from_min_size(pos2(r.left() + 18.0, r.bottom() - 24.0), vec2(w - 36.0, 6.0));
+        p.rect_filled(line, t::radius(3), t::border());
+        p.rect_filled(Rect::from_min_size(line.min, vec2(line.width() * k.clamp(0.0, 1.0), 6.0)), t::radius(3), if failed { t::danger() } else { t::accent() });
+        ui.add_space(20.0);
+        if failed {
+            if kit::button(ui, w, Some("refresh"), "Try again", Kind::Primary).clicked() {
+                content::retry_now();
+            }
+            ui.add_space(12.0);
+        }
+        if kit::button(ui, w, None, "Play without them", Kind::Quiet).clicked() {
+            self.rush.shell.play_bare = true;
+            *open = false;
+            self.rush_play(&ctx);
+        }
+        ui.add_space(8.0);
+        kit::label(ui, "Without them there is no camera or joystick, so you can only watch your game run.", t::TYPE_LABEL, W::Regular, t::text_dim());
     }
 
     fn rush_add_tabs(&mut self, ui: &mut Ui) {

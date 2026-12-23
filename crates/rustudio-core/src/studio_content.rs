@@ -83,6 +83,38 @@ fn post(err: bool, t: String) {
     }
 }
 
+/// How the background download is doing, for a screen that waits on it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum InstallState {
+    #[default]
+    Idle,
+    /// Share of the packages that are in, 0..1.
+    Working(f32),
+    Failed(String),
+}
+
+static STATE: Mutex<InstallState> = Mutex::new(InstallState::Idle);
+
+pub fn install_state() -> InstallState {
+    STATE.lock().map(|s| s.clone()).unwrap_or_default()
+}
+
+/// "Try again" was pressed: don't wait out the pause between attempts.
+pub fn retry_now() {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(mut last) = BG_INSTALL_LAST_ATTEMPT.lock() {
+        *last = None;
+    }
+    spawn_background_install_if_missing();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn set_state(s: InstallState) {
+    if let Ok(mut now) = STATE.lock() {
+        *now = s;
+    }
+}
+
 /// On a normal launch with no Studio content anywhere, download it in the
 /// background and report to Output.
 #[cfg(target_arch = "wasm32")]
@@ -158,7 +190,20 @@ pub fn spawn_background_install_if_missing() {
     }
     let spawned = std::thread::Builder::new().name("studio-content".into()).spawn(|| {
         post(false, "No Roblox Studio install found: downloading Studio's built-in content (default character, player scripts, fonts, textures, sounds; about 60 MB) from Roblox's CDN…".into());
-        match install(&|_| {}) {
+        set_state(InstallState::Working(0.0));
+        let seen = std::cell::Cell::new(0usize);
+        let result = install(&|s| {
+            if s.starts_with("downloading ") || s.starts_with("resuming: ") {
+                // Shown as each package starts, so the last one isn't "done" yet.
+                set_state(InstallState::Working((seen.get() as f32 / (PACKAGES.len() + 1) as f32).min(0.98)));
+                seen.set(seen.get() + 1);
+            }
+        });
+        set_state(match &result {
+            Ok(_) => InstallState::Idle,
+            Err(e) => InstallState::Failed(e.clone()),
+        });
+        match result {
             Ok(v) => post(false, format!(
                 "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
                 install_dir().display()
