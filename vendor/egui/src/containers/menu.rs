@@ -11,16 +11,45 @@
 use crate::style::StyleModifier;
 use crate::{
     Button, Color32, Context, Frame, Id, InnerResponse, IntoAtoms, Layout, PointerButton, Popup, PopupKind,
-    PopupCloseBehavior, Response, Style, Ui, UiBuilder, UiKind, UiStack, UiStackInfo, Widget as _,
+    PopupCloseBehavior, Response, Style, TextStyle, Ui, UiBuilder, UiKind, UiStack, UiStackInfo, Widget as _,
 };
 use emath::{Align, RectAlign, Vec2, vec2};
-use epaint::Stroke;
+use epaint::{CornerRadius, Margin, Stroke};
+
+static TOUCH_MENUS: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// RushStudio patch: every menu gets finger-sized rows while this is on.
+pub fn set_touch_menus(on: bool) {
+    TOUCH_MENUS.store(on, core::sync::atomic::Ordering::Relaxed);
+}
 
 /// Apply a menu style to the [`Style`].
 ///
 /// Mainly removes the background stroke and the inactive background fill.
 pub fn menu_style(style: &mut Style) {
     style.spacing.button_padding = vec2(2.0, 0.0);
+    // RushStudio patch: rows a finger can hit.
+    if TOUCH_MENUS.load(core::sync::atomic::Ordering::Relaxed) {
+        style.spacing.button_padding = vec2(12.0, 6.0);
+        style.spacing.interact_size.y = 42.0;
+        style.spacing.item_spacing.y = 0.0;
+        style.spacing.menu_margin = Margin::same(6);
+        style.visuals.menu_corner_radius = CornerRadius::same(18);
+        for (name, font) in &mut style.text_styles {
+            if *name == TextStyle::Button || *name == TextStyle::Body {
+                font.size = 15.0;
+            }
+        }
+        for w in [
+            &mut style.visuals.widgets.inactive,
+            &mut style.visuals.widgets.hovered,
+            &mut style.visuals.widgets.active,
+            &mut style.visuals.widgets.open,
+        ] {
+            w.corner_radius = CornerRadius::same(12);
+            w.expansion = 0.0;
+        }
+    }
     style.visuals.widgets.active.bg_stroke = Stroke::NONE;
     style.visuals.widgets.open.bg_stroke = Stroke::NONE;
     style.visuals.widgets.hovered.bg_stroke = Stroke::NONE;
