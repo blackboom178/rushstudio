@@ -1506,6 +1506,13 @@ impl AssetManager {
             }
         }
 
+        if kit::touch() {
+            let w = size.x - 16.0;
+            let at = Pos2::new(r.min.x + 8.0, r.min.y + thumb_h + 9.0);
+            kit::text_in(ui.painter(), at, Align2::LEFT_CENTER, &entry.name, 13.5, kit::W::Medium, if selected { theme::selection_text() } else { t::text() }, w);
+            let sub = if entry.usages.is_empty() { entry.kind.label().to_string() } else { format!("{} in {}", entry.kind.label(), if entry.usages.len() == 1 { "1 place".into() } else { format!("{} places", entry.usages.len()) }) };
+            kit::text_in(ui.painter(), at + Vec2::new(0.0, 20.0), Align2::LEFT_CENTER, &sub, 12.0, kit::W::Regular, t::text_dim(), w);
+        } else {
         // Asset name + subtle type/usage subtitle.
         let text_r = Rect::from_min_max(Pos2::new(r.min.x + 6.0, r.min.y + thumb_h), r.max - Vec2::new(6.0, 4.0));
         ui.painter().with_clip_rect(text_r).text(
@@ -1529,6 +1536,7 @@ impl AssetManager {
             FontId::proportional(px(10.0, 12.0)),
             theme::text_dim(),
         );
+        }
 
         // Selection, double-click, drag-and-drop.
         if !clicked_audio && resp.clicked() {

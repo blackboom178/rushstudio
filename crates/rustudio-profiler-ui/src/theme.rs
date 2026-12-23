@@ -341,9 +341,9 @@ pub fn seg(ui: &mut Ui, options: &[&str], on: usize) -> Option<usize> {
 
 /// The mockup's search box (deep fill, magnifier glyph, placeholder).
 pub fn search(ui: &mut Ui, text_buf: &mut String, hint: &str, width: f32) -> Response {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, px(24.0, 36.0)), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, if ui.available_height() < 24.0 { 20.0 } else { px(24.0, 36.0) }), Sense::hover());
     if touch() {
-        ui.painter().rect_filled(rect, 12.0, panel2());
+        ui.painter().rect_filled(rect, (rect.height() * 0.34).min(12.0), panel2());
     } else {
         ui.painter().rect(rect, CornerRadius::same(3), deep(), Stroke::new(1.0, line()), StrokeKind::Inside);
     }

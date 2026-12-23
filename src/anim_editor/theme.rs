@@ -324,7 +324,7 @@ impl AceTheme {
         Self {
             is_dark: false,
 
-            background: ui::panel(),
+            background: if crate::rush::kit::touch() { rustudio_engine::theme::bg() } else { ui::panel() },
             border,
             text: main_text,
             dimmed_text: dimmed,

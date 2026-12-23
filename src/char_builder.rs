@@ -976,7 +976,7 @@ impl Editor {
         } else {
             format!("Inserted {what} as \"{name}\"")
         });
-        self.chars.status = Some((false, format!("Inserted {what} · Ctrl+Z undoes")));
+        self.chars.status = Some((false, if kit::touch() { format!("Added {what}") } else { format!("Inserted {what} · Ctrl+Z undoes") }));
         self.chars.recent.retain(|p| p != pick);
         self.chars.recent.insert(0, pick.clone());
         self.chars.recent.truncate(6);
