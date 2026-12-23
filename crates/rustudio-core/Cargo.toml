@@ -16,6 +16,7 @@ rbx_dom_weak = "4"
 rbx_binary = "3"
 # DataModelPatch.rbxm's compressed chunks (core_scripts.rs; rbx_binary's own)
 zstd = "0.13"
+memchr = "2"
 lz4_flex = "0.13"
 rbx_xml = "3"
 rbx_reflection_database = "3"
@@ -50,6 +51,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [target.'cfg(target_os = "android")'.dependencies]
 jni-sys = "0.3"
 android_log-sys = "0.3"
+base64 = "0.23"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-time = "1"
