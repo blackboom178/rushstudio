@@ -19,7 +19,9 @@
   Clips, AI helper, Controller, Profiler and Behaviors, and the account window.
 - **Nothing is drawn while nothing changes.** The hidden welcome pages asked for
   a new frame on every frame, an unused light grid counted as out of date for
-  ever, and the resting desktop tools ticked ten times a second.
+  ever, and the resting desktop tools ticked ten times a second. Moving grass
+  and sparkles hold still in the editor once nobody has touched the phone for
+  20 seconds, and start again with the next touch.
 - The screen stays lit only while a game plays or loads. Before, it never slept.
 - The template games have a warmer sun, cooler shade and richer colour.
 - Home pages settle into place when you change tabs.

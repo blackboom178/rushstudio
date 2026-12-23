@@ -33,14 +33,11 @@ matter for a public release.
 
 ## Spec items not implemented yet
 
-- Rushverse news, feedback and bug-report screens. No official community
-  links beyond YouTube were provided, and none were invented.
+- Rushverse news, feedback and bug-report screens. The only official links
+  are YouTube and Instagram, both under Support Rushverse.
 - Plain-language wording across the whole Properties panel. Easy mode's own
   controls (Paint, Behaviors, the selection bar) use plain words; Pro's
   Properties panel keeps Roblox's property names.
-- The large tool panels that come from Rustudio (Properties, Toolbox, Terrain,
-  Animation, Rigs, Profiler, Plugins) sit in the new panel frame and use the
-  new colours, but their insides keep Rustudio's own layout.
 
 ## Phones without Vulkan
 
@@ -89,3 +86,19 @@ The binary is still called `rustudio`, environment variables are
 is `librustudio_android.so` / `librustudio_ios.a`. Users never see these.
 Renaming them would break upstream merges and existing data. On Android and
 iOS the data location follows the new app id anyway.
+
+## Security: known and left as they are
+
+- Signed with a debug key. Fine for passing the app around by hand; a store
+  release needs its own release key, and changing the key later means
+  uninstalling (which deletes the projects on the phone).
+- A game's own scripts can reach the internet, and the phone's own network,
+  once the game switches on HttpEnabled. Roblox Studio works the same way.
+  Only play games from people you trust.
+- Four published advisories remain in libraries, none reachable from this app
+  as far as the source shows: `rsa` (timing of private-key use; the app only
+  checks signatures), `curve25519-dalek` (AVX-512 processors only, no phone has
+  one), `crypto-bigint` (timing) and `heapless` (types that are not used).
+  `chrono` and `paste` parts are no longer maintained upstream.
+- This was a check of the source, the libraries and the app file, not a
+  penetration test by an outside company. It cannot show that no holes remain.
