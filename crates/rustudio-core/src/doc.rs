@@ -3273,6 +3273,7 @@ impl Document {
         let xml = (head.starts_with(b"<roblox") && !head.starts_with(b"<roblox!"))
             || head.starts_with(b"<?xml");
         let mut dom = if xml {
+            check_xml_depth(head)?;
             let clean = strip_invalid_xml_char_refs(head);
             match rbx_xml::from_reader(Cursor::new(clean.as_ref()), rbx_xml::DecodeOptions::new().reflection_database(db())) {
                 Ok(dom) => dom,
@@ -3293,6 +3294,7 @@ impl Document {
             let clean = strip_binary_signature_chunks(bytes);
             rbx_binary::Deserializer::new().reflection_database(db()).deserialize(Cursor::new(clean.as_ref())).map_err(|e| e.to_string())?
         };
+        check_tree_depth(&dom)?;
         crate::asset_import::restore_imports(&mut dom);
         normalize_color3_types_in_place(&mut dom);
         Ok(dom)
@@ -7211,6 +7213,53 @@ mod studio_defaults_tests {
 /// Roblox's XML writer in `EmotesDataInternal` or `Text` properties) outside
 /// CDATA sections so `rbx_xml`'s strict XML 1.0 parser can decode `.rbxlx`
 /// files produced by Roblox Studio. Borrows without copying when none exist.
+/// How many things may sit inside one another. The reader (and much that walks
+/// the tree) goes down a level at a time, so a file nested without end would
+/// run a thread out of stack and take the app with it. Real places stay far
+/// below this.
+pub const MAX_DEPTH: usize = 1000;
+const TOO_DEEP: &str = "This file has too many things nested inside one another";
+
+/// Refuses XML nested past [`MAX_DEPTH`], without parsing it.
+pub fn check_xml_depth(bytes: &[u8]) -> Result<(), String> {
+    let (mut depth, mut at) = (0usize, 0usize);
+    while let Some(i) = memchr::memchr(b'<', &bytes[at..]) {
+        let rest = &bytes[at + i..];
+        at += i + 1;
+        if rest.starts_with(b"<![CDATA[") {
+            // Script text: whatever is in it is not markup.
+            at += memchr::memmem::find(rest, b"]]>").unwrap_or(rest.len());
+            at = at.min(bytes.len());
+        } else if rest.starts_with(b"<Item") {
+            depth += 1;
+            if depth > MAX_DEPTH {
+                return Err(TOO_DEEP.into());
+            }
+        } else if rest.starts_with(b"</Item") {
+            depth = depth.saturating_sub(1);
+        }
+    }
+    Ok(())
+}
+
+/// The same for a tree that is already read.
+pub fn check_tree_depth(dom: &WeakDom) -> Result<(), String> {
+    let mut level = dom.root().children().to_vec();
+    for _ in 0..=MAX_DEPTH {
+        if level.is_empty() {
+            return Ok(());
+        }
+        level = level.iter().filter_map(|r| dom.get_by_ref(*r)).flat_map(|i| i.children().iter().copied()).collect();
+    }
+    Err(TOO_DEEP.into())
+}
+
+/// A model file's tree, binary or XML, with the same limits as a place.
+pub fn read_xml_model(bytes: &[u8]) -> Result<WeakDom, String> {
+    check_xml_depth(bytes)?;
+    rbx_xml::from_reader_default(bytes).map_err(|e| e.to_string())
+}
+
 fn strip_invalid_xml_char_refs(bytes: &[u8]) -> std::borrow::Cow<'_, [u8]> {
     let mut out: Option<Vec<u8>> = None;
     let mut copied = 0usize;

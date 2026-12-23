@@ -167,7 +167,7 @@ fn parse_impl(bytes: &[u8], lods: Option<&mut LodRequest>) -> Result<MeshData, S
         let dom = if bytes.starts_with(b"<roblox!") {
             rbx_binary::from_reader(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?
         } else {
-            rbx_xml::from_reader_default(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?
+            crate::doc::read_xml_model(bytes)?
         };
         let mut last_err = None;
         for inst in dom.descendants() {

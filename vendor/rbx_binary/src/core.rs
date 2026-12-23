@@ -103,7 +103,7 @@ pub trait RbxReadExt: Read {
     fn read_binary_string(&mut self) -> io::Result<Vec<u8>> {
         let length = self.read_le_u32()?;
 
-        let mut value = Vec::with_capacity(length as usize);
+        let mut value = Vec::with_capacity((length as usize).min(1 << 16));
         self.take(length as u64).read_to_end(&mut value)?;
 
         Ok(value)
@@ -114,7 +114,7 @@ pub trait RbxReadExt: Read {
     /// generally aren't dilligent about data being valid Unicode.
     fn read_string(&mut self) -> io::Result<String> {
         let length = self.read_le_u32()?;
-        let mut value = String::with_capacity(length as usize);
+        let mut value = String::with_capacity((length as usize).min(1 << 16));
         self.take(length as u64).read_to_string(&mut value)?;
 
         Ok(value)
@@ -130,9 +130,21 @@ pub trait RbxReadExt: Read {
         &mut self,
         len: usize,
     ) -> io::Result<ReadInterleavedBufferIter<N>> {
-        let mut it = ReadInterleavedBufferIter::new(len);
-        self.read_exact(&mut it.buffer)?;
-        Ok(it)
+        let short = || io::Error::from(io::ErrorKind::UnexpectedEof);
+        let bytes = len.checked_mul(N).ok_or_else(short)?;
+        if bytes <= 1 << 20 {
+            let mut it = ReadInterleavedBufferIter::new(len);
+            self.read_exact(&mut it.buffer)?;
+            return Ok(it);
+        }
+        // A long array: grown as it is read, so a damaged count can't ask for
+        // more memory than the file has data.
+        let mut buffer = Vec::with_capacity(1 << 20);
+        self.take(bytes as u64).read_to_end(&mut buffer)?;
+        if buffer.len() != bytes {
+            return Err(short());
+        }
+        Ok(ReadInterleavedBufferIter { buffer, index: 0, len })
     }
 
     /// Creates an iterator of `len` big-endian i32 values.
@@ -177,11 +189,11 @@ pub trait RbxReadExt: Read {
         &mut self,
         len: usize,
     ) -> io::Result<impl Iterator<Item = i32> + use<Self>> {
-        let mut last = 0;
+        let mut last = 0i32;
         Ok(self
             .read_interleaved_i32_array(len)?
             .map(move |mut referent| {
-                referent += last;
+                referent = last.wrapping_add(referent);
                 last = referent;
                 referent
             }))

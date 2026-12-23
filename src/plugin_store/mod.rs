@@ -766,7 +766,7 @@ pub fn check_model_bytes(bytes: &[u8]) -> Result<usize, String> {
     let dom = if bytes.starts_with(b"<roblox!") {
         rbx_binary::from_reader(bytes).map_err(|e| format!("not a readable binary model: {e}"))?
     } else if bytes.starts_with(b"<roblox") {
-        rbx_xml::from_reader_default(bytes).map_err(|e| format!("not a readable XML model: {e}"))?
+        rustudio_core::doc::read_xml_model(bytes).map_err(|e| format!("not a readable XML model: {e}"))?
     } else {
         return Err("not a Roblox model file".into());
     };
@@ -794,7 +794,7 @@ pub fn read_plugin_file(path: &Path) -> Result<rbx_dom_weak::WeakDom, String> {
             );
             Ok(dom)
         }
-        "rbxmx" => rbx_xml::from_reader_default(&bytes[..]).map_err(|e| e.to_string()),
+        "rbxmx" => rustudio_core::doc::read_xml_model(&bytes[..]),
         "rbxm" => rbx_binary::from_reader(&bytes[..]).map_err(|e| e.to_string()),
         _ => {
             let trimmed = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
@@ -803,7 +803,7 @@ pub fn read_plugin_file(path: &Path) -> Result<rbx_dom_weak::WeakDom, String> {
                 .position(|b| !b.is_ascii_whitespace())
                 .map_or(&[][..], |i| &trimmed[i..]);
             if trimmed.starts_with(b"<roblox") && !trimmed.starts_with(b"<roblox!") {
-                rbx_xml::from_reader_default(&bytes[..]).map_err(|e| e.to_string())
+                rustudio_core::doc::read_xml_model(&bytes[..])
             } else {
                 rbx_binary::from_reader(&bytes[..]).map_err(|e| e.to_string())
             }

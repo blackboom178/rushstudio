@@ -18,6 +18,15 @@ pub struct Chunk {
     pub data: Vec<u8>,
 }
 
+/// The most to set aside on a file's word alone.
+const PREALLOC: usize = 1 << 20;
+/// Unpacked sizes up to here are set aside at once.
+const TRUSTED_LEN: usize = 32 << 20;
+
+fn malformed(what: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, what)
+}
+
 impl Chunk {
     /// Reads and decodes a `Chunk` from the given reader.
     pub fn decode<R: Read>(mut reader: R) -> io::Result<Chunk> {
@@ -27,26 +36,42 @@ impl Chunk {
 
         let data = if header.compressed_len == 0 {
             log::trace!("No compression");
-            let mut data = Vec::with_capacity(header.len as usize);
+            let mut data = Vec::with_capacity((header.len as usize).min(PREALLOC));
             reader.take(header.len as u64).read_to_end(&mut data)?;
             data
         } else {
-            let mut compressed_data = Vec::with_capacity(header.compressed_len as usize);
+            let mut compressed_data = Vec::with_capacity((header.compressed_len as usize).min(PREALLOC));
             reader
                 .take(header.compressed_len as u64)
                 .read_to_end(&mut compressed_data)?;
 
-            if &compressed_data[0..4] == ZSTD_MAGIC_NUMBER {
+            // The sizes come from the file: a damaged or hostile one must end
+            // as an error, not as an allocation of whatever it claims.
+            if compressed_data.starts_with(ZSTD_MAGIC_NUMBER) {
                 log::trace!("ZSTD compression");
-                zstd::bulk::decompress(&compressed_data, header.len as usize)?
+                if header.len as usize <= TRUSTED_LEN {
+                    zstd::bulk::decompress(&compressed_data, header.len as usize)?
+                } else {
+                    let mut data = Vec::new();
+                    zstd::stream::read::Decoder::new(&compressed_data[..])?
+                        .take(header.len as u64 + 1)
+                        .read_to_end(&mut data)?;
+                    data
+                }
             } else {
                 log::trace!("LZ4 compression");
+                // LZ4 can't pack tighter than 255 to 1.
+                if header.len as usize > compressed_data.len().saturating_mul(255).saturating_add(64) {
+                    return Err(malformed("a chunk claims more data than it can hold"));
+                }
                 lz4_flex::block::decompress(&compressed_data, header.len as usize)
                     .map_err(io::Error::other)?
             }
         };
 
-        assert_eq!(data.len(), header.len as usize);
+        if data.len() != header.len as usize {
+            return Err(malformed("a chunk is shorter or longer than it says"));
+        }
 
         Ok(Chunk {
             name: header.name,
@@ -175,10 +200,7 @@ fn decode_chunk_header<R: Read>(source: &mut R) -> io::Result<ChunkHeader> {
     let reserved = source.read_le_u32()?;
 
     if reserved != 0 {
-        panic!(
-            "Chunk reserved space was not zero, it was {}. This chunk may be malformed.",
-            reserved
-        );
+        return Err(malformed("a chunk header is damaged"));
     }
 
     Ok(ChunkHeader {
