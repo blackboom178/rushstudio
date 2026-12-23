@@ -17,6 +17,10 @@
 - **Every Pro panel is redrawn for a finger**: Properties (with its own colour
   sheet), Scripts, Output, Toolbox, Assets, Rigs, Plugins, Terrain, Animation,
   Clips, AI helper, Controller, Profiler and Behaviors, and the account window.
+  Colour gradients and number curves have their own sheets
+  (`src/rush/gradient.rs`, `src/rush/curve.rs`). "Every other option", the
+  long-press menu, three-dot menus and all of Rustudio's windows have the same
+  look and finger-sized rows.
 - **Nothing is drawn while nothing changes.** The hidden welcome pages asked for
   a new frame on every frame, an unused light grid counted as out of date for
   ever, and the resting desktop tools ticked ten times a second. Moving grass
@@ -25,6 +29,12 @@
 - The screen stays lit only while a game plays or loads. Before, it never slept.
 - The template games have a warmer sun, cooler shade and richer colour.
 - Home pages settle into place when you change tabs.
+
+### Fixed
+- Sheets (More, Add, colours, choices) did not scroll under a finger, so on a
+  phone held sideways most of the More sheet was out of reach.
+- "Game settings" in the More sheet did nothing.
+- Searching the properties for "position" or "orientation" found nothing.
 
 ### Security
 - The saved Roblox sign-in and AI keys are sealed with a key from the phone's
