@@ -278,7 +278,7 @@ pub(super) fn with_behavior(id: &str, overrides: &[(&'static str, Value)]) -> In
 pub(super) fn label(text: &str, height: f32) -> InstanceBuilder {
     InstanceBuilder::new("BillboardGui")
         .with_name("Label")
-        .with_property("Size", UDim2::new(rbx_dom_weak::types::UDim::new(0.0, 220), rbx_dom_weak::types::UDim::new(0.0, 56)))
+        .with_property("Size", UDim2::new(rbx_dom_weak::types::UDim::new(0.0, 164), rbx_dom_weak::types::UDim::new(0.0, 38)))
         .with_property("StudsOffset", Vector3::new(0.0, height, 0.0))
         .with_property("AlwaysOnTop", true)
         .with_property("MaxDistance", 120.0f32)
@@ -290,7 +290,8 @@ pub(super) fn label(text: &str, height: f32) -> InstanceBuilder {
                 .with_property("Text", text.to_string())
                 .with_property("TextScaled", true)
                 .with_property("TextColor3", rbx_dom_weak::types::Color3::new(1.0, 1.0, 1.0))
-                .with_property("TextStrokeTransparency", 0.4f32),
+                .with_property("Font", Enum::from_u32(19))
+                .with_property("TextStrokeTransparency", 0.55f32),
         )
 }
 

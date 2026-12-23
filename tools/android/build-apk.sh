@@ -184,6 +184,14 @@ cp "$ROOT/assets/icons/rushstudio-96.png" "$STAGE/res/mipmap-xhdpi/ic_launcher.p
 cp "$ROOT/assets/icons/rushstudio-144.png" "$STAGE/res/mipmap-xxhdpi/ic_launcher.png"
 cp "$ROOT/assets/icons/rushstudio-192.png" "$STAGE/res/mipmap-xxxhdpi/ic_launcher.png"
 
+# Adaptive launcher icon (Android 8+), with a themed layer for Android 13+.
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+    for layer in foreground background monochrome; do
+        cp "$ROOT/assets/icons/android/ic_$layer-$d.png" "$STAGE/res/mipmap-$d/ic_launcher_$layer.png"
+    done
+done
+cp -R "$ROOT/tools/android/res/." "$STAGE/res/"
+
 # 4. Stage bundled runtime resources (extracted on launch by RushStudioActivity).
 cp "$ROOT/api-dump.json" "$STAGE/assets/resources/api-dump.json"
 if [ -d "$ROOT/plugins" ]; then

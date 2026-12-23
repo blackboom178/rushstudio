@@ -64,15 +64,14 @@ for _, tree in trees:GetChildren() do
 		local looks = {}
 		for _, part in tree:GetDescendants() do
 			if part:IsA("BasePart") then
-				looks[part] = part.Transparency
+				looks[part] = { part.Transparency, part.CanCollide }
 				part.Transparency = 1
 				part.CanCollide = false
 			end
 		end
 		task.wait(setting("TreeRegrow", 40))
-		for part, transparency in looks do
-			part.Transparency = transparency
-			part.CanCollide = true
+		for part, look in looks do
+			part.Transparency, part.CanCollide = look[1], look[2]
 		end
 		prompt.Enabled = true
 	end)
@@ -156,7 +155,7 @@ task.spawn(function()
 		flame.Transparency = if lit then 0 else 1
 		light.Enabled = lit
 		light.Range = 20 + math.min(fuel, 60) * 0.5
-		sign.BillboardGui.Text.Text = if lit then "Campfire: " .. fuel .. " s" else "The fire is out. Add wood!"
+		sign.Label.Text.Text = if lit then "Campfire: " .. fuel .. " s" else "The fire is out. Add wood!"
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")

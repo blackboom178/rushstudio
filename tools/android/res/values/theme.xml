@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="graphite">#0B0C0F</color>
+    <!-- The window is graphite from the first frame, so opening never flashes. -->
+    <style name="RushStudio" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@color/graphite</item>
+    </style>
+</resources>

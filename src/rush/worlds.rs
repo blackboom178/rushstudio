@@ -441,7 +441,7 @@ pub fn tower_obby(dom: &mut WeakDom) {
         put(dom, b);
     }
     mood(dom, DAY);
-    camera(dom, [72.0, 34.0, 118.0], [0.0, 60.0, 0.0]);
+    camera(dom, [60.0, 30.0, 98.0], [0.0, 56.0, 0.0]);
 }
 
 fn folder_stat(stat: &str) -> InstanceBuilder {
@@ -1109,6 +1109,13 @@ pub fn open_world(dom: &mut WeakDom) {
         terrain,
         &[("SmoothGrid", Variant::BinaryString(BinaryString::from(v.encode()))), ("WaterColor", rgb([24, 118, 168]).into()), ("WaterTransparency", 0.35f32.into()), ("WaterWaveSize", 0.12f32.into())],
     );
+    // A brighter island than Studio's default palette.
+    let mut palette = rbx_dom_weak::types::MaterialColors::new();
+    use rbx_dom_weak::types::TerrainMaterials as T;
+    for (m, c) in [(T::Grass, [122, 176, 78]), (T::Sand, [236, 212, 158]), (T::Rock, [128, 130, 138]), (T::Ground, [142, 118, 82]), (T::Snow, [238, 244, 252])] {
+        palette.set_color(m, rbx_dom_weak::types::Color3uint8::new(c[0], c[1], c[2]));
+    }
+    set(dom, terrain, &[("MaterialColors", Variant::MaterialColors(palette))]);
     let g = |x: f32, z: f32| island(x, z).max(0.0);
     spawn(dom, [14.0, g(14.0, 118.0) + 0.6, 118.0], 0.0, 8.0, None);
 
@@ -1488,7 +1495,7 @@ pub fn dress_obby(dom: &mut WeakDom) {
     put(dom, c);
     put(dom, garden);
     mood(dom, DAY);
-    camera(dom, [30.0, 30.0, -20.0], [-3.0, 3.0, 52.0]);
+    camera(dom, [21.0, 20.0, -14.0], [-3.0, 2.0, 38.0]);
 }
 
 /// A sunny coin meadow with a paved shop corner.
@@ -1532,7 +1539,7 @@ pub fn dress_simulator(dom: &mut WeakDom) {
     }
     put(dom, m);
     mood(dom, DAY);
-    camera(dom, [30.0, 26.0, -46.0], [-2.0, 2.0, 12.0]);
+    camera(dom, [25.0, 17.0, -38.0], [-1.0, 1.0, 8.0]);
 }
 
 /// Words floating in the air read badly in a small picture: pictures are

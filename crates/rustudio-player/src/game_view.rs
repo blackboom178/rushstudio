@@ -3088,6 +3088,14 @@ impl Game {
                 }
                 rustudio_core::terrain_mat::set_emissive(&mut params, i, m);
                 rustudio_core::terrain_mat::set_override_tint(&mut params, i, &self.doc, m, use2022, rgb);
+                // 2022 packs carry their colour in the tint, over a near-white
+                // map. Until the pack is here (first run, or offline) show the
+                // tinted colour, not the bare map's: grass is green, not grey.
+                if layer < 0.0 && blade_base.is_none() && params[i + 2][3] == 1.0 {
+                    for c in 0..3 {
+                        params[i + 3][c] *= params[i + 2][c];
+                    }
+                }
             }
         }
         if std::env::var_os("RUSTUDIO_PALETTE_DEBUG").is_some() {

@@ -217,7 +217,7 @@ const OBJECTS: [(&str, &str, &str); 14] = [
     ("SpawnLocation", "Spawn", "flag"),
     ("ScreenGui", "Screen GUI", "device-mobile"),
     ("PointLight", "Point light", "bulb"),
-    ("SpotLight", "Spot light", "spotlight"),
+    ("SpotLight", "Spot light", "lamp-2"),
     ("ParticleEmitter", "Particles", "sparkles"),
     ("Sound", "Sound", "volume"),
     ("ProximityPrompt", "Prompt", "hand-click"),
