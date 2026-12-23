@@ -162,7 +162,7 @@ pub(super) fn glints(color: Rgb, rate: f32, size: f32) -> InstanceBuilder {
 
 /// Glints that rise and fade, for a fire.
 fn embers(color: Rgb, rate: f32) -> InstanceBuilder {
-    glints(color, rate, 0.45)
+    glints(color, rate, 0.8)
         .with_name("Embers")
         .with_property("Speed", NumberRange::new(3.0, 6.0))
         .with_property("Acceleration", Vector3::new(0.6, 2.0, 0.0))
@@ -172,7 +172,7 @@ fn embers(color: Rgb, rate: f32) -> InstanceBuilder {
 /// A thin cloud of glints over an area: pollen by day, fireflies by night.
 fn drift(pos: [f32; 3], size: [f32; 3], color: Rgb, rate: f32) -> InstanceBuilder {
     hidden(block("Drift", pos, size, WHITE, SMOOTH)).with_property("CanQuery", false).with_property("CastShadow", false).with_child(
-        glints(color, rate, 0.5)
+        glints(color, rate, 0.8)
             .with_property("Lifetime", NumberRange::new(4.0, 7.0))
             .with_property("Transparency", curve(&[1.0, 0.3, 0.7, 0.2, 1.0])),
     )
@@ -368,7 +368,7 @@ struct Mood {
     density: f32,
 }
 
-const DAY: Mood = Mood { time: "14:10:00", latitude: 32.0, ambient: [114, 126, 156], sun: 2.7, haze: [192, 216, 245], density: 0.21 };
+const DAY: Mood = Mood { time: "14:10:00", latitude: 32.0, ambient: [110, 122, 152], sun: 2.35, haze: [192, 216, 245], density: 0.21 };
 
 fn mood(dom: &mut WeakDom, m: Mood) {
     let l = find(dom, "Lighting");
@@ -400,7 +400,7 @@ fn mood(dom: &mut WeakDom, m: Mood) {
                 .with_name("Colors")
                 .with_property("Saturation", if night { 0.08f32 } else { 0.16 })
                 .with_property("Contrast", if night { 0.04f32 } else { 0.11 })
-                .with_property("TintColor", rgb([255, 252, 246])),
+                .with_property("TintColor", rgb([252, 249, 243])),
         );
     }
 }
@@ -1329,7 +1329,7 @@ pub fn clicker(dom: &mut WeakDom) {
     // The crystal players tap: one solid part, with a bright heart.
     let crystal = clear(solid("Crystal", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(9.0, 9.0, 9.0), rot(0.0, 35.26, 45.0), [96, 200, 255], GLASS), 0.12).with_child(lamp([110, 210, 255], 56.0, 3.0));
     cave = cave
-        .with_child(ghost(ball("Heart", [0.0, 14.0, 0.0], 5.4, [190, 240, 255], NEON)).with_child(glints([190, 240, 255], 8.0, 1.4)))
+        .with_child(ghost(ball("Heart", [0.0, 14.0, 0.0], 5.4, [190, 240, 255], NEON)).with_child(glints([190, 240, 255], 8.0, 2.6)))
         .with_child(ghost(clear(solid("Facet", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(8.6, 8.6, 8.6), rot(45.0, 35.26, 45.0), [150, 120, 255], GLASS), 0.35)));
     let hues: [Rgb; 4] = [[96, 200, 255], [168, 120, 255], [96, 236, 200], [255, 130, 200]];
     for i in 0..16 {
@@ -1453,7 +1453,7 @@ pub fn collect(dom: &mut WeakDom) {
         for gx in 0..6 {
             for gz in 0..5 {
                 let (x, z) = (-30.0 + gx as f32 * 12.0 + r.range(-2.5, 2.5), cz - 26.0 + gz as f32 * 12.0 + r.range(-2.5, 2.5));
-                gems = gems.with_child(solid("Gem", BLOCK, Vec3::new(x, 3.2, z), Vec3::splat(1.9), rot(0.0, 35.26, 45.0), gem, NEON).with_property("CanCollide", false).with_child(glints(gem, 0.7, 0.9)));
+                gems = gems.with_child(solid("Gem", BLOCK, Vec3::new(x, 3.2, z), Vec3::splat(1.9), rot(0.0, 35.26, 45.0), gem, NEON).with_property("CanCollide", false).with_child(glints(gem, 0.9, 1.7)));
             }
         }
         let mut zone = attrs(InstanceBuilder::new("Folder").with_name(name), &[("GemValue", n(value)), ("UnlockCost", n(cost))]).with_child(set).with_child(gems);

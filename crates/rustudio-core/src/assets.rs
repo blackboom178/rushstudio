@@ -4205,19 +4205,17 @@ impl AssetStore {
             }
             return Fetch::Unavailable(format!("{id}: not in loaded web Studio bundle"));
         }
-        match resolve(id, doc_dir) {
+        let missing = match resolve(id, doc_dir) {
             Some(p) => match std::fs::read(&p) {
-                Ok(b) => Fetch::Ready(Arc::new(b)),
-                Err(e) => Fetch::Unavailable(format!("{}: {e}", p.display())),
+                Ok(b) => return Fetch::Ready(Arc::new(b)),
+                Err(e) => format!("{}: {e}", p.display()),
             },
-            // Roblox's own particle pictures come with its content download:
-            // until that is here (a first start, no network) effects use a
-            // plain glint instead of showing nothing.
-            None => match particle_stand_in(id) {
-                Some(b) => Fetch::Ready(b),
-                None => Fetch::Unavailable(format!("{id} is not a local or cloud asset id")),
-            },
-        }
+            None => format!("{id} is not a local or cloud asset id"),
+        };
+        // Roblox's own particle pictures come with its content download:
+        // until that is here (a first start, no network) effects use a plain
+        // glint instead of showing nothing.
+        particle_stand_in(id).map_or(Fetch::Unavailable(missing), Fetch::Ready)
     }
 }
 
@@ -7364,4 +7362,18 @@ pub fn ray_triangles_normal(origin: Vec3, dir: Vec3, tris: &[[Vec3; 3]]) -> Opti
         }
     }
     best
+}
+
+#[cfg(test)]
+mod stand_in_tests {
+    use super::*;
+
+    #[test]
+    fn particles_have_a_picture_before_the_download() {
+        let star = particle_stand_in("rbxasset://textures/particles/sparkles_main.dds").unwrap();
+        let puff = particle_stand_in("rbxasset://textures/particles/smoke_main.dds").unwrap();
+        assert!(star.starts_with(b"\x89PNG") && star != puff);
+        assert!(particle_stand_in("rbxasset://textures/face.png").is_none());
+        assert!(particle_stand_in("rbxassetid://5").is_none());
+    }
 }

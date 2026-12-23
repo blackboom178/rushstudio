@@ -1,5 +1,43 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.4 (2026-12-23), Rushverse
+
+### Added
+- **Lighter graphics** (Settings, Graphics): Automatic, On or Off. Automatic
+  draws the 3D view with fewer pixels when a phone is too slow even at the
+  lowest quality, and with more when it has power to spare.
+- **Support Rushverse**: YouTube and Instagram, in Settings and as a small card
+  at the end of Home. The addresses are in `crates/rustudio-core/src/branding.rs`.
+- Glints on coins and gems, embers, fireflies, kart streaks and light columns in
+  the template games. They use Roblox's own effect classes, and the engine draws
+  fewer of them at low quality. Until Roblox's particle pictures are downloaded,
+  a plain glint stands in for them.
+
+### Changed
+- **Every Pro panel is redrawn for a finger**: Properties (with its own colour
+  sheet), Scripts, Output, Toolbox, Assets, Rigs, Plugins, Terrain, Animation,
+  Clips, AI helper, Controller, Profiler and Behaviors, and the account window.
+- **Nothing is drawn while nothing changes.** The hidden welcome pages asked for
+  a new frame on every frame, an unused light grid counted as out of date for
+  ever, and the resting desktop tools ticked ten times a second.
+- The screen stays lit only while a game plays or loads. Before, it never slept.
+- The template games have a warmer sun, cooler shade and richer colour.
+- Home pages settle into place when you change tabs.
+
+### Security
+- The saved Roblox sign-in and AI keys are sealed with a key from the phone's
+  Keystore (`crates/rustudio-account/src/sealed.rs`) and left out of backups.
+  A sign-in saved by an earlier version is sealed the first time it is read.
+- Other apps can no longer hand the main screen an intent to start, or run its
+  test mode. The code that could install packages is gone.
+- Files from other apps: copies are capped at 1 GB, names are cleaned, and an
+  existing file is never replaced. `file://` links are refused.
+- Links open web pages only, never another app's private address.
+- Damaged place files are refused instead of crashing the app or asking for
+  gigabytes of memory, and so are files with more than 256 things nested inside
+  one another. `crates/rustudio-core/examples/bad_files.rs` is the test.
+- serde_json, url, zstd and cookie are updated to versions with fixes.
+
 ## RushStudio 0.11.2-rush.3 (2026-12-23), Rushverse
 
 ### Added
