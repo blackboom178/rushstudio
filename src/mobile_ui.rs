@@ -9854,7 +9854,9 @@ impl Editor {
             } else if wide_expanded {
                 safe_top
             } else {
-                let h = ((screen.height() - ime_h) * 0.46).clamp(180.0, 340.0);
+                // The timeline needs room under its big play buttons.
+                let frac = 0.58;
+                let h = ((screen.height() - ime_h) * frac).clamp(180.0, 340.0);
                 (bottom - h).max(safe_top)
             };
             Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom))
@@ -9948,16 +9950,22 @@ impl Editor {
                 ui.set_min_size(drawer_rect.size());
                 ui.set_max_size(drawer_rect.size());
                 let frame_pad: i8 = if compact_script_chrome { 4 } else { 10 };
-                Frame::new()
-                    .fill(if is_fullscreen_sheet {
+                // Painted to the panel's own size: content that wants more room
+                // must not push the rounded corners out of sight.
+                let radius = CornerRadius::same(if compact_script_chrome { 12 } else { 22 });
+                ui.painter().rect_filled(
+                    sheet_rect,
+                    radius,
+                    if is_fullscreen_sheet {
                         glass_surface(255)
                     } else {
                         // Opaque: words behind a panel full of words can't be read past.
                         // The ground shade, so grouped lists stand out on it.
                         crate::rush::tokens::bg()
-                    })
-                    .stroke(glass_border())
-                    .corner_radius(CornerRadius::same(if compact_script_chrome { 12 } else { 22 }))
+                    },
+                );
+                ui.painter().rect_stroke(sheet_rect, radius, glass_border(), egui::StrokeKind::Inside);
+                Frame::new()
                     .inner_margin(Margin::same(frame_pad))
                     .show(ui, |ui| {
                         let inner = drawer_rect.size() - Vec2::splat(f32::from(frame_pad) * 2.0);

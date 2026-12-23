@@ -53,7 +53,9 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
     ui.painter().rect_filled(rect, 0.0, theme.background);
 
     use super::surfaces as form;
-    let width = (rect.width() - 28.).clamp(220., 420.);
+    // Landscape phones: too low for a third row, so Import goes beside the title.
+    let low = crate::rush::kit::touch() && rect.height() < 176. && rect.width() > 460.;
+    let width = (rect.width() - 28.).clamp(220., if low { 480. } else { 420. });
     if state.rig_cache.root_ref.is_none() {
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             if crate::rush::kit::touch() {
@@ -78,6 +80,7 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
             .unwrap_or_else(|| DEFAULT_ANIMATION_NAME.to_string())
     });
     let mut created: Option<String> = None;
+    let mut import = false;
     let area =
         egui::Rect::from_center_size(rect.center(), Vec2::new(width, rect.height().min(if crate::rush::kit::touch() { 172. } else { 138. })));
     ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
@@ -90,6 +93,11 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
                 ui.add(
                     egui::Label::new(RichText::new(&state.rig_cache.root_name).weak()).truncate(),
                 );
+                if low {
+                    ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        import |= ui.button("Import from Roblox...").clicked();
+                    });
+                }
             });
             ui.horizontal(|ui| {
                 let edit = ui.add_sized(
@@ -108,18 +116,15 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
                     created = Some(name.to_string());
                 }
             });
-            ui.add_space(2.);
-            ui.horizontal(|ui| {
-                if ui.button("Import from Roblox...").clicked() {
-                    state.active_dialog = ActiveDialog::ImportFromRoblox {
-                        asset_id_text: String::new(),
-                        error: None,
-                        loading: false,
-                    };
-                }
-            });
+            if !low {
+                ui.add_space(2.);
+                import |= ui.button("Import from Roblox...").clicked();
+            }
         });
     });
+    if import {
+        state.active_dialog = ActiveDialog::ImportFromRoblox { asset_id_text: String::new(), error: None, loading: false };
+    }
 
     ui.ctx().data_mut(|d| d.insert_temp(name_id, clip_name));
     created

@@ -217,6 +217,79 @@ pub fn show_control_panel(
     action
 }
 
+/// The small bar when `show_touch_bar` is up: only the time is left in it.
+pub fn show_time_bar(ui: &mut egui::Ui, state: &mut EditorState, theme: &AceTheme) -> ControlPanelAction {
+    let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width().max(60.0), TIMELINE_HEIGHT), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::ZERO, theme.background);
+    ui.painter().line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, theme.border));
+    let time = Rect::from_center_size(r.center(), Vec2::new(TIME_DISPLAY_WIDTH.min(r.width()), TIMELINE_HEIGHT));
+    draw_time_display(ui, time, state, theme)
+}
+
+/// The transport on phones: clip list, clip menu and the seven media buttons,
+/// each as tall as a fingertip. Same actions as the small bar.
+pub fn show_touch_bar(ui: &mut egui::Ui, bar: Rect, state: &mut EditorState, theme: &AceTheme) -> ControlPanelAction {
+    let mut action = ControlPanelAction::None;
+    let has_anim = state.animation_data.is_some();
+    let is_playing = state.playback.play_state == PlayState::Play;
+    let is_looping = state.animation_data.as_ref().is_some_and(|d| d.metadata.looping);
+    let keys: [(&str, bool); 9] = [
+        ("Switch animation", state.menus.show_clip_selector),
+        ("Animation menu", state.menus.show_clip_menu),
+        ("Jump to start", false),
+        ("Previous keyframe", false),
+        ("Play in reverse", state.playback.play_state == PlayState::Reverse),
+        (if is_playing { "Pause" } else { "Play" }, is_playing),
+        ("Next keyframe", false),
+        ("Jump to end", false),
+        ("Loop", is_looping),
+    ];
+    let w = (bar.width() / keys.len() as f32).min(52.0);
+    let d = (w - 3.0).clamp(20.0, 38.0);
+    let left = bar.center().x - w * keys.len() as f32 * 0.5;
+    for (i, (name, on)) in keys.into_iter().enumerate() {
+        let cell = Rect::from_min_size(Pos2::new(left + i as f32 * w, bar.min.y), Vec2::new(w, bar.height()));
+        let resp = ui.interact(cell, ui.id().with(("ace_touch_bar", i)), Sense::click());
+        let live = has_anim || i < 2;
+        crate::rush::kit::paint_pressable(ui, Rect::from_center_size(cell.center(), Vec2::splat(d)), &resp, name, |ui, r, k| {
+            let (fill, ink) = if on && live {
+                (theme.accent, theme.accent_text)
+            } else {
+                (theme.scrollbar_control, if live { theme.text } else { theme.dimmed_text })
+            };
+            ui.painter().circle_filled(r.center(), r.width() * 0.5, crate::rush::kit::pressed_fill(fill, k));
+            match i {
+                0 => paint_down_chevron(ui.painter(), r.center(), ink),
+                1 => {
+                    for dx in [-4.5, 0.0, 4.5] {
+                        ui.painter().circle_filled(r.center() + Vec2::new(dx, 0.0), 1.5, ink);
+                    }
+                }
+                _ => paint_media_icon(ui.painter(), r.center(), i - 2, is_playing, ink),
+            }
+        });
+        if !resp.clicked() || !live {
+            continue;
+        }
+        let below = Pos2::new(cell.min.x, cell.max.y);
+        match i {
+            0 => action = ControlPanelAction::OpenClipSelector(below),
+            1 => action = ControlPanelAction::OpenClipMenu(below),
+            2 => skip_to_start(state),
+            3 => skip_to_prev_keyframe(state),
+            4 => toggle_reverse(state),
+            5 => toggle_play(state),
+            6 => skip_to_next_keyframe(state),
+            7 => skip_to_end(state),
+            _ => toggle_looping(state),
+        }
+        if matches!(i, 2 | 3 | 6 | 7) {
+            action = ControlPanelAction::PlayheadChanged;
+        }
+    }
+    action
+}
+
 fn paint_down_chevron(painter: &egui::Painter, c: Pos2, color: Color32) {
     painter.add(egui::Shape::convex_polygon(
         vec![

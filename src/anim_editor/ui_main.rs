@@ -75,6 +75,18 @@ pub fn show_animation_editor_panel(
 
     result.needs_rig_step |= super::shortcuts::panel(ui, panel_rect, state);
 
+    // RushStudio: finger-sized transport above the timeline on phones.
+    let mut bar_action = crate::anim_editor::ui_control_panel::ControlPanelAction::None;
+    let touch_bar = crate::rush::kit::touch() && panel_rect.height() > 130.0;
+    let panel_rect = if touch_bar {
+        let (bar, rest) = panel_rect.split_top_bottom_at_y(panel_rect.min.y + 44.0);
+        ui.painter().rect_filled(bar, 0.0, theme.background);
+        bar_action = crate::anim_editor::ui_control_panel::show_touch_bar(ui, bar, state, &theme);
+        rest
+    } else {
+        panel_rect
+    };
+
     let total_w = panel_rect.width().max(1.0);
     let total_h = panel_rect.height().max(1.0);
     let splitter_w = 2.0;
@@ -129,7 +141,13 @@ pub fn show_animation_editor_panel(
     let mut toggled_clip_selector = false;
     ui.scope_builder(UiBuilder::new().max_rect(control_rect), |ui| {
         ui.set_clip_rect(control_rect);
-        match crate::anim_editor::ui_control_panel::show_control_panel(ui, state, &theme) {
+        let small = if touch_bar {
+            crate::anim_editor::ui_control_panel::show_time_bar(ui, state, &theme)
+        } else {
+            crate::anim_editor::ui_control_panel::show_control_panel(ui, state, &theme)
+        };
+        let none = crate::anim_editor::ui_control_panel::ControlPanelAction::None;
+        match if bar_action == none { small } else { bar_action } {
             crate::anim_editor::ui_control_panel::ControlPanelAction::None => {}
             crate::anim_editor::ui_control_panel::ControlPanelAction::OpenClipMenu(pos) => {
                 open_clip_menu_pos = Some(pos);
