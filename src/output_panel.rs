@@ -694,6 +694,77 @@ impl OutputState {
         choices(ui, &mut self.contexts, &CONTEXTS);
     }
 
+    /// Search, filters, copy and clear, sized for fingers; the rest is a sheet.
+    fn touch_bar(&mut self, ui: &mut egui::Ui) -> OutputAction {
+        use crate::android_bridge::{haptic, HapticKind};
+        use crate::rush::kit::{self, Trail};
+        use crate::rush::tokens as t;
+        let mut action = OutputAction::None;
+        let id = egui::Id::new("rush_output_filters");
+        let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+        let filtered = self.messages != MessageFilter::All || self.contexts != ContextFilter::All;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let w = (ui.available_width() - 2.0 * 52.0).max(80.0);
+            ui.allocate_ui(Vec2::new(w, 44.0), |ui| kit::search(ui, "output_filter_edit", "Search", &mut self.filter));
+            let at = kit::icon_button(ui, 42.0, "adjustments-horizontal", "Filters");
+            if filtered {
+                ui.painter().circle_filled(at.rect.right_top() + Vec2::new(-7.0, 7.0), 5.0, t::accent_ink());
+            }
+            if at.clicked() {
+                haptic(HapticKind::Tick);
+                open = true;
+            }
+            if kit::icon_button(ui, 42.0, "trash", "Clear output").clicked() {
+                haptic(HapticKind::Tick);
+                action = OutputAction::Clear;
+            }
+        });
+        kit::sheet(ui.ctx(), kit::Sheet { id: "output", title: "Output", tall: 0.8 }, &mut open, |ui, _| {
+            egui::ScrollArea::vertical().id_salt("rush_output_sheet").auto_shrink([false, false]).show(ui, |ui| {
+                kit::group(ui, "Show", "", |ui| {
+                    for (i, (m, l)) in MESSAGES.iter().enumerate() {
+                        if kit::row(ui, None, l, "", Trail::Check(self.messages == *m), i + 1 == MESSAGES.len()).clicked() {
+                            self.messages = *m;
+                        }
+                    }
+                });
+                let at = CONTEXTS.iter().position(|(c, _)| *c == self.contexts).unwrap_or(0);
+                let w = ui.available_width();
+                if let Some(i) = kit::segmented(ui, id.with("ctx"), &["All", "Server", "Client"], at, w, 42.0) {
+                    self.contexts = CONTEXTS[i].0;
+                }
+                ui.add_space(22.0);
+                kit::group(ui, "Each line", "", |ui| {
+                    let mut flip = |l: &str, sub: &str, v: &mut bool, last: bool| {
+                        if kit::row(ui, None, l, sub, Trail::Switch(*v), last).clicked() {
+                            *v = !*v;
+                        }
+                    };
+                    flip("Show Timestamp", "", &mut self.show_timestamp, false);
+                    flip("Show Context", "Server or Client before each message", &mut self.show_context, false);
+                    flip("Show Source", "The script and line it came from", &mut self.show_source, false);
+                    flip("Wrap Text", "", &mut self.wrap_text, true);
+                });
+                kit::group(ui, "", "", |ui| {
+                    let path = rustudio_core::diagnostics::path();
+                    let mut clear = crate::studio_settings::flag("Studio", "Clear Output On Start", true);
+                    if kit::row(ui, None, "Clear On Play", "Start each test with an empty list", Trail::Switch(clear), path.is_none()).clicked() {
+                        clear = !clear;
+                        crate::studio_settings::set("Studio", "Clear Output On Start", crate::studio_settings::Val::Bool(clear));
+                    }
+                    if let Some(p) = path {
+                        if kit::row(ui, None, "Copy Diagnostic Log Path", "", Trail::None, true).clicked() {
+                            ui.ctx().copy_text(p.display().to_string());
+                        }
+                    }
+                });
+            });
+        });
+        ui.data_mut(|d| d.insert_temp(id, open));
+        action
+    }
+
     fn toolbar(&mut self, ui: &mut egui::Ui, touch: bool) -> OutputAction {
         let mut action = OutputAction::None;
         ui.horizontal(|ui| {
@@ -811,7 +882,8 @@ impl Editor {
         self.flush_output_changes();
         let touch = (cfg!(target_os = "android") || rustudio_core::rustudio_settings::touch_device())
             && !rustudio_core::rustudio_settings::mobile_ui();
-        match self.output_view.toolbar(ui, touch) {
+        let bar = if crate::rush::kit::touch() { self.output_view.touch_bar(ui) } else { self.output_view.toolbar(ui, touch) };
+        match bar {
             OutputAction::Clear => {
                 self.game.log.clear();
                 self.output_view.log_cleared();

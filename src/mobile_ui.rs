@@ -1863,6 +1863,9 @@ fn paint_scroll_edge_fades(
     }
 }
 
+#[path = "rush/panels.rs"]
+mod touch_panels;
+
 fn icon_pill(
     ui: &mut egui::Ui,
     icon: &str,
@@ -10110,95 +10113,8 @@ impl Editor {
                                         self.mobile_ui.layout.wide_drawer_fullscreen = self.mobile_ui.wide_drawer_fullscreen;
                                         android_bridge::save_mobile_layout(&self.mobile_ui.layout);
                                     }
-                                    if matches!(drawer, MobileDrawer::Anim | MobileDrawer::BeeAnimate) {
-                                        if icon_pill(
-                                            ui,
-                                            "layout-columns",
-                                            34.0,
-                                            self.mobile_ui.anim_split_view,
-                                            theme::text(),
-                                            "Split View (hides UI, compact editor + centered 3D view)",
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.mobile_ui.anim_split_view = true;
-                                            self.mobile_ui.wide_drawer_fullscreen = false;
-                                            if drawer == MobileDrawer::BeeAnimate {
-                                                self.expand_bee_if_minibar();
-                                            }
-                                            self.focus_anim_target();
-                                        }
-                                        if icon_pill(
-                                            ui,
-                                            "arrow-forward-up",
-                                            34.0,
-                                            false,
-                                            theme::text(),
-                                            "Redo Animation Edit",
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.anim_history_step(false);
-                                        }
-                                        if icon_pill(
-                                            ui,
-                                            "arrow-back-up",
-                                            34.0,
-                                            false,
-                                            theme::text(),
-                                            "Undo Animation Edit",
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.anim_history_step(true);
-                                        }
-                                        let (cur_tool, cur_world) = self.anim_dragger_state();
-                                        if icon_pill(
-                                            ui,
-                                            "world",
-                                            34.0,
-                                            cur_world,
-                                            theme::text(),
-                                            if cur_world {
-                                                "Space: World (tap for Local)"
-                                            } else {
-                                                "Space: Local (tap for World)"
-                                            },
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.toggle_anim_world_space();
-                                        }
-                                        if icon_pill(
-                                            ui,
-                                            "arrows-move",
-                                            34.0,
-                                            cur_tool == crate::anim_editor::state::ToolMode::Move,
-                                            theme::text(),
-                                            "Move Joint (R)",
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.set_anim_dragger_tool(crate::anim_editor::state::ToolMode::Move);
-                                        }
-                                        if icon_pill(
-                                            ui,
-                                            "rotate-clockwise-2",
-                                            34.0,
-                                            cur_tool == crate::anim_editor::state::ToolMode::Rotate,
-                                            theme::text(),
-                                            "Rotate Joint (R)",
-                                        )
-                                        .clicked()
-                                        {
-                                            android_bridge::haptic(HapticKind::Tick);
-                                            self.set_anim_dragger_tool(crate::anim_editor::state::ToolMode::Rotate);
-                                        }
+                                    if !portrait && matches!(drawer, MobileDrawer::Anim | MobileDrawer::BeeAnimate) {
+                                        self.anim_header_tools(ui, drawer);
                                     }
                                 }
                                 if drawer == MobileDrawer::Scripts {
@@ -10410,19 +10326,16 @@ impl Editor {
                                         );
                                     }
                                 }
-                                if drawer == MobileDrawer::Plugins {
-                                    let manage_btn = egui::Button::new(
-                                        RichText::new("Manage…").size(11.5).color(theme::text_on(theme::accent())).strong(),
-                                    )
-                                    .fill(theme::accent())
-                                    .corner_radius(8.0);
-                                    if ui.add_sized([68.0, 24.0], manage_btn).clicked() {
-                                        android_bridge::haptic(HapticKind::Tick);
-                                        self.ui_action(ctx, "manage_plugins");
-                                    }
-                                }
                             });
                         });
+                        if portrait && matches!(drawer, MobileDrawer::Anim | MobileDrawer::BeeAnimate) {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 8.0;
+                                ui.add_space(4.0);
+                                self.anim_header_tools(ui, drawer);
+                            });
+                            ui.add_space(4.0);
+                        }
                         ui.add_space(2.0);
                         }
 
@@ -10436,34 +10349,14 @@ impl Editor {
                                 .max_rect(body_rect),
                             |ui| {
                             ui.set_clip_rect(body_rect);
+                            crate::rush::kit::panel_style(ui);
                             match drawer {
                                 MobileDrawer::Explorer => self.explorer_ui(ui),
                                 MobileDrawer::Properties if self.game.doc.selection.is_empty() => {
                                     crate::rush::kit::empty(ui, "hand-click", "Nothing selected", "Tap something in the scene to see and change its properties.");
                                 }
                                 MobileDrawer::Properties => self.properties_ui(ui),
-                                MobileDrawer::Output => {
-                                    let cmd_h = 34.0;
-                                    let out_h = (ui.available_height() - cmd_h - 6.0).max(60.0);
-                                    ui.allocate_ui(Vec2::new(ui.available_width(), out_h), |ui| {
-                                        self.output_ui(ui);
-                                    });
-                                    ui.separator();
-                                    ui.horizontal(|ui| {
-                                        let te = ui.add_sized(
-                                            [ui.available_width() - 48.0, 34.0],
-                                            egui::TextEdit::singleline(&mut self.mobile_ui.cmd_input)
-                                                .id(egui::Id::new("mobile_output_cmd"))
-                                                .hint_text("Run Luau command…"),
-                                        );
-                                        let submit = (te.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-                                            || ui.button("Run").clicked();
-                                        if submit {
-                                            let code = std::mem::take(&mut self.mobile_ui.cmd_input);
-                                            self.run_command_bar_luau(&code);
-                                        }
-                                    });
-                                }
+                                MobileDrawer::Output => self.touch_output(ui),
                                 MobileDrawer::Toolbox => self.toolbox_ui(ui),
                                 MobileDrawer::Terrain => self.terrain_editor_ui(ui),
                                 MobileDrawer::Scripts => self.mobile_scripts_body(
@@ -10513,262 +10406,98 @@ impl Editor {
         }
     }
 
-    fn mobile_plugins_body(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
-        let mut pending_action: Option<&str> = None;
-        let mut pending_click: Option<Ref> = None;
-        let mut pending_close_widget: Option<u32> = None;
-        let mut deactivate_active = false;
-
-        // Top quick-action bar: Manage Plugins, Import Plugin (Web), Save Local, Publish.
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
-            let pill = |ui: &mut egui::Ui, label: &str, primary: bool| -> bool {
-                let btn = egui::Button::new(
-                    RichText::new(label)
-                        .size(11.5)
-                        .color(if primary { theme::text_on(theme::accent()) } else { theme::text() })
-                        .strong(),
-                )
-                .fill(if primary {
-                    theme::accent()
-                } else {
-                    glass_ink(14)
-                })
-                .corner_radius(8.0);
-                ui.add(btn).clicked()
-            };
-            if pill(ui, "Manage Plugins", true) {
-                pending_action = Some("manage_plugins");
-            }
-            #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
-            if pill(ui, "Import Local…", false) {
-                pending_action = Some("plugins_folder");
-            }
-            if pill(ui, "Save Local", false) {
-                pending_action = Some("save_local_plugin");
-            }
-            if pill(ui, "Publish", false) {
-                pending_action = Some("publish_plugin");
-            }
-        });
-
-        if let Some((msg, is_err)) = self.plugin_store.ui.import_status.clone() {
-            ui.add_space(4.0);
-            let tint = if is_err { theme::error() } else { theme::success() };
-            Frame::new()
-                .fill(tint.gamma_multiply(0.18))
-                .stroke(Stroke::new(1.0, tint.gamma_multiply(0.60)))
-                .corner_radius(CornerRadius::same(8))
-                .inner_margin(Margin::symmetric(8, 5))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(egui::Label::new(RichText::new(msg).size(11.5).color(tint)).wrap());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("×").clicked() {
-                                self.plugin_store.ui.import_status = None;
-                            }
-                        });
-                    });
-                });
-        }
-
-        if let Some(_active_id) = self.plugins.active_plugin() {
-            ui.add_space(4.0);
-            Frame::new()
-                .fill(theme::accent().gamma_multiply(0.22))
-                .stroke(Stroke::new(1.0, theme::accent().gamma_multiply(0.65)))
-                .corner_radius(CornerRadius::same(8))
-                .inner_margin(Margin::symmetric(8, 5))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Plugin tool active").size(11.5).color(Color32::WHITE).strong());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Deactivate").clicked() {
-                                deactivate_active = true;
-                            }
-                        });
-                    });
-                });
-        }
-
-        let anim_slot = self.native_plugin_slot(crate::anim_editor::host::PLUGIN_ID);
-        let bee_slot = self.native_plugin_slot(crate::bee_animate::host::PLUGIN_ID);
-        let active_widgets: Vec<_> = self
-            .active_plugin_widget_slots()
-            .into_iter()
-            .filter(|(slot, _, _)| Some(*slot) != anim_slot && Some(*slot) != bee_slot)
-            .collect();
-        let groups = self.visible_plugin_groups();
-        let installed_count = self.plugin_store.store.list().len();
-
-        ui.add_space(4.0);
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            // Open plugin DockWidgetPluginGui windows list (quick close).
-            if !active_widgets.is_empty() {
-                ui.label(RichText::new("OPEN PLUGIN PANELS").size(10.5).color(theme::text_dim()).strong());
-                ui.add_space(2.0);
-                for (slot_idx, title, _) in &active_widgets {
-                    Frame::new()
-                        .fill(glass_ink(10))
-                        .corner_radius(CornerRadius::same(8))
-                        .inner_margin(Margin::symmetric(8, 4))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(title).size(12.0).color(theme::text()));
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if icon_pill(ui, "x", 22.0, false, theme::text_dim(), "Close Panel").clicked() {
-                                        pending_close_widget = Some(*slot_idx);
-                                    }
-                                });
-                            });
-                        });
-                    ui.add_space(3.0);
-                }
-                ui.separator();
-            }
-
-            if groups.is_empty() {
-                ui.add_space(12.0);
-                ui.vertical_centered(|ui| {
-                    let icon_rect = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover()).0;
-                    rustudio_engine::ti::paint(ui.painter(), icon_rect, "puzzle", theme::text_dim());
-                    ui.add_space(6.0);
-                    let msg = if installed_count > 0 {
-                        format!("{installed_count} plugin(s) installed, no active toolbar buttons.")
-                    } else {
-                        "No plugin toolbars loaded yet.".into()
-                    };
-                    ui.label(RichText::new(msg).size(12.5).color(theme::text()).strong());
-                    ui.add_space(4.0);
-                    ui.label(
-                        RichText::new("Install Creator Store plugins or import local .rbxm / .rbxmx / .lua / .luau plugin files.")
-                            .size(11.5)
-                            .color(theme::text_dim()),
-                    );
-                    ui.add_space(8.0);
-                    let open_btn = egui::Button::new(
-                        RichText::new("Open Plugin Management").size(12.5).color(theme::text_on(theme::accent())).strong(),
-                    )
-                    .fill(theme::accent())
-                    .corner_radius(9.0);
-                    if ui.add_sized([210.0, 34.0], open_btn).clicked() {
-                        pending_action = Some("manage_plugins");
-                    }
-                    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
-                    {
-                        ui.add_space(6.0);
-                        let imp_btn = egui::Button::new(
-                            RichText::new("Import Local Plugin…").size(12.5).color(theme::text()).strong(),
-                        )
-                        .fill(glass_ink(16))
-                        .corner_radius(9.0);
-                        if ui.add_sized([210.0, 34.0], imp_btn).clicked() {
-                            pending_action = Some("plugins_folder");
-                        }
-                    }
-                });
-                return;
-            }
-
-            let hidden = self.viewport_hidden();
-            let avail_w = ui.available_width().max(180.0);
-            let cols = ((avail_w / 82.0).floor() as usize).clamp(2, 6);
-            let tile_w = ((avail_w - (cols.saturating_sub(1) as f32) * 6.0) / cols as f32).clamp(64.0, 112.0);
-            let tile_h = 62.0;
-
-            for g in &groups {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(&g.name).size(12.0).color(theme::text()).strong());
-                    if !g.plugin_name.is_empty() && g.plugin_name != g.name {
-                        ui.label(RichText::new(&g.plugin_name).size(10.5).color(theme::text_dim()));
-                    }
-                });
-                ui.add_space(3.0);
-
-                for row in g.buttons.chunks(cols) {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-                        for b in row {
-                            let usable = b.enabled && (!hidden || b.clickable_when_viewport_hidden);
-                            let (rect, resp) = ui.allocate_exact_size(
-                                Vec2::new(tile_w, tile_h),
-                                if usable { Sense::click() } else { Sense::hover() },
-                            );
-                            let bg = if b.active {
-                                theme::accent().gamma_multiply(0.35)
-                            } else if usable && resp.hovered() {
-                                glass_ink(22)
-                            } else {
-                                glass_ink(11)
-                            };
-                            let stroke = if b.active {
-                                Stroke::new(1.5, theme::accent())
-                            } else {
-                                Stroke::new(1.0, glass_ink(18))
-                            };
-                            let painter = ui.painter();
-                            painter.rect_filled(rect, CornerRadius::same(10), bg);
-                            painter.rect_stroke(rect, CornerRadius::same(10), stroke, egui::StrokeKind::Inside);
-
-                            let dim = |c: Color32| if usable { c } else { c.gamma_multiply(0.42) };
-                            let icon_box = Rect::from_center_size(
-                                Pos2::new(rect.center().x, rect.min.y + 20.0),
-                                Vec2::splat(28.0),
-                            );
-                            self.paint_plugin_icon(ctx, painter, icon_box, &b.icon, dim(Color32::WHITE), dim(theme::text()));
-
-                            let mut label = b.label.trim().to_string();
-                            if label.is_empty() {
-                                label = b.id.clone();
-                            }
-                            if label.chars().count() > 13 {
-                                label = label.chars().take(12).collect::<String>() + "…";
-                            }
-                            painter.text(
-                                Pos2::new(rect.center().x, rect.max.y - 12.0),
-                                Align2::CENTER_CENTER,
-                                label,
-                                egui::FontId::proportional(10.5),
-                                dim(if b.active { Color32::WHITE } else { theme::text() }),
-                            );
-
-                            let tip = if b.tooltip.trim().is_empty() {
-                                b.label.as_str()
-                            } else {
-                                b.tooltip.as_str()
-                            };
-                            let resp = if !tip.is_empty() { resp.on_hover_text(tip) } else { resp };
-                            if usable && resp.clicked() {
-                                pending_click = Some(b.r);
-                            }
-                        }
-                    });
-                    ui.add_space(6.0);
-                }
-                ui.add_space(4.0);
-            }
-        });
-
-        if deactivate_active {
+    /// Undo, redo, space and joint tools of the two animation panels.
+    fn anim_header_tools(&mut self, ui: &mut egui::Ui, drawer: MobileDrawer) {
+        if icon_pill(
+            ui,
+            "layout-columns",
+            34.0,
+            self.mobile_ui.anim_split_view,
+            theme::text(),
+            "Split View (hides UI, compact editor + centered 3D view)",
+        )
+        .clicked()
+        {
             android_bridge::haptic(HapticKind::Tick);
-            if let Some(id) = self.plugins.active_plugin() {
-                self.plugins.trigger(crate::plugin_host::Trigger::Deactivate(id));
+            self.mobile_ui.anim_split_view = true;
+            self.mobile_ui.wide_drawer_fullscreen = false;
+            if drawer == MobileDrawer::BeeAnimate {
+                self.expand_bee_if_minibar();
             }
+            self.focus_anim_target();
         }
-        if let Some(slot_idx) = pending_close_widget {
+        if icon_pill(
+            ui,
+            "arrow-forward-up",
+            34.0,
+            false,
+            theme::text(),
+            "Redo Animation Edit",
+        )
+        .clicked()
+        {
             android_bridge::haptic(HapticKind::Tick);
-            self.plugin_widget_close(slot_idx);
+            self.anim_history_step(false);
         }
-        if let Some(r) = pending_click {
+        if icon_pill(
+            ui,
+            "arrow-back-up",
+            34.0,
+            false,
+            theme::text(),
+            "Undo Animation Edit",
+        )
+        .clicked()
+        {
             android_bridge::haptic(HapticKind::Tick);
-            self.mobile_ui.open_drawer = None;
-            self.plugin_fire(r, "Click");
+            self.anim_history_step(true);
         }
-        if let Some(act) = pending_action {
+        let (cur_tool, cur_world) = self.anim_dragger_state();
+        if icon_pill(
+            ui,
+            "world",
+            34.0,
+            cur_world,
+            theme::text(),
+            if cur_world {
+                "Space: World (tap for Local)"
+            } else {
+                "Space: Local (tap for World)"
+            },
+        )
+        .clicked()
+        {
             android_bridge::haptic(HapticKind::Tick);
-            self.ui_action(ctx, act);
+            self.toggle_anim_world_space();
+        }
+        if icon_pill(
+            ui,
+            "arrows-move",
+            34.0,
+            cur_tool == crate::anim_editor::state::ToolMode::Move,
+            theme::text(),
+            "Move Joint (R)",
+        )
+        .clicked()
+        {
+            android_bridge::haptic(HapticKind::Tick);
+            self.set_anim_dragger_tool(crate::anim_editor::state::ToolMode::Move);
+        }
+        if icon_pill(
+            ui,
+            "rotate-clockwise-2",
+            34.0,
+            cur_tool == crate::anim_editor::state::ToolMode::Rotate,
+            theme::text(),
+            "Rotate Joint (R)",
+        )
+        .clicked()
+        {
+            android_bridge::haptic(HapticKind::Tick);
+            self.set_anim_dragger_tool(crate::anim_editor::state::ToolMode::Rotate);
         }
     }
+
 
     /// Renders active plugin `DockWidgetPluginGui` and native plugin widgets as
     /// touch-friendly, screen-constrained floating windows while Mobile UI is active.
@@ -10939,417 +10668,6 @@ impl Editor {
         }
     }
 
-    fn mobile_scripts_browser(&mut self, ui: &mut egui::Ui) {
-        struct ScriptRow {
-            r: Ref,
-            name: String,
-            class: String,
-            service: String,
-            rel_path: String,
-            lines: usize,
-            is_open: bool,
-            is_active: bool,
-        }
-
-        let root_ref = self.game.doc.dom.root_ref();
-        let mut all_scripts: Vec<ScriptRow> = Vec::new();
-        let mut count_server = 0usize;
-        let mut count_local = 0usize;
-        let mut count_module = 0usize;
-
-        for inst in self.game.doc.dom.descendants_of(root_ref) {
-            let cls = inst.class.as_str();
-            if !matches!(cls, "Script" | "LocalScript" | "ModuleScript") {
-                continue;
-            }
-            match cls {
-                "Script" => count_server += 1,
-                "LocalScript" => count_local += 1,
-                "ModuleScript" => count_module += 1,
-                _ => {}
-            }
-            let r = inst.referent();
-            let mut chain: Vec<String> = Vec::new();
-            let mut cur = inst.parent();
-            while cur != root_ref && cur != Ref::none() {
-                if let Some(p) = self.game.doc.dom.get_by_ref(cur) {
-                    chain.push(p.name.clone());
-                    cur = p.parent();
-                } else {
-                    break;
-                }
-            }
-            chain.reverse();
-            let service = chain
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "DataModel".into());
-            let rel_path = if chain.len() > 1 {
-                chain[1..].join(" / ")
-            } else {
-                String::new()
-            };
-            let lines = match inst.properties.get(&rbx_dom_weak::ustr("Source")) {
-                Some(rbx_types::Variant::String(s)) => s.split('\n').count().max(1),
-                _ => 1,
-            };
-            all_scripts.push(ScriptRow {
-                r,
-                name: inst.name.clone(),
-                class: cls.to_string(),
-                service,
-                rel_path,
-                lines,
-                is_open: self.mobile_ui.open_scripts.contains(&r),
-                is_active: self.mobile_ui.active_script == Some(r),
-            });
-        }
-
-        // Top row: optional Back to active script + Search input + Clear
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            if let Some(active) = self.mobile_ui.active_script {
-                let back_lbl = self
-                    .game
-                    .doc
-                    .dom
-                    .get_by_ref(active)
-                    .map(|i| format!("← {}", i.name))
-                    .unwrap_or_else(|| "← Editor".into());
-                let btn = egui::Button::new(
-                    RichText::new(back_lbl).size(11.5).color(theme::text_on(theme::accent())).strong(),
-                )
-                .fill(theme::accent())
-                .corner_radius(7.0);
-                if ui.add(btn).clicked() {
-                    android_bridge::haptic(HapticKind::Tick);
-                    self.mobile_ui.scripts_browser_open = false;
-                }
-            }
-            let has_query = !self.mobile_ui.scripts_search.is_empty();
-            let search_w = (ui.available_width() - if has_query { 28.0 } else { 2.0 }).max(80.0);
-            ui.add_sized(
-                [search_w, 26.0],
-                egui::TextEdit::singleline(&mut self.mobile_ui.scripts_search)
-                    .id(egui::Id::new("mobile_scripts_search"))
-                    .hint_text("Search scripts or path…"),
-            );
-            if has_query && icon_pill(ui, "x", 24.0, false, theme::text_dim(), "Clear search").clicked() {
-                self.mobile_ui.scripts_search.clear();
-            }
-        });
-
-        ui.add_space(4.0);
-
-        // Class filter pills + "+ New" script menu
-        let total_count = all_scripts.len();
-        let mut insert_kind: Option<&'static str> = None;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(4.0, 2.0);
-            egui::ScrollArea::horizontal()
-                .id_salt("mobile_scripts_filter_bar")
-                .max_width((ui.available_width() - 62.0).max(80.0))
-                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        let (s_icon, s_col) = crate::class_icons::icon_for("Script");
-                        let (l_icon, l_col) = crate::class_icons::icon_for("LocalScript");
-                        let (m_icon, m_col) = crate::class_icons::icon_for("ModuleScript");
-                        let filters: [(u8, Option<&'static str>, String, Color32); 4] = [
-                            (0, None, format!("All ({total_count})"), theme::accent()),
-                            (1, Some(s_icon), format!("Script ({count_server})"), s_col),
-                            (2, Some(l_icon), format!("Local ({count_local})"), l_col),
-                            (3, Some(m_icon), format!("Module ({count_module})"), m_col),
-                        ];
-                        for (id, icon_opt, label, accent) in filters {
-                            let sel = self.mobile_ui.scripts_filter == id;
-                            let fill = if sel {
-                                Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 58)
-                            } else {
-                                glass_ink(12)
-                            };
-                            let stroke = if sel {
-                                Stroke::new(1.0, accent)
-                            } else {
-                                Stroke::new(1.0, glass_ink(18))
-                            };
-                            let text_col = if sel { Color32::WHITE } else { theme::text_dim() };
-                            let resp = if let Some(ic) = icon_opt {
-                                let mut job = egui::text::LayoutJob::default();
-                                if let Some((ch, fam)) = rustudio_engine::ti::glyph(ic) {
-                                    job.append(
-                                        &ch.to_string(),
-                                        0.0,
-                                        egui::TextFormat {
-                                            font_id: FontId::new(12.0, fam),
-                                            color: accent,
-                                            ..Default::default()
-                                        },
-                                    );
-                                    job.append(
-                                        " ",
-                                        0.0,
-                                        egui::TextFormat {
-                                            font_id: FontId::proportional(11.0),
-                                            color: text_col,
-                                            ..Default::default()
-                                        },
-                                    );
-                                }
-                                job.append(
-                                    &label,
-                                    0.0,
-                                    egui::TextFormat {
-                                        font_id: FontId::proportional(11.0),
-                                        color: text_col,
-                                        ..Default::default()
-                                    },
-                                );
-                                ui.add(
-                                    egui::Button::new(job)
-                                        .fill(fill)
-                                        .stroke(stroke)
-                                        .corner_radius(7.0),
-                                )
-                            } else {
-                                ui.add(
-                                    egui::Button::new(
-                                        RichText::new(label).size(11.0).color(text_col),
-                                    )
-                                    .fill(fill)
-                                    .stroke(stroke)
-                                    .corner_radius(7.0),
-                                )
-                            };
-                            if resp.clicked() {
-                                android_bridge::haptic(HapticKind::Tick);
-                                self.mobile_ui.scripts_filter = id;
-                            }
-                        }
-                    });
-                });
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.menu_button(
-                    RichText::new("+ New").size(11.0).color(Color32::WHITE).strong(),
-                    |ui| {
-                        if ui.button("Server Script (ServerScriptService)").clicked() {
-                            insert_kind = Some("Script");
-                            ui.close();
-                        }
-                        if ui.button("LocalScript (StarterPlayerScripts)").clicked() {
-                            insert_kind = Some("LocalScript");
-                            ui.close();
-                        }
-                        if ui.button("ModuleScript (ReplicatedStorage)").clicked() {
-                            insert_kind = Some("ModuleScript");
-                            ui.close();
-                        }
-                    },
-                );
-            });
-        });
-        if let Some(kind) = insert_kind {
-            android_bridge::haptic(HapticKind::Click);
-            self.mobile_insert_new_script(kind);
-            return;
-        }
-
-        ui.separator();
-
-        // Filter & sort scripts cleanly by service, then path, then name
-        let q = self.mobile_ui.scripts_search.trim().to_ascii_lowercase();
-        let filter = self.mobile_ui.scripts_filter;
-        all_scripts.retain(|s| {
-            let class_ok = match filter {
-                1 => s.class == "Script",
-                2 => s.class == "LocalScript",
-                3 => s.class == "ModuleScript",
-                _ => true,
-            };
-            if !class_ok {
-                return false;
-            }
-            if q.is_empty() {
-                return true;
-            }
-            s.name.to_ascii_lowercase().contains(&q)
-                || s.service.to_ascii_lowercase().contains(&q)
-                || s.rel_path.to_ascii_lowercase().contains(&q)
-        });
-        let service_rank = |svc: &str| -> u8 {
-            match svc {
-                "ServerScriptService" => 0,
-                "ReplicatedStorage" => 1,
-                "StarterPlayer" => 2,
-                "StarterGui" => 3,
-                "Workspace" => 4,
-                "ServerStorage" => 5,
-                "StarterPack" => 6,
-                "ReplicatedFirst" => 7,
-                _ => 8,
-            }
-        };
-        all_scripts.sort_by(|a, b| {
-            service_rank(&a.service)
-                .cmp(&service_rank(&b.service))
-                .then_with(|| a.service.cmp(&b.service))
-                .then_with(|| a.rel_path.to_ascii_lowercase().cmp(&b.rel_path.to_ascii_lowercase()))
-                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
-        });
-
-        if all_scripts.is_empty() {
-            ui.add_space(16.0);
-            ui.vertical_centered(|ui| {
-                ui.label(
-                    RichText::new(if total_count == 0 {
-                        "No scripts in this place yet."
-                    } else {
-                        "No scripts match your filter."
-                    })
-                    .size(12.5)
-                    .color(theme::text_dim()),
-                );
-                if total_count == 0 {
-                    ui.add_space(6.0);
-                    if ui.button("+ Insert Server Script").clicked() {
-                        self.mobile_insert_new_script("Script");
-                    }
-                }
-            });
-            return;
-        }
-
-        let mut pick: Option<Ref> = None;
-        egui::ScrollArea::vertical()
-            .id_salt("mobile_scripts_browser_scroll")
-            .auto_shrink([false, false])
-            .scroll_source(egui::scroll_area::ScrollSource::ALL)
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                let mut last_service = String::new();
-                for s in &all_scripts {
-                    if s.service != last_service {
-                        if !last_service.is_empty() {
-                            ui.add_space(6.0);
-                        }
-                        last_service = s.service.clone();
-                        let (svc_icon, svc_col) = crate::class_icons::icon_for(&s.service);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 4.0;
-                            let (ir, _) = ui.allocate_exact_size(Vec2::splat(13.0), Sense::hover());
-                            rustudio_engine::ti::paint(ui.painter(), ir, svc_icon, svc_col);
-                            ui.label(
-                                RichText::new(&s.service)
-                                    .size(10.5)
-                                    .strong()
-                                    .color(theme::text_dim()),
-                            );
-                        });
-                    }
-                    let (icon_name, icon_col) = crate::class_icons::icon_for(&s.class);
-                    let row_h = if s.rel_path.is_empty() { 34.0 } else { 42.0 };
-                    let row_w = ui.available_width();
-                    let (rect, resp) =
-                        ui.allocate_exact_size(Vec2::new(row_w, row_h), Sense::click());
-                    let bg = if s.is_active {
-                        Color32::from_rgba_unmultiplied(
-                            theme::accent().r(),
-                            theme::accent().g(),
-                            theme::accent().b(),
-                            42,
-                        )
-                    } else if resp.hovered() {
-                        glass_ink(18)
-                    } else {
-                        glass_ink(8)
-                    };
-                    let stroke = if s.is_active {
-                        Stroke::new(1.0, theme::accent())
-                    } else {
-                        Stroke::new(1.0, glass_ink(14))
-                    };
-                    ui.painter().rect(rect, 8.0, bg, stroke, egui::StrokeKind::Inside);
-
-                    // Left colored script class icon (matching Explorer)
-                    let badge_rect = Rect::from_center_size(
-                        Pos2::new(rect.min.x + 17.0, rect.center().y),
-                        Vec2::splat(18.0),
-                    );
-                    rustudio_engine::ti::paint(ui.painter(), badge_rect, icon_name, icon_col);
-
-                    // Right metadata (line count + open dot)
-                    let meta = format!("{} ln", s.lines);
-                    let meta_galley = ui.painter().layout_no_wrap(
-                        meta,
-                        FontId::proportional(10.5),
-                        theme::text_dim(),
-                    );
-                    let right_pad = 10.0;
-                    let meta_x = rect.max.x - right_pad - meta_galley.size().x;
-                    ui.painter().galley(
-                        Pos2::new(meta_x, rect.center().y - meta_galley.size().y * 0.5),
-                        meta_galley,
-                        theme::text_dim(),
-                    );
-                    if s.is_open {
-                        ui.painter().circle_filled(
-                            Pos2::new(meta_x - 8.0, rect.center().y),
-                            3.0,
-                            theme::accent(),
-                        );
-                    }
-
-                    // Script name + optional container path
-                    let text_left = badge_rect.max.x + 8.0;
-                    let text_right = (meta_x - if s.is_open { 16.0 } else { 8.0 }).max(text_left + 40.0);
-                    let text_clip = Rect::from_min_max(
-                        Pos2::new(text_left, rect.min.y),
-                        Pos2::new(text_right, rect.max.y),
-                    );
-                    let tp = ui.painter().with_clip_rect(text_clip);
-                    if s.rel_path.is_empty() {
-                        tp.text(
-                            Pos2::new(text_left, rect.center().y),
-                            egui::Align2::LEFT_CENTER,
-                            &s.name,
-                            FontId::proportional(12.5),
-                            theme::text(),
-                        );
-                    } else {
-                        tp.text(
-                            Pos2::new(text_left, rect.min.y + 13.0),
-                            egui::Align2::LEFT_CENTER,
-                            &s.name,
-                            FontId::proportional(12.5),
-                            theme::text(),
-                        );
-                        tp.text(
-                            Pos2::new(text_left, rect.min.y + 29.0),
-                            egui::Align2::LEFT_CENTER,
-                            &s.rel_path,
-                            FontId::proportional(10.5),
-                            theme::text_dim(),
-                        );
-                    }
-
-                    if resp.clicked() {
-                        pick = Some(s.r);
-                    }
-                }
-            });
-
-        if let Some(r) = pick {
-            android_bridge::haptic(HapticKind::Tick);
-            if !self.mobile_ui.open_scripts.contains(&r) {
-                self.mobile_ui.open_scripts.push(r);
-            }
-            self.mobile_ui.active_script = Some(r);
-            self.mobile_ui.scripts_browser_open = false;
-            android_bridge::hide_keyboard_now();
-        }
-    }
 
     /// Renders the unified, thumb-friendly Script Editor bottom toolbar directly
     /// above the soft keyboard (and docked at the bottom edge of the script view

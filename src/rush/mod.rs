@@ -25,6 +25,7 @@ pub mod orientation;
 pub mod settings;
 pub mod shell;
 pub mod templates;
+pub mod terrain;
 pub mod tokens;
 mod worlds;
 

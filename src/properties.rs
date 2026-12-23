@@ -24,6 +24,10 @@ use rustudio_core::doc;
 use rustudio_core::math::Xform;
 use crate::props_layout::{Category, Frame, Row};
 
+/// The same panel for fingers.
+#[path = "rush/properties.rs"]
+mod touch;
+
 pub(crate) const ROW_H: f32 = 21.0;
 pub(crate) const CAT_H: f32 = 25.0;
 pub(crate) const INDENT: f32 = 25.0;
@@ -247,6 +251,9 @@ pub struct PropertiesState {
     /// True while any Properties enum dropdown popup is open (suppresses
     /// viewport WASD and editor shortcuts so typing selects enum entries).
     pub enum_popup_open: bool,
+    /// The list sheet of the touch panel, and what was just picked in it.
+    touch_pick: Option<touch::Pick>,
+    touch_picked: Option<(String, usize)>,
     /// Cached undirected rigid-joint adjacency map `(doc_id, journal_end, links)`
     /// used by Edit-mode Mass/Assembly readouts so multi-selecting parts never
     /// rescans the entire DataModel per part per property row.
@@ -1145,6 +1152,10 @@ impl Editor {
         let ime_h = crate::android_bridge::ime_height_for(ui.ctx());
         self.props.ime_grew_this_frame = ime_h > self.props.last_ime_h + 1.0;
         self.props.last_ime_h = ime_h;
+        if crate::rush::kit::touch() {
+            self.touch_properties(ui);
+            return;
+        }
         // Studio: the filter field always, its shortcut in the hint; the
         // selection's class and name are in the panel's title.
         let filter_hint = if cfg!(target_os = "android") || rustudio_core::rustudio_settings::mobile_ui() {
@@ -1181,44 +1192,7 @@ impl Editor {
             self.props.editing = None;
             self.props.select_all_pending = false;
         }
-        let can_collide = !matches!(self.game.doc.prop(first, "CanCollide"), Some(Variant::Bool(false)));
-        let mut cats = self
-            .props
-            .cache
-            .entry((class.clone(), can_collide))
-            .or_insert_with(|| crate::props_layout::rows(&class, can_collide))
-            .clone();
-        // Multi-selection: keep only properties common to every selected class.
-        if sel.len() > 1 {
-            // Each distinct class once: a 1 000-part selection is a handful of classes.
-            let mut classes_set: rustc_hash::FxHashSet<rbx_dom_weak::Ustr> = rustc_hash::FxHashSet::default();
-            for &r in &sel {
-                if let Some(inst) = self.game.doc.dom.get_by_ref(r) {
-                    classes_set.insert(inst.class);
-                }
-            }
-            let classes: Vec<&str> = classes_set.iter().map(|c| c.as_str()).collect();
-            // Origin / Pivot rows stay while every selected class has them
-            // (a Part with a WedgePart or MeshPart keeps them).
-            let frame_kind = if class == "Camera" {
-                "Camera"
-            } else if doc::is_a(&class, "BasePart") {
-                "BasePart"
-            } else if doc::is_a(&class, "PVInstance") {
-                "PVInstance"
-            } else {
-                class.as_str()
-            };
-            for cat in &mut cats {
-                cat.rows.retain(|row| match row {
-                    Row::Prop(n, _) => {
-                        matches!(n.as_str(), "Name" | "ClassName" | "Parent" | "Archivable" | "UniqueId")
-                            || classes.iter().all(|c| has_prop(c, n))
-                    }
-                    Row::Frame(_, _) => classes.iter().all(|c| doc::is_a(c, frame_kind)),
-                });
-            }
-        }
+        let cats = self.props_rows_for(&sel, first, &class);
         let filter = self.props.filter.trim().to_lowercase();
         let mut edits: Vec<Edit> = Vec::new();
         egui::ScrollArea::vertical()
@@ -1295,6 +1269,50 @@ impl Editor {
         self.color_editors_ui(&ctx, &mut edits);
         self.apply_prop_edits(&sel, first, edits);
         self.apply_addon_doc_commands();
+    }
+
+    /// The categories and rows for the selection: with several things picked,
+    /// only what every selected class has.
+    fn props_rows_for(&mut self, sel: &[Ref], first: Ref, class: &str) -> Vec<Category> {
+        let can_collide = !matches!(self.game.doc.prop(first, "CanCollide"), Some(Variant::Bool(false)));
+        let mut cats = self
+            .props
+            .cache
+            .entry((class.to_string(), can_collide))
+            .or_insert_with(|| crate::props_layout::rows(class, can_collide))
+            .clone();
+        // Multi-selection: keep only properties common to every selected class.
+        if sel.len() > 1 {
+            // Each distinct class once: a 1 000-part selection is a handful of classes.
+            let mut classes_set: rustc_hash::FxHashSet<rbx_dom_weak::Ustr> = rustc_hash::FxHashSet::default();
+            for &r in sel {
+                if let Some(inst) = self.game.doc.dom.get_by_ref(r) {
+                    classes_set.insert(inst.class);
+                }
+            }
+            let classes: Vec<&str> = classes_set.iter().map(|c| c.as_str()).collect();
+            // Origin / Pivot rows stay while every selected class has them
+            // (a Part with a WedgePart or MeshPart keeps them).
+            let frame_kind = if class == "Camera" {
+                "Camera"
+            } else if doc::is_a(class, "BasePart") {
+                "BasePart"
+            } else if doc::is_a(class, "PVInstance") {
+                "PVInstance"
+            } else {
+                class
+            };
+            for cat in &mut cats {
+                cat.rows.retain(|row| match row {
+                    Row::Prop(n, _) => {
+                        matches!(n.as_str(), "Name" | "ClassName" | "Parent" | "Archivable" | "UniqueId")
+                            || classes.iter().all(|c| has_prop(c, n))
+                    }
+                    Row::Frame(_, _) => classes.iter().all(|c| doc::is_a(c, frame_kind)),
+                });
+            }
+        }
+        cats
     }
 
     fn category_folded(&self, cat: &Category) -> bool {
@@ -3275,6 +3293,20 @@ impl Editor {
         }
         ps::paint_slider(&painter, slider, spec.fraction(cur));
         let sresp = p.ui.interact(slider, p.ui.id().with(("slider", name)), Sense::click_and_drag());
+        self.slider_drag_edits(name, value, spec, &sresp, |x| ps::fraction_at(slider, x), edits);
+    }
+
+    /// A slider's drag: live while it moves, one undo step when it ends.
+    fn slider_drag_edits(
+        &mut self,
+        name: &str,
+        value: &Variant,
+        spec: crate::prop_slider::SliderSpec,
+        sresp: &egui::Response,
+        place: impl Fn(f32) -> f64,
+        edits: &mut Vec<Edit>,
+    ) {
+        let cur = number_of(value).unwrap_or(0.0);
         if sresp.drag_started() {
             let originals = self.game
                 .doc
@@ -3292,7 +3324,7 @@ impl Editor {
             self.props.active_row = Some(name.to_string());
         }
         if let Some(q) = sresp.interact_pointer_pos().filter(|_| sresp.dragged() || sresp.drag_started()) {
-            let nv = spec.value_at(ps::fraction_at(slider, q.x));
+            let nv = spec.value_at(place(q.x));
             if (nv - cur).abs() > 1e-9 {
                 let refs: Vec<Ref> = self.props.slider_drag.as_ref().map(|d| d.originals.iter().map(|(r, _)| *r).collect()).unwrap_or_default();
                 for r in refs {
@@ -3316,7 +3348,7 @@ impl Editor {
             }
         } else if sresp.clicked() {
             if let Some(q) = sresp.interact_pointer_pos() {
-                edits.push(Edit::Prop(name.to_string(), number_like(value, spec.value_at(ps::fraction_at(slider, q.x)))));
+                edits.push(Edit::Prop(name.to_string(), number_like(value, spec.value_at(place(q.x)))));
             }
         }
     }
@@ -3622,7 +3654,13 @@ impl Editor {
             match brick_popup_ui(ctx, &mut pop, current, self.game.frame_no) {
                 BrickPick::None => self.props.brick_popup = Some(pop),
                 BrickPick::Close => {}
-                BrickPick::Picked(b) => edits.push(Edit::Prop(pop.prop.clone(), Variant::BrickColor(b))),
+                BrickPick::Picked(b) => {
+                    edits.push(Edit::Prop(pop.prop.clone(), Variant::BrickColor(b)));
+                    // On phones the sheet still has to slide away.
+                    if crate::rush::kit::touch() {
+                        self.props.brick_popup = Some(pop);
+                    }
+                }
                 BrickPick::MoreColors => {
                     // Studio's More Colors opens the colour dialog on Color.
                     let rgb = current.map(rustudio_render::scene::brick_rgb).unwrap_or([163, 162, 165]);
@@ -4532,7 +4570,8 @@ fn text_cell_on(
     let out = egui::TextEdit::singleline(&mut text)
         .id(eid)
         .frame(egui::Frame::NONE)
-        .font(FontId::proportional(FONT))
+        .vertical_align(if crate::rush::kit::touch() { egui::Align::Center } else { egui::Align::TOP })
+        .font(if crate::rush::kit::touch() { crate::rush::kit::font(crate::rush::tokens::TYPE_BODY, crate::rush::kit::W::Medium) } else { FontId::proportional(FONT) })
         .show(&mut edit_ui);
     let resp = out.response.response.clone();
     if !mobile && sel.is_none() && pressed && frame_no > props.edit_open_frame {

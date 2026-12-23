@@ -116,6 +116,40 @@ impl Http for OfflineHttp {
     }
 }
 
+/// Recorded replies from a folder, for looking at the signed-in Toolbox on a
+/// development machine (`RUSH_TOOLBOX_DEMO=checks/toolbox/fixtures`).
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+pub struct DemoHttp(pub std::path::PathBuf);
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+impl Http for DemoHttp {
+    fn get(&self, url: &str, _cookie: bool) -> Result<(u16, Vec<u8>), String> {
+        let f = match url {
+            u if u.contains("items/details") => "items_details.json",
+            u if u.contains("/inventory/") => "v1_inventory_model.json",
+            u if u.contains("/creations/") => "v1_creations_model.json",
+            u if u.contains("/recent/") => "v1_recent_model.json",
+            u if u.contains("autocomplete") => "autocomplete_tre.json",
+            u if u.contains("searchCategoryType=Audio") => "v2_search_audio_rain.json",
+            u if u.contains("searchCategoryType=Decal") => "v2_search_decal_grass.json",
+            u if u.contains("searchCategoryType=MeshPart") => "v2_search_meshpart_rock.json",
+            u if u.contains("searchCategoryType=Plugin") => "v2_search_plugin_building.json",
+            u if u.contains("search") || u.contains("home") => "v2_search_model_tree.json",
+            _ => return Err("no recorded reply".into()),
+        };
+        std::fs::read(self.0.join(f)).map(|b| (200, b)).map_err(|e| e.to_string())
+    }
+    fn post(&self, _url: &str, _ct: &str, _body: &[u8]) -> Result<(u16, String), String> {
+        Err("no recorded reply".into())
+    }
+    fn user_id(&self) -> u64 {
+        1000001
+    }
+    fn signed_in(&self) -> bool {
+        true
+    }
+}
+
 /// Signed out: only public calls (thumbnails, CDN).
 #[cfg(not(target_arch = "wasm32"))]
 pub struct AnonHttp;

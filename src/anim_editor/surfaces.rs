@@ -22,6 +22,12 @@ pub fn style(ui: &mut Ui) {
     s.spacing.button_padding = vec2(10., 5.);
     s.spacing.interact_size.y = 26.;
     s.spacing.icon_width = 15.;
+    let touch = crate::rush::kit::touch();
+    if touch {
+        s.spacing.button_padding = vec2(14., 9.);
+        s.spacing.interact_size.y = 38.;
+        s.spacing.icon_width = 22.;
+    }
     let v = &mut s.visuals;
     v.extreme_bg_color = if t.is_dark {
         Color32::from_rgb(18, 19, 24)
@@ -34,17 +40,20 @@ pub fn style(ui: &mut Ui) {
     w.hovered.bg_stroke = Stroke::new(1., t.accent.gamma_multiply(0.8));
     w.active.bg_stroke = Stroke::new(1., t.accent);
     for state in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-        state.corner_radius = CornerRadius::same(5);
+        state.corner_radius = CornerRadius::same(if touch { 12 } else { 5 });
         state.expansion = 0.;
     }
 }
 
 pub fn card(ui: &Ui) -> Frame {
     let t = AceTheme::from_egui(ui.visuals());
+    let touch = crate::rush::kit::touch();
     Frame::NONE
         .inner_margin(12)
-        .corner_radius(7)
-        .fill(if t.is_dark {
+        .corner_radius(if touch { 16 } else { 7 })
+        .fill(if touch {
+            rustudio_engine::theme::panel()
+        } else if t.is_dark {
             Color32::from_rgb(34, 36, 44)
         } else {
             Color32::WHITE
@@ -76,13 +85,13 @@ pub fn badge(ui: &mut Ui, name: &str, color: Color32, size: f32) {
 
 pub fn icon_button(ui: &mut Ui, name: &str, hint: &str) -> Response {
     let t = AceTheme::from_egui(ui.visuals());
-    let (r, resp) = ui.allocate_exact_size(Vec2::splat(26.), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(Vec2::splat(if crate::rush::kit::touch() { 38. } else { 26. }), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, 5, t.border);
+        ui.painter().rect_filled(r, if r.width() > 30. { 12 } else { 5 }, t.border);
     }
     paint(
         ui,
-        r.shrink(5.),
+        Rect::from_center_size(r.center(), Vec2::splat(if r.width() > 30. { 20. } else { 16. })),
         name,
         if resp.hovered() {
             t.text
@@ -99,14 +108,15 @@ pub fn primary(ui: &mut Ui, label: &str) -> Response {
         egui::Button::new(RichText::new(label).strong().color(t.accent_text))
             .fill(t.accent)
             .stroke(Stroke::NONE)
-            .min_size(vec2(94., 30.)),
+            .corner_radius(if crate::rush::kit::touch() { 13 } else { 5 })
+            .min_size(if crate::rush::kit::touch() { vec2(110., 44.) } else { vec2(94., 30.) }),
     )
 }
 
 pub fn toggle(ui: &mut Ui, value: &mut bool, text: &str) -> Response {
     let t = AceTheme::from_egui(ui.visuals());
     let row = ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(28., 16.), Sense::hover());
+        let (r, _) = ui.allocate_exact_size(if crate::rush::kit::touch() { vec2(46., 28.) } else { vec2(28., 16.) }, Sense::hover());
         let label = ui.label(text);
         let mut response = ui.interact(r.union(label.rect), ui.next_auto_id(), Sense::click());
         if response.clicked() {
@@ -116,7 +126,7 @@ pub fn toggle(ui: &mut Ui, value: &mut bool, text: &str) -> Response {
         let amount = ui.ctx().animate_bool(response.id, *value);
         ui.painter().rect_filled(
             r,
-            8,
+            r.height() * 0.5,
             if *value {
                 t.accent
             } else if response.hovered() {
@@ -126,8 +136,8 @@ pub fn toggle(ui: &mut Ui, value: &mut bool, text: &str) -> Response {
             },
         );
         ui.painter().circle_filled(
-            r.left_center() + vec2(8. + 12. * amount, 0.),
-            5.6,
+            r.left_center() + vec2(r.height() * 0.5 + (r.width() - r.height()) * amount, 0.),
+            r.height() * 0.5 - 2.4,
             Color32::WHITE,
         );
         response

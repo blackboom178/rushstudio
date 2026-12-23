@@ -78,6 +78,9 @@ fn header_font(_ui: &Ui) -> FontId {
 /// The Create / Edit strip: the picked tab has a 2 px accent line on top
 /// and the panel's colour; the strip is a shade lighter.
 pub fn tabs(ui: &mut Ui, names: &[&str], current: &mut usize) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::tabs(ui, names, current);
+    }
     let touch = is_touch_ui(ui);
     let w = ui.available_width();
     let (r, _) = ui.allocate_exact_size(vec2(w, 31.0), Sense::hover());
@@ -124,6 +127,9 @@ pub struct TileIcon {
 }
 
 pub fn tiles<T: Copy + PartialEq>(ui: &mut Ui, items: &[(T, &str, TileIcon)], current: Option<T>) -> Option<T> {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::tiles(ui, items, current);
+    }
     let mut clicked = None;
     let touch = is_touch_ui(ui);
     let avail_w = ui.available_width();
@@ -160,6 +166,9 @@ pub fn tiles<T: Copy + PartialEq>(ui: &mut Ui, items: &[(T, &str, TileIcon)], cu
 /// A section header ("Brush Settings") with its chevron; click folds it.
 /// Returns whether it is open.
 pub fn section(ui: &mut Ui, title: &str) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::section(ui, title);
+    }
     let indent = row_indent(ui);
     let id = ui.id().with(("te_section", title));
     let mut open = ui.data_mut(|d| *d.get_persisted_mut_or_insert_with(id, || true));
@@ -180,6 +189,9 @@ pub fn section(ui: &mut Ui, title: &str) -> bool {
 /// One settings row: the label in its column (top aligned) and `add`'s
 /// controls in the rest, `h` tall.
 pub fn row<R>(ui: &mut Ui, label: &str, h: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::row(ui, label, add);
+    }
     let indent = row_indent(ui);
     let label_w = row_label_w(ui);
     let w = ui.available_width();
@@ -200,6 +212,9 @@ pub fn row<R>(ui: &mut Ui, label: &str, h: f32, add: impl FnOnce(&mut Ui) -> R) 
 
 /// A label on its own line across the panel ("Source Material").
 pub fn caption(ui: &mut Ui, label: &str) {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::caption(ui, label);
+    }
     let indent = row_indent(ui);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::hover());
     ui.painter().text(pos2(r.min.x + indent, r.center().y), Align2::LEFT_CENTER, label, font(), theme::text());
@@ -215,6 +230,9 @@ pub enum Seg {
 /// Studio's segmented control: an outlined bar split evenly, the picked
 /// segment filled. Text segments are 24 tall, icon ones 52.
 pub fn segmented<T: Copy + PartialEq>(ui: &mut Ui, value: &mut T, opts: &[(T, Seg)]) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::segmented(ui, value, opts);
+    }
     let touch = is_touch_ui(ui);
     let icons = opts.iter().any(|(_, s)| matches!(s, Seg::Icon(_)));
     let h = if icons { 52.0 } else { ROW_H };
@@ -264,6 +282,9 @@ pub fn segmented<T: Copy + PartialEq>(ui: &mut Ui, value: &mut T, opts: &[(T, Se
 /// places shown.
 pub fn number(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value: &mut f32, w: f32, range: (f32, f32), decimals: usize) -> bool {
     let id = ui.id().with(("te_num", id));
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::number(ui, id, value, w, range, decimals, "");
+    }
     let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
     ui.painter().rect_filled(r, 3.0, field());
     let fmt = |v: f32| {
@@ -309,6 +330,9 @@ pub fn number(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, value: &m
 /// Number box then a slider across the rest (Brush Size, Strength,
 /// Blending): white fill to the knob, a 16 px white knob.
 pub fn slider(ui: &mut Ui, id: &str, value: &mut f32, range: (f32, f32), step: f32, decimals: usize) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::slider(ui, id, value, range, step, decimals);
+    }
     let mut changed = number(ui, id, value, 50.0, range, decimals);
     ui.add_space(10.0);
     let w = ui.available_width();
@@ -337,6 +361,9 @@ pub fn slider(ui: &mut Ui, id: &str, value: &mut f32, range: (f32, f32), step: f
 
 /// Studio's checkbox: an outlined 18 px square, white with a dark tick when on.
 pub fn checkbox(ui: &mut Ui, value: &mut bool, text: Option<&str>) -> bool {
+    if let Some(name) = text.filter(|_| crate::rush::kit::touch()) {
+        return crate::rush::terrain::check_row(ui, name, value);
+    }
     let touch = is_touch_ui(ui);
     let tw = text.map(|t| text_w(ui, t, &font()) + 10.0).unwrap_or(0.0);
     let (r, resp) = ui.allocate_exact_size(vec2(22.0 + tw, ROW_H - 2.0), Sense::click());
@@ -358,8 +385,19 @@ pub fn checkbox(ui: &mut Ui, value: &mut bool, text: Option<&str>) -> bool {
     false
 }
 
+/// A label with a lone checkbox (a switch on phones).
+pub fn check_row(ui: &mut Ui, label: &str, value: &mut bool) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::check_row(ui, label, value);
+    }
+    row(ui, label, ROW_H, |ui| checkbox(ui, value, None))
+}
+
 /// X [ ] Y [ ] Z [ ] number boxes (Selection Size / Position, Rotation).
 pub fn vec3(ui: &mut Ui, id: &str, v: &mut [f32; 3], range: (f32, f32)) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::vec3(ui, id, v, range);
+    }
     let mut changed = false;
     let bw = ((ui.available_width() - 3.0 * 18.0) / 3.0).clamp(30.0, 54.0);
     for (k, axis) in ["X", "Y", "Z"].iter().enumerate() {
@@ -381,6 +419,9 @@ pub fn int_field(ui: &mut Ui, id: &str, value: &mut f32, range: (f32, f32)) -> b
 pub fn seed_field(ui: &mut Ui, id: &str, value: &mut i64) -> bool {
     let w = ui.available_width();
     let id = ui.id().with(("te_seed", id));
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::seed_field(ui, id, value);
+    }
     let (r, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
     ui.painter().rect_filled(r, 3.0, field());
     let mut editing: Option<String> = ui.data(|d| d.get_temp(id));
@@ -411,6 +452,9 @@ pub fn seed_field(ui: &mut Ui, id: &str, value: &mut i64) -> bool {
 /// The full-width blue button (Generate, Fill, Create …), or the grey
 /// disabled one (Clear All Terrain while there is none).
 pub fn primary(ui: &mut Ui, text: &str, enabled: bool) -> bool {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::primary(ui, text, enabled);
+    }
     let touch = is_touch_ui(ui);
     let indent = row_indent(ui);
     let w = (ui.available_width() - indent - 8.0).max(80.0);
@@ -433,6 +477,9 @@ pub fn primary(ui: &mut Ui, text: &str, enabled: bool) -> bool {
 /// A grey bordered box for an image (Import's Heightmap / Colormap):
 /// shows the file name once one is picked; click to choose.
 pub fn image_box(ui: &mut Ui, name: Option<&str>, preview: Option<&egui::TextureHandle>) -> egui::Response {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::image_box(ui, name, preview);
+    }
     let touch = is_touch_ui(ui);
     let (r, resp) = ui.allocate_exact_size(vec2(100.0, 100.0), Sense::click());
     let p = ui.painter();
@@ -452,6 +499,16 @@ pub fn image_box(ui: &mut Ui, name: Option<&str>, preview: Option<&egui::Texture
 /// the material's colour; the picked one outlined in the accent blue.
 /// Returns the material clicked.
 pub fn material_grid(ui: &mut Ui, id: &str, items: &[u8], current: u8) -> Option<u8> {
+    if crate::rush::kit::touch() {
+        return crate::rush::terrain::material_grid(ui, id, items, current, |ui, m, r| {
+            if let Some(tex) = textured_ball(ui.ctx(), m) {
+                ui.painter().image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+            } else {
+                let c = rustudio_core::terrain::material_color(m);
+                ball(ui.painter(), r.center(), r.width() * 0.5, Color32::from_rgb(c[0], c[1], c[2]));
+            }
+        });
+    }
     let touch = is_touch_ui(ui);
     let indent = row_indent(ui);
     let cols = 6usize;

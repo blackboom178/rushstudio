@@ -533,6 +533,208 @@ pub fn slider(ui: &mut Ui, id: Id, v: &mut f32, min: f32, max: f32, step: f32, w
     resp
 }
 
+/// The look of [`slider`], for sliders that keep their own drag.
+pub fn paint_slider(ui: &Ui, r: Rect, resp: &Response, frac: f64) {
+    let k = press(ui, resp);
+    let x = r.left() + 14.0 + (r.width() - 28.0).max(1.0) * (frac as f32).clamp(0.0, 1.0);
+    let p = ui.painter();
+    let line = Rect::from_min_max(pos2(r.left() + 2.0, r.center().y - 2.5), pos2(r.right() - 2.0, r.center().y + 2.5));
+    p.rect_filled(line, CornerRadius::same(3), t::border());
+    p.rect_filled(Rect::from_min_max(line.min, pos2(x, line.max.y)), CornerRadius::same(3), t::accent());
+    let c = pos2(x, r.center().y);
+    let kr = 12.0 + 1.5 * k;
+    p.add(egui::Shadow { offset: [0, 2], blur: 6, spread: 0, color: Color32::from_black_alpha(80) }.as_shape(Rect::from_center_size(c, Vec2::splat(kr * 2.0)), CornerRadius::same(255)));
+    p.circle_filled(c, kr, Color32::WHITE);
+}
+
+// ── Panels ───────────────────────────────────────────────────────────────────
+
+/// Panels are drawn for fingers (the phone interface), not a mouse.
+pub fn touch() -> bool {
+    rustudio_core::rustudio_settings::mobile_ui()
+}
+
+/// Gives the plain widgets inside a panel (buttons, boxes, menus, ticks) the
+/// app's shapes, sizes and type, so panels that come from Rustudio belong.
+pub fn panel_style(ui: &mut Ui) {
+    let s = ui.style_mut();
+    s.text_styles.insert(egui::TextStyle::Body, font(t::TYPE_BODY, W::Regular));
+    s.text_styles.insert(egui::TextStyle::Button, font(t::TYPE_BODY, W::Medium));
+    s.text_styles.insert(egui::TextStyle::Small, font(t::TYPE_LABEL, W::Regular));
+    s.text_styles.insert(egui::TextStyle::Heading, font(t::TYPE_HEADING, W::Semibold));
+    let sp = &mut s.spacing;
+    sp.interact_size = vec2(44.0, 40.0);
+    sp.button_padding = vec2(14.0, 8.0);
+    sp.item_spacing = vec2(8.0, 8.0);
+    sp.icon_width = 22.0;
+    sp.icon_width_inner = 13.0;
+    sp.icon_spacing = 9.0;
+    sp.combo_height = 320.0;
+    sp.slider_width = 160.0;
+    sp.slider_rail_height = 5.0;
+    sp.menu_margin = egui::Margin::same(8);
+    sp.scroll = egui::style::ScrollStyle { bar_width: 3.0, ..egui::style::ScrollStyle::floating() };
+    let v = &mut s.visuals;
+    v.menu_corner_radius = t::radius(16);
+    v.window_corner_radius = t::radius(18);
+    v.text_edit_bg_color = Some(t::elevated());
+    v.selection.bg_fill = t::accent();
+    v.selection.stroke = Stroke::new(1.0, t::on_accent());
+    v.slider_trailing_fill = true;
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = t::radius(11);
+        w.bg_fill = t::elevated();
+        w.weak_bg_fill = t::elevated();
+        w.bg_stroke = Stroke::NONE;
+        w.expansion = 0.0;
+        w.fg_stroke.color = t::text();
+    }
+    v.widgets.active.weak_bg_fill = pressed_fill(t::elevated(), 1.0);
+    v.widgets.active.bg_fill = pressed_fill(t::elevated(), 1.0);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(0.75, t::border());
+    v.widgets.noninteractive.corner_radius = t::radius(11);
+}
+
+/// A search box: a glass, the words, and a cross once there are some.
+pub fn search(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> Response {
+    let (r, back) = ui.allocate_exact_size(vec2(ui.available_width(), 42.0), Sense::click());
+    let fid = Id::new(id);
+    let lit = motion::fade(ui.ctx(), fid.with("lit"), ui.ctx().memory(|m| m.has_focus(fid)));
+    let p = ui.painter();
+    p.rect_filled(r, t::radius(13), t::elevated());
+    if lit > 0.0 {
+        p.rect_stroke(r, t::radius(13), Stroke::new(1.5, t::accent_ink().gamma_multiply(lit)), StrokeKind::Inside);
+    }
+    ti::paint(p, Rect::from_center_size(pos2(r.left() + 21.0, r.center().y), Vec2::splat(17.0)), "search", t::text_dim());
+    let clear = !s.is_empty();
+    let inner = Rect::from_min_max(pos2(r.left() + 38.0, r.top()), pos2(r.right() - if clear { 42.0 } else { 12.0 }, r.bottom()));
+    let mut c = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    c.set_clip_rect(inner.intersect(ui.clip_rect()));
+    let resp = c.add_sized(
+        inner.size(),
+        egui::TextEdit::singleline(s)
+            .id(fid)
+            .font(font(t::TYPE_BODY, W::Regular))
+            .hint_text(egui::RichText::new(hint).font(font(t::TYPE_BODY, W::Regular)).color(t::text_dim()))
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
+            .vertical_align(egui::Align::Center),
+    );
+    if clear {
+        let x = Rect::from_center_size(pos2(r.right() - 21.0, r.center().y), Vec2::splat(42.0));
+        let xr = ui.interact(x, fid.with("clear"), Sense::click());
+        paint_pressable(ui, x, &xr, "Clear search", |ui, r, k| {
+            ui.painter().circle_filled(r.center(), 10.0, pressed_fill(t::text_dim().gamma_multiply(0.45), k));
+            ti::paint(ui.painter(), Rect::from_center_size(r.center(), Vec2::splat(12.0)), "x", t::elevated());
+        });
+        if xr.clicked() {
+            haptic(HapticKind::Tick);
+            s.clear();
+            resp.request_focus();
+        }
+    }
+    if back.clicked() || resp.clicked() || resp.gained_focus() {
+        resp.request_focus();
+        crate::android_bridge::show_keyboard_now();
+    }
+    resp
+}
+
+/// A small arrow that turns as its section opens.
+pub fn chevron(ui: &Ui, c: Pos2, id: Id, open: bool) {
+    let a = motion::spring(ui.ctx(), id.with("chev"), if open { 1.0 } else { 0.0 }, Spring::UI) * std::f32::consts::FRAC_PI_2;
+    let rot = egui::emath::Rot2::from_angle(a);
+    let pts = [vec2(-2.4, -4.6), vec2(2.4, 0.0), vec2(-2.4, 4.6)].map(|v| c + rot * v).to_vec();
+    ui.painter().add(Shape::line(pts, Stroke::new(1.8, t::text_dim())));
+}
+
+/// A section's heading. Tap to fold; an optional plus at its end. Returns
+/// (fold tapped, plus tapped).
+pub fn fold_head(ui: &mut Ui, title: &str, open: bool, plus: Option<&str>) -> (bool, bool) {
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
+    let fixed = plus.is_some() || title == "Attributes";
+    let y = r.bottom() - 17.0;
+    text(ui.painter(), pos2(r.left() + 4.0, y), Align2::LEFT_CENTER, title, t::TYPE_HEADING, W::Semibold, if open { t::text() } else { t::text().gamma_multiply(0.8 - 0.1 * press(ui, &resp)) });
+    let nm = title.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::CollapsingHeader, true, &nm));
+    let end = pos2(r.right() - 14.0, y);
+    if let Some(name) = plus {
+        let pr = Rect::from_center_size(end - vec2(2.0, 0.0), Vec2::splat(t::TOUCH_COMPACT));
+        let x = ui.interact(pr, resp.id.with("plus"), Sense::click());
+        paint_pressable(ui, pr, &x, name, |ui, r, k| {
+            ui.painter().circle_filled(r.center(), 14.0, pressed_fill(t::elevated(), k));
+            ti::paint(ui.painter(), Rect::from_center_size(r.center(), Vec2::splat(16.0)), "plus", t::accent_ink());
+        });
+        return (false, x.clicked());
+    }
+    if !fixed {
+        chevron(ui, end, resp.id, open);
+        if resp.clicked() {
+            haptic(HapticKind::Tick);
+        }
+    }
+    (resp.clicked() && !fixed, false)
+}
+
+/// Rows on one rounded surface.
+pub fn card<R>(ui: &mut Ui, rows: impl FnOnce(&mut Ui) -> R) -> R {
+    let bg = ui.painter().add(Shape::Noop);
+    let w = ui.available_width();
+    let out = ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.set_width(w);
+        rows(ui)
+    });
+    ui.painter().set(bg, egui::epaint::RectShape::new(out.response.rect, t::radius(16), t::surface(), edge(), StrokeKind::Inside));
+    out.inner
+}
+
+/// A quiet centred sentence.
+pub fn note(ui: &mut Ui, s: &str) {
+    let w = ui.available_width();
+    let g = galley_centred(ui.painter(), s, t::TYPE_BODY, W::Regular, t::text_dim(), (w - 40.0).max(80.0), 4);
+    let (r, _) = ui.allocate_exact_size(vec2(w, g.size().y + 12.0), Sense::hover());
+    ui.painter().galley(pos2(r.center().x, r.top() + 6.0), g, t::text_dim());
+}
+
+/// X red, Y green, Z blue, as on the handles in the scene.
+pub fn axis_ink(a: &str) -> Color32 {
+    let dark = theme::is_dark();
+    match a.as_bytes().first() {
+        Some(b'X') => if dark { Color32::from_rgb(255, 107, 107) } else { Color32::from_rgb(200, 40, 48) },
+        Some(b'Y') => if dark { Color32::from_rgb(92, 214, 122) } else { Color32::from_rgb(20, 128, 60) },
+        Some(b'Z') => if dark { Color32::from_rgb(110, 160, 255) } else { Color32::from_rgb(36, 88, 220) },
+        _ => t::text_dim(),
+    }
+}
+
+/// A colour, with an edge so white and black both show.
+pub fn swatch(p: &Painter, r: Rect, c: Color32) {
+    p.rect_filled(r, t::radius(9), c);
+    p.rect_stroke(r, t::radius(9), Stroke::new(1.0, t::text().gamma_multiply(0.22)), StrokeKind::Inside);
+}
+
+/// Colours blended along a strip; `stops` run 0..1.
+pub fn gradient(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
+    let mut m = egui::Mesh::default();
+    for w in stops.windows(2) {
+        let i = m.vertices.len() as u32;
+        for (at, c) in w {
+            let x = r.left() + at.clamp(0.0, 1.0) * r.width();
+            m.colored_vertex(pos2(x, r.top()), *c);
+            m.colored_vertex(pos2(x, r.bottom()), *c);
+        }
+        m.add_triangle(i, i + 1, i + 2);
+        m.add_triangle(i + 1, i + 2, i + 3);
+    }
+    if m.is_empty() {
+        p.rect_filled(r, 0, stops.first().map_or(t::elevated(), |s| s.1));
+    } else {
+        p.add(Shape::mesh(m));
+    }
+    p.rect_stroke(r, 0, Stroke::new(1.0, t::text().gamma_multiply(0.22)), StrokeKind::Inside);
+}
+
 // ── Grouped lists ────────────────────────────────────────────────────────────
 
 pub enum Trail<'a> {

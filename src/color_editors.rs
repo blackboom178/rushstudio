@@ -85,6 +85,10 @@ fn rgb_of(n: u16) -> [u8; 3] {
     BrickColor::from_number(n).map(rustudio_render::scene::brick_rgb).unwrap_or([163, 162, 165])
 }
 
+/// Both, as sheets for fingers.
+#[path = "rush/color.rs"]
+mod touch;
+
 pub struct BrickPopup {
     /// The property it edits ("BrickColor", or a BrickColorValue's "Value").
     pub prop: String,
@@ -111,6 +115,9 @@ pub enum BrickPick {
 
 /// Draws the BrickColor popup; what the user did with it.
 pub fn brick_popup_ui(ctx: &egui::Context, pop: &mut BrickPopup, current: Option<BrickColor>, frame: u64) -> BrickPick {
+    if crate::rush::kit::touch() {
+        return touch::bricks(ctx, pop, current);
+    }
     let mut out = BrickPick::None;
     let origin = popup_origin(ctx, pop);
     let area = egui::Area::new(egui::Id::new("brickcolor_popup"))
@@ -425,6 +432,9 @@ pub fn clamp_dialog_origin(ctx: &egui::Context, pos: Pos2) -> Pos2 {
 /// `rustudio.modern-color-picker` addon is enabled, and preserves the classic
 /// Studio / Qt `Select Color` dialog by default.
 pub fn color_dialog_ui(ctx: &egui::Context, d: &mut ColorDialog, custom: &mut [Option<[u8; 3]>; 16], frame: u64) -> DialogOut {
+    if crate::rush::kit::touch() {
+        return touch::dialog(ctx, d, custom);
+    }
     if crate::addons::modern_color_picker_enabled()
         || std::env::var("RUSTUDIO_MODERN_COLOR_PICKER").as_deref() == Ok("1")
     {

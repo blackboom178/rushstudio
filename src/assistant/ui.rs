@@ -503,9 +503,12 @@ fn ensure_assistant_ime_output(ctx: &egui::Context, rect: Rect, clip: Rect) {
     });
 }
 #[inline]
-fn canvas_bg() -> Color32 { theme::panel() }
+fn canvas_bg() -> Color32 { if touch() { theme::bg() } else { theme::panel() } }
+#[inline] fn touch() -> bool { crate::rush::kit::touch() }
+/// Studio's own size, or the one for fingers.
+#[inline] fn px(desktop: f32, finger: f32) -> f32 { if touch() { finger } else { desktop } }
 #[inline] fn border_subtle() -> Color32 { theme::divider() }
-#[inline] fn composer_bg() -> Color32 { theme::panel_dark() }
+#[inline] fn composer_bg() -> Color32 { if touch() { theme::panel() } else { theme::panel_dark() } }
 #[inline] fn composer_border() -> Color32 { theme::divider() }
 #[inline] fn composer_border_focus() -> Color32 { theme::accent() }
 #[inline] fn pill_bg() -> Color32 { theme::panel_alt() }
@@ -658,6 +661,24 @@ impl Editor {
                 self.assistant.byok.provider = first_prov;
                 self.assistant.byok.save();
             } else {
+                if touch() {
+                    use crate::rush::kit;
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    egui::ScrollArea::vertical().id_salt("ai_welcome").auto_shrink([false, false]).show(ui, |ui| {
+                        kit::empty(ui, "sparkles", "An AI that helps you build", "Sign in to Roblox to use Studio Assistant, or bring your own API key (Anthropic, OpenAI, Gemini) with full MCP access.");
+                        ui.add_space(14.0);
+                        let w = ui.available_width();
+                        if kit::button(ui, w, Some("user"), "Sign in to Roblox", kit::Kind::Primary).clicked() {
+                            self.game.account.open = true;
+                        }
+                        ui.add_space(10.0);
+                        if kit::button(ui, w, Some("key"), "Use your own API key", kit::Kind::Quiet).clicked() {
+                            self.assistant.settings_open = true;
+                        }
+                        ui.add_space(20.0);
+                    });
+                    return;
+                }
                 ui.add_space(36.0);
                 ui.vertical_centered(|ui| {
                     let (ir, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
@@ -789,7 +810,7 @@ impl Editor {
         // reserved height so wrapped or multi-line drafts can never push the
         // bottom action row (Send / Stop, Agent, model picker) below the clip edge.
         let max_lines = if compact_ime { 2 } else { 5 };
-        let input_font = FontId::proportional(13.0);
+        let input_font = FontId::proportional(px(13.0, 16.0));
         let row_h = ui.fonts_mut(|f| f.row_height(&input_font))
             + ui.spacing().extra_text_line_spacing;
         let item_spacing_y = ui.spacing().item_spacing.y;
@@ -1109,7 +1130,8 @@ impl Editor {
 
     fn assistant_header_ui(&mut self, ui: &mut egui::Ui) {
         let full_w = ui.available_width();
-        let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(full_w, 40.0), Sense::hover());
+        let (bar_rect, _) = ui.allocate_exact_size(Vec2::new(full_w, px(40.0, 44.0)), Sense::hover());
+        if !touch() {
         ui.painter().line_segment(
             [
                 Pos2::new(bar_rect.min.x, bar_rect.max.y),
@@ -1117,8 +1139,9 @@ impl Editor {
             ],
             Stroke::new(1.0, border_subtle()),
         );
+        }
 
-        let inner = bar_rect.shrink2(Vec2::new(12.0, 0.0));
+        let inner = bar_rect.shrink2(Vec2::new(px(12.0, 0.0), 0.0));
         let mut child = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(inner)
@@ -1135,11 +1158,11 @@ impl Editor {
         let title_display = truncate_label(&active_title, 26);
         let title_galley = child.painter().layout_no_wrap(
             title_display,
-            FontId::proportional(13.5),
+            FontId::proportional(px(13.5, 15.5)),
             text_bright(),
         );
         let btn_w = (title_galley.size().x + 28.0).min((inner.width() - 90.0).max(90.0));
-        let (tr, tresp) = child.allocate_exact_size(Vec2::new(btn_w, 28.0), Sense::click());
+        let (tr, tresp) = child.allocate_exact_size(Vec2::new(btn_w, px(28.0, 40.0)), Sense::click());
         if tresp.hovered() {
             child.painter().rect_filled(tr, 6.0, pill_bg());
         }
@@ -1729,7 +1752,7 @@ impl Editor {
                                     egui::TextEdit::multiline(&mut self.assistant.input)
                                         .id(composer_id)
                                         .frame(Frame::NONE)
-                                        .font(FontId::proportional(13.0))
+                                        .font(FontId::proportional(px(13.0, 16.0)))
                                         .text_color(text_bright())
                                         .desired_width(f32::INFINITY)
                                         .desired_rows(1)
@@ -3340,7 +3363,7 @@ fn tool_approval_preview(tc: &ToolCallRecord) -> Option<String> {
 
 fn starter_chip(ui: &mut egui::Ui, icon: &str, label: &str) -> egui::Response {
     let w = ui.available_width().min(320.0);
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(w + px(0.0, 60.0).min((ui.available_width() - w).max(0.0)), px(34.0, 48.0)), Sense::click());
     let bg = if resp.hovered() {
         pill_bg()
     } else {
@@ -3351,16 +3374,16 @@ fn starter_chip(ui: &mut egui::Ui, icon: &str, label: &str) -> egui::Response {
     } else {
         border_subtle()
     };
-    ui.painter().rect_filled(r, 8.0, bg);
+    ui.painter().rect_filled(r, px(8.0, 14.0), bg);
     ui.painter()
-        .rect_stroke(r, 8.0, Stroke::new(1.0, border), StrokeKind::Inside);
-    let ir = Rect::from_center_size(Pos2::new(r.min.x + 17.0, r.center().y), Vec2::splat(14.0));
+        .rect_stroke(r, px(8.0, 14.0), Stroke::new(1.0, border), StrokeKind::Inside);
+    let ir = Rect::from_center_size(Pos2::new(r.min.x + px(17.0, 22.0), r.center().y), Vec2::splat(px(14.0, 18.0)));
     ti::paint(ui.painter(), ir, icon, text_muted());
     let g = ui
         .painter()
-        .layout_no_wrap(label.into(), FontId::proportional(12.5), theme::text());
+        .layout_no_wrap(label.into(), FontId::proportional(px(12.5, 15.0)), theme::text());
     ui.painter().galley(
-        Pos2::new(r.min.x + 32.0, r.center().y - g.size().y / 2.0),
+        Pos2::new(r.min.x + px(32.0, 42.0), r.center().y - g.size().y / 2.0),
         g,
         theme::text(),
     );
@@ -3375,11 +3398,11 @@ fn icon_btn(
     color: Color32,
     tooltip: &str,
 ) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(Vec2::splat(box_sz), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(Vec2::splat(px(box_sz, box_sz.max(36.0))), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, 6.0, pill_bg());
+        ui.painter().rect_filled(r, px(6.0, 11.0), pill_bg());
     }
-    let ir = Rect::from_center_size(r.center(), Vec2::splat(icon_sz));
+    let ir = Rect::from_center_size(r.center(), Vec2::splat(px(icon_sz, (icon_sz * 1.3).min(20.0))));
     ti::paint(
         ui.painter(),
         ir,
@@ -3607,13 +3630,13 @@ fn question_option_button(
     max_w: f32,
 ) -> egui::Response {
     const PAD_X: f32 = 12.0;
-    const PAD_Y: f32 = 6.0;
+    let pad_y: f32 = px(6.0, 11.0);
     let wrap_w = (max_w - PAD_X * 2.0).max(40.0);
     let g = ui
         .painter()
-        .layout(label.into(), FontId::proportional(12.0), fg, wrap_w);
+        .layout(label.into(), FontId::proportional(px(12.0, 14.5)), fg, wrap_w);
     let btn_w = (g.size().x + PAD_X * 2.0).min(max_w).max(60.0);
-    let btn_h = (g.size().y + PAD_Y * 2.0).max(26.0);
+    let btn_h = (g.size().y + pad_y * 2.0).max(26.0);
     let (r, resp) = ui.allocate_exact_size(Vec2::new(btn_w, btn_h), Sense::click());
     let fill = if resp.hovered() {
         if bg == Color32::TRANSPARENT {
@@ -3627,7 +3650,7 @@ fn question_option_button(
         bg
     };
     if fill != Color32::TRANSPARENT {
-        ui.painter().rect_filled(r, 10.0, fill);
+        ui.painter().rect_filled(r, px(10.0, 13.0), fill);
     }
     ui.painter().galley(
         Pos2::new(r.min.x + PAD_X, r.center().y - g.size().y / 2.0),
@@ -3640,8 +3663,8 @@ fn question_option_button(
 fn pill_button(ui: &mut egui::Ui, label: &str, bg: Color32, fg: Color32) -> egui::Response {
     let g = ui
         .painter()
-        .layout_no_wrap(label.into(), FontId::proportional(12.0), fg);
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 20.0, 26.0), Sense::click());
+        .layout_no_wrap(label.into(), FontId::proportional(px(12.0, 14.5)), fg);
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + px(20.0, 30.0), px(26.0, 38.0)), Sense::click());
     let fill = if resp.hovered() {
         if bg == Color32::TRANSPARENT {
             pill_bg()
@@ -3654,7 +3677,7 @@ fn pill_button(ui: &mut egui::Ui, label: &str, bg: Color32, fg: Color32) -> egui
         bg
     };
     if fill != Color32::TRANSPARENT {
-        ui.painter().rect_filled(r, 13.0, fill);
+        ui.painter().rect_filled(r, px(13.0, 19.0), fill);
     }
     ui.painter().galley(
         Pos2::new(r.center().x - g.size().x / 2.0, r.center().y - g.size().y / 2.0),
@@ -3665,18 +3688,18 @@ fn pill_button(ui: &mut egui::Ui, label: &str, bg: Color32, fg: Color32) -> egui
 }
 
 fn menu_row_btn(ui: &mut egui::Ui, width: f32, icon: &str, label: &str, danger: bool) -> bool {
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(width, 28.0), Sense::click());
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(width, px(28.0, 44.0)), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, 5.0, pill_bg());
+        ui.painter().rect_filled(r, px(5.0, 11.0), pill_bg());
     }
     let fg = if danger { theme::error() } else { theme::text() };
-    let ir = Rect::from_center_size(Pos2::new(r.min.x + 14.0, r.center().y), Vec2::splat(14.0));
+    let ir = Rect::from_center_size(Pos2::new(r.min.x + px(14.0, 18.0), r.center().y), Vec2::splat(px(14.0, 18.0)));
     ti::paint(ui.painter(), ir, icon, if danger { theme::error() } else { text_muted() });
     let g = ui
         .painter()
-        .layout_no_wrap(label.into(), FontId::proportional(12.5), fg);
+        .layout_no_wrap(label.into(), FontId::proportional(px(12.5, 15.0)), fg);
     ui.painter().galley(
-        Pos2::new(r.min.x + 28.0, r.center().y - g.size().y / 2.0),
+        Pos2::new(r.min.x + px(28.0, 38.0), r.center().y - g.size().y / 2.0),
         g,
         fg,
     );
@@ -3690,24 +3713,24 @@ fn model_picker_row(
     subtitle: Option<&str>,
     selected: bool,
 ) -> bool {
-    let height = if subtitle.is_some() { 38.0 } else { 26.0 };
+    let height = if subtitle.is_some() { px(38.0, 52.0) } else { px(26.0, 42.0) };
     let (r, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, 5.0, pill_hover());
+        ui.painter().rect_filled(r, px(5.0, 11.0), pill_hover());
     } else if selected {
-        ui.painter().rect_filled(r, 5.0, pill_bg());
+        ui.painter().rect_filled(r, px(5.0, 11.0), pill_bg());
     }
     let text_right = if selected { r.max.x - 24.0 } else { r.max.x - 8.0 };
     let clip = Rect::from_min_max(Pos2::new(r.min.x + 8.0, r.min.y), Pos2::new(text_right, r.max.y));
     let p = ui.painter().with_clip_rect(clip);
     let primary_col = if selected { text_bright() } else { theme::text() };
     if let Some(sub) = subtitle {
-        let g1 = p.layout_no_wrap(primary.into(), FontId::proportional(12.0), primary_col);
-        let g2 = p.layout_no_wrap(sub.into(), FontId::monospace(10.0), text_faint());
-        p.galley(Pos2::new(r.min.x + 8.0, r.min.y + 4.0), g1, primary_col);
-        p.galley(Pos2::new(r.min.x + 8.0, r.min.y + 21.0), g2, text_faint());
+        let g1 = p.layout_no_wrap(primary.into(), FontId::proportional(px(12.0, 14.5)), primary_col);
+        let g2 = p.layout_no_wrap(sub.into(), FontId::monospace(px(10.0, 12.0)), text_faint());
+        p.galley(Pos2::new(r.min.x + 8.0, r.min.y + px(4.0, 7.0)), g1, primary_col);
+        p.galley(Pos2::new(r.min.x + 8.0, r.min.y + px(21.0, 29.0)), g2, text_faint());
     } else {
-        let g1 = p.layout_no_wrap(primary.into(), FontId::proportional(12.0), primary_col);
+        let g1 = p.layout_no_wrap(primary.into(), FontId::proportional(px(12.0, 14.5)), primary_col);
         p.galley(
             Pos2::new(r.min.x + 8.0, r.center().y - g1.size().y / 2.0),
             g1,

@@ -180,7 +180,7 @@ impl AceTheme {
         Self {
             is_dark: true,
 
-            background: ui::panel(), // #191a1f (25, 26, 31)
+            background: if crate::rush::kit::touch() { ui::bg() } else { ui::panel() }, // #191a1f (25, 26, 31)
             border,
             text: main_text,
             dimmed_text: dimmed,

@@ -18,8 +18,17 @@ fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
 }
 
 #[inline]
+/// Drawn for fingers (the phone interface).
+pub fn touch() -> bool {
+    rustudio_core::rustudio_settings::mobile_ui()
+}
+#[inline]
+fn px(desktop: f32, finger: f32) -> f32 {
+    if touch() { finger } else { desktop }
+}
+#[inline]
 pub fn bg() -> Color32 {
-    ui::panel_dark()
+    if touch() { ui::bg() } else { ui::panel_dark() }
 }
 #[inline]
 pub fn panel() -> Color32 {
@@ -159,13 +168,13 @@ pub const BAR_H: f32 = 17.0;
 pub const BAR_ROW: f32 = 19.0;
 
 pub fn body() -> FontId {
-    FontId::proportional(13.0)
+    FontId::proportional(px(13.0, 14.5))
 }
 pub fn small() -> FontId {
-    FontId::proportional(12.0)
+    FontId::proportional(px(12.0, 13.5))
 }
 pub fn tiny() -> FontId {
-    FontId::proportional(10.5)
+    FontId::proportional(px(10.5, 12.0))
 }
 pub fn bar_font() -> FontId {
     FontId::proportional(11.0)
@@ -254,7 +263,7 @@ pub fn button_ex(ui: &mut Ui, label: &str, kind: BtnKind, dot: Option<Color32>, 
     let font = small();
     let tw = text_width(ui, label, &font);
     let lead = if dot.is_some() { 14.0 } else if icon.is_some() { 18.0 } else { 0.0 };
-    let size = Vec2::new(tw + lead + 20.0, 24.0);
+    let size = Vec2::new(tw + lead + px(20.0, 24.0), px(24.0, 34.0));
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let (bg_col, line_col, fg) = match kind {
         BtnKind::Normal => (panel2(), line(), text()),
@@ -271,8 +280,8 @@ pub fn button_ex(ui: &mut Ui, label: &str, kind: BtnKind, dot: Option<Color32>, 
         bg_col
     };
     let p = ui.painter();
-    p.rect(rect, CornerRadius::same(3), bg_col, Stroke::new(1.0, line_col), StrokeKind::Inside);
-    let mut x = rect.left() + 10.0;
+    p.rect(rect, CornerRadius::same(px(3.0, 11.0) as u8), bg_col, if touch() && kind == BtnKind::Normal { Stroke::NONE } else { Stroke::new(1.0, line_col) }, StrokeKind::Inside);
+    let mut x = rect.left() + px(10.0, 12.0);
     if let Some(c) = dot {
         p.circle_filled(Pos2::new(x + 4.0, rect.center().y), 4.0, c);
         x += lead;
@@ -292,13 +301,17 @@ pub fn button(ui: &mut Ui, label: &str) -> Response {
 /// A segmented toggle: returns the clicked option, if any.
 pub fn seg(ui: &mut Ui, options: &[&str], on: usize) -> Option<usize> {
     let font = small();
-    let widths: Vec<f32> = options.iter().map(|o| text_width(ui, o, &font) + 18.0).collect();
-    let size = Vec2::new(widths.iter().sum::<f32>() + 2.0, 24.0);
+    let widths: Vec<f32> = options.iter().map(|o| text_width(ui, o, &font) + px(18.0, 22.0)).collect();
+    let size = Vec2::new(widths.iter().sum::<f32>() + 2.0, px(24.0, 34.0));
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let round = CornerRadius::same(px(3.0, 11.0) as u8);
+    if touch() {
+        ui.painter().rect_filled(rect, round, panel2());
+    }
     let mut clicked = None;
     let mut x = rect.left() + 1.0;
     for (i, (o, w)) in options.iter().zip(&widths).enumerate() {
-        let r = Rect::from_min_size(Pos2::new(x, rect.top() + 1.0), Vec2::new(*w, 22.0));
+        let r = Rect::from_min_size(Pos2::new(x, rect.top() + 1.0), Vec2::new(*w, size.y - 2.0));
         let resp = ui.interact(r, ui.id().with(("seg", o, i, rect.left() as i32)), Sense::click());
         let bg_col = if i == on {
             seg_on()
@@ -307,21 +320,33 @@ pub fn seg(ui: &mut Ui, options: &[&str], on: usize) -> Option<usize> {
         } else {
             panel2()
         };
-        ui.painter().rect_filled(r, 0.0, bg_col);
+        if touch() {
+            if i == on {
+                ui.painter().rect_filled(r.shrink(1.5), 9.0, if is_dark() { Color32::from_rgb(76, 81, 92) } else { Color32::WHITE });
+            }
+        } else {
+            ui.painter().rect_filled(r, 0.0, bg_col);
+        }
         ui.painter().text(r.center(), Align2::CENTER_CENTER, o, font.clone(), if i == on { white() } else { muted() });
         if resp.clicked() {
             clicked = Some(i);
         }
         x += w;
     }
-    ui.painter().rect_stroke(rect, CornerRadius::same(3), Stroke::new(1.0, line()), StrokeKind::Inside);
+    if !touch() {
+        ui.painter().rect_stroke(rect, round, Stroke::new(1.0, line()), StrokeKind::Inside);
+    }
     clicked
 }
 
 /// The mockup's search box (deep fill, magnifier glyph, placeholder).
 pub fn search(ui: &mut Ui, text_buf: &mut String, hint: &str, width: f32) -> Response {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::hover());
-    ui.painter().rect(rect, CornerRadius::same(3), deep(), Stroke::new(1.0, line()), StrokeKind::Inside);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, px(24.0, 36.0)), Sense::hover());
+    if touch() {
+        ui.painter().rect_filled(rect, 12.0, panel2());
+    } else {
+        ui.painter().rect(rect, CornerRadius::same(3), deep(), Stroke::new(1.0, line()), StrokeKind::Inside);
+    }
     rustudio_engine::ti::paint(ui.painter(), Rect::from_center_size(Pos2::new(rect.left() + 13.0, rect.center().y), Vec2::splat(13.0)), "search", muted());
     let inner = Rect::from_min_max(Pos2::new(rect.left() + 24.0, rect.top() + 2.0), Pos2::new(rect.right() - 6.0, rect.bottom() - 2.0));
     let edit = egui::TextEdit::singleline(text_buf)
@@ -337,14 +362,20 @@ pub fn search(ui: &mut Ui, text_buf: &mut String, hint: &str, width: f32) -> Res
 pub fn checkbox(ui: &mut Ui, on: bool, label: &str, swatch: Option<Color32>) -> bool {
     let font = body();
     let tw = text_width(ui, label, &font);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(20.0 + if swatch.is_some() { 15.0 } else { 0.0 } + tw, 22.0), Sense::click());
-    let b = Rect::from_min_size(Pos2::new(rect.left(), rect.center().y - 6.5), Vec2::splat(13.0));
+    let lead = px(20.0, 28.0);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(lead + if swatch.is_some() { 15.0 } else { 0.0 } + tw, px(22.0, 36.0)), Sense::click());
+    let bs = px(13.0, 20.0);
+    let b = Rect::from_min_size(Pos2::new(rect.left(), rect.center().y - bs * 0.5), Vec2::splat(bs));
+    let br = px(2.0, 7.0);
     if on {
-        ui.painter().rect_filled(b, 2.0, accent());
+        ui.painter().rect_filled(b, br, accent());
+        if touch() {
+            rustudio_engine::ti::paint(ui.painter(), b.shrink(3.0), "check", ui::text_on(accent()));
+        }
     } else {
-        ui.painter().rect_stroke(b, 2.0, Stroke::new(1.0, check_line()), StrokeKind::Inside);
+        ui.painter().rect_stroke(b, br, Stroke::new(1.0, check_line()), StrokeKind::Inside);
     }
-    let mut x = rect.left() + 20.0;
+    let mut x = rect.left() + lead;
     if let Some(c) = swatch {
         ui.painter().rect_filled(Rect::from_min_size(Pos2::new(x, rect.center().y - 5.0), Vec2::splat(10.0)), 2.0, c);
         x += 15.0;
@@ -391,7 +422,7 @@ pub fn section(ui: &mut Ui, heading: &str, rule: bool) {
 
 /// One key / value row (muted key, monospace value right-aligned).
 pub fn kv(ui: &mut Ui, key: &str, value: &str, value_color: Color32) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 23.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), px(23.0, 30.0)), Sense::hover());
     let vr = ui.painter().text(Pos2::new(rect.right(), rect.center().y), Align2::RIGHT_CENTER, value, mono(), value_color);
     let key = elide(ui, key, &body(), vr.left() - 10.0 - rect.left());
     ui.painter().text(Pos2::new(rect.left(), rect.center().y), Align2::LEFT_CENTER, key, body(), muted());
@@ -399,7 +430,7 @@ pub fn kv(ui: &mut Ui, key: &str, value: &str, value_color: Color32) {
 
 /// A key / value row with a category swatch before the key.
 pub fn kv_swatch(ui: &mut Ui, color: Color32, key: &str, value: &str) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 23.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), px(23.0, 30.0)), Sense::hover());
     swatch(ui, Pos2::new(rect.left(), rect.center().y - 5.0), color);
     let vr = ui.painter().text(Pos2::new(rect.right(), rect.center().y), Align2::RIGHT_CENTER, value, mono(), text());
     let key = elide(ui, key, &body(), vr.left() - 10.0 - rect.left() - 15.0);

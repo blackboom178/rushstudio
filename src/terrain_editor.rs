@@ -1126,7 +1126,7 @@ fn settings_panel(ui: &mut egui::Ui, te: &mut TerrainEditor, tool: Tool, has_ter
                 let (mut pos, mut size) = te.sea.studs();
                 let mut changed = tui::row(ui, "Size", tui::ROW_H, |ui| tui::vec3(ui, "te_sea_size", &mut size, (4.0, 16384.0)));
                 changed |= tui::row(ui, "Position", tui::ROW_H, |ui| tui::vec3(ui, "te_sea_pos", &mut pos, (-1e6, 1e6)));
-                tui::row(ui, "Snap to Voxels", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.snap_selection, None));
+                tui::check_row(ui, "Snap to Voxels", &mut te.snap_selection);
                 if changed {
                     te.sea = RegionBox::from_studs(pos, size);
                 }
@@ -1149,7 +1149,7 @@ fn settings_panel(ui: &mut egui::Ui, te: &mut TerrainEditor, tool: Tool, has_ter
                         tui::segmented(ui, &mut te.paint_replace, &[(false, Seg::Text("Paint")), (true, Seg::Text("Replace"))])
                     });
                 } else {
-                    tui::row(ui, "Auto Material", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.auto_material, None));
+                    tui::check_row(ui, "Auto Material", &mut te.auto_material);
                 }
                 tui::caption(ui, "Source Material");
                 if let Some(m) = tui::material_grid(ui, "te_src", &PICKER, te.material) {
@@ -1191,10 +1191,10 @@ fn selection_rows(ui: &mut egui::Ui, te: &mut TerrainEditor, transform: bool) {
                 }
             }
         }
-        tui::row(ui, "Merge Empty", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.merge_empty, None));
-        tui::row(ui, "Live Edit", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.live_edit, None));
+        tui::check_row(ui, "Merge Empty", &mut te.merge_empty);
+        tui::check_row(ui, "Live Edit", &mut te.live_edit);
     }
-    tui::row(ui, "Snap to Voxels", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.snap_selection, None));
+    tui::check_row(ui, "Snap to Voxels", &mut te.snap_selection);
     if changed {
         // Whole voxels (the box snaps outward to the grid either way:
         // rustudio's regions are voxel boxes).
@@ -1229,7 +1229,7 @@ fn biome_rows(ui: &mut egui::Ui, te: &mut TerrainEditor) {
         });
     });
     tui::row(ui, "Blending", tui::ROW_H, |ui| tui::slider(ui, "te_blend", &mut te.blending, (0.0, 1.0), 0.01, 2));
-    tui::row(ui, "Caves", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.caves, None));
+    tui::check_row(ui, "Caves", &mut te.caves);
     tui::row(ui, "Biome Size", tui::ROW_H, |ui| tui::int_field(ui, "te_bsize", &mut te.biome_size, (gen::BIOME_SIZE_MIN, gen::BIOME_SIZE_MAX)));
     tui::row(ui, "Seed", tui::ROW_H, |ui| tui::seed_field(ui, "te_seed", &mut te.seed));
 }
@@ -1302,7 +1302,7 @@ fn brush_rows(ui: &mut egui::Ui, te: &mut TerrainEditor, tool: Tool) {
         if te.height_locked && te.height != before_h {
             te.size = te.height;
         }
-        if tui::row(ui, "Lock Size", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.height_locked, None))
+        if tui::check_row(ui, "Lock Size", &mut te.height_locked)
             && te.height_locked
         {
             te.height = te.size;
@@ -1346,8 +1346,8 @@ fn brush_rows(ui: &mut egui::Ui, te: &mut TerrainEditor, tool: Tool) {
             }
         }
     }
-    tui::row(ui, "Ignore Water", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.ignore_water, None));
-    tui::row(ui, "Ignore Parts", tui::ROW_H, |ui| tui::checkbox(ui, &mut te.ignore_parts, None));
+    tui::check_row(ui, "Ignore Water", &mut te.ignore_water);
+    tui::check_row(ui, "Ignore Parts", &mut te.ignore_parts);
 }
 
 /// First solid point along a ray through the voxels (half-stud steps),

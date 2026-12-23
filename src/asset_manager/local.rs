@@ -586,7 +586,9 @@ impl AssetManager {
     }
 
     pub(super) fn draw_local(&mut self, ui: &mut egui::Ui, rect: Rect, footer: Rect) {
-        ui.painter().rect_filled(footer, 0., theme::panel_dark());
+        if !crate::rush::kit::touch() {
+            ui.painter().rect_filled(footer, 0., theme::panel_dark());
+        }
         let mut bottom = ui.new_child(egui::UiBuilder::new().max_rect(footer.shrink2(Vec2::new(7., 4.))));
         let mut panel = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(5., 2.))));
         panel.set_clip_rect(panel.clip_rect().intersect(rect));
@@ -676,7 +678,8 @@ impl AssetManager {
         let mut individual = None;
         let grid = self.persist.view == ViewMode::Grid;
         let wide = rect.width() >= 370.;
-        let tile = self.persist.tile_size.clamp(72., 180.);
+        let touch = crate::rush::kit::touch();
+        let tile = self.persist.tile_size.clamp(if touch { 104. } else { 72. }, 180.);
         let gap = if grid { 8. } else { 2. };
         let cols = if grid {
             ((ui.available_width() + gap) / (tile + gap)).floor().max(1.) as usize
@@ -685,6 +688,8 @@ impl AssetManager {
         };
         let height = if grid {
             tile + 42.
+        } else if crate::rush::kit::touch() {
+            48.
         } else if wide {
             24.
         } else {
@@ -712,7 +717,7 @@ impl AssetManager {
                         );
                         let response = ui.interact(r, ui.id().with(("local_asset", i)), egui::Sense::click());
                         if grid {
-                            ui.painter().rect_filled(r, 5., theme::panel_alt());
+                            ui.painter().rect_filled(r, if touch { 16. } else { 5. }, theme::panel_alt());
                         }
                         if selected || response.hovered() {
                             ui.painter().rect_filled(

@@ -56,6 +56,11 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
     let width = (rect.width() - 28.).clamp(220., 420.);
     if state.rig_cache.root_ref.is_none() {
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            if crate::rush::kit::touch() {
+                ui.add_space((rect.height() - 190.).max(0.) * 0.4);
+                crate::rush::kit::empty(ui, "body-scan", "Select a rig to animate", "Tap a character in the scene, or add one from Rigs.");
+                return;
+            }
             form::style(ui);
             ui.vertical_centered(|ui| {
                 ui.add_space(((rect.height() - 84.) * 0.5).max(0.));
@@ -74,7 +79,7 @@ pub fn show_start_screen(ui: &mut Ui, state: &mut EditorState, theme: &AceTheme)
     });
     let mut created: Option<String> = None;
     let area =
-        egui::Rect::from_center_size(rect.center(), Vec2::new(width, rect.height().min(138.)));
+        egui::Rect::from_center_size(rect.center(), Vec2::new(width, rect.height().min(if crate::rush::kit::touch() { 172. } else { 138. })));
     ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
         form::style(ui);
         form::card(ui).show(ui, |ui| {

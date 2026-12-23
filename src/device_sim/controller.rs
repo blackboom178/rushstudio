@@ -123,6 +123,16 @@ pub fn panel(ui: &mut egui::Ui, sim: &DeviceSim) -> Vec<String> {
     let full = ui.available_rect_before_wrap();
     let headset = sim.current().is_some_and(|d| d.button() == FormButton::Headset);
     let layout = sim.pad_layout();
+    let touch = crate::rush::kit::touch();
+    if touch {
+        // Two layouts: a switch between them beats a menu.
+        let at = Rect::from_min_size(full.min + vec2(4.0, 0.0), vec2((full.width() - 8.0).min(420.0), 40.0));
+        let resp = ui.interact(at, ui.id().with("rush_pad_layout"), egui::Sense::click_and_drag());
+        let sel = (layout == PadLayout::Xbox) as usize;
+        if let Some(i) = crate::rush::kit::segmented_at(ui, resp.id, at, &resp, &["Generic Gamepad", "Xbox"], sel, theme::panel_alt()) {
+            out.push(format!("device_pad_layout:{}", if i == 1 { "xbox" } else { "generic" }));
+        }
+    } else {
     // The top row: layout dropdown, Edit mappings.
     let row = Rect::from_min_size(full.min + vec2(9.0, 7.0), vec2((full.width() - 18.0).max(80.0), 26.0));
     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)));
@@ -143,6 +153,7 @@ pub fn panel(ui: &mut egui::Ui, sim: &DeviceSim) -> Vec<String> {
     });
     let sep = full.min.y + 39.0;
     ui.painter().hline(full.x_range(), sep, Stroke::new(1.0, theme::divider()));
+    }
     // The gamepad, centred, scaled down when the panel is narrower or shorter.
     let k = (full.width() / DESIGN_WIDTH)
         .min(((full.height() - DIAGRAM_TOP - 8.0).max(80.0)) / 275.0)

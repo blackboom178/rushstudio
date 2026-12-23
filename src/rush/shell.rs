@@ -59,6 +59,8 @@ pub struct ShellState {
     play_bare: bool,
     /// Custom layout, read once a frame.
     custom: Option<bool>,
+    /// `RUSH_PANEL` / `RUSH_SELECT` were applied (pictures and checks).
+    opened: bool,
 }
 
 impl ShellState {
@@ -271,7 +273,7 @@ const SHAPES: [(&str, &str, &str); 6] = [
 ];
 
 /// The colours offered first. Everything else is one tap further.
-const COLORS: [[u8; 3]; 20] = [
+pub const COLORS: [[u8; 3]; 20] = [
     [255, 255, 255],
     [196, 202, 212],
     [104, 112, 128],
@@ -458,6 +460,34 @@ impl Editor {
     /// Reads the saved choice once and keeps it for the frame.
     pub fn rush_shell_tick(&mut self) {
         self.rush.shell.custom = Some(custom_layout());
+        if !self.rush.shell.opened && self.game.frame_no > 12 {
+            self.rush.shell.opened = true;
+            self.rush_open_from_env();
+        }
+    }
+
+    /// Opens a panel and selects things by name, for pictures and checks:
+    /// `RUSH_PANEL=Properties RUSH_SELECT=Door,Coin`.
+    fn rush_open_from_env(&mut self) {
+        if let Ok(names) = std::env::var("RUSH_SELECT") {
+            let dom = &self.game.doc.dom;
+            let mut found = Vec::new();
+            for n in names.split(',') {
+                let mut queue = std::collections::VecDeque::from([dom.root_ref()]);
+                while let Some(r) = queue.pop_front() {
+                    let Some(i) = dom.get_by_ref(r) else { continue };
+                    if i.name == n {
+                        found.push(r);
+                        break;
+                    }
+                    queue.extend(i.children());
+                }
+            }
+            self.game.doc.selection = found;
+        }
+        if let Ok(p) = std::env::var("RUSH_PANEL") {
+            self.mobile_ui.open_drawer = MobileDrawer::ALL.into_iter().find(|d| d.title().eq_ignore_ascii_case(&p));
+        }
     }
 
     /// Everything the shell draws over the scene.

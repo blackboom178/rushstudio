@@ -46,7 +46,7 @@ fn folder_icon_tint(inst: &rbx_dom_weak::Instance, dark: bool) -> Option<Color32
 
 const ROW_H: f32 = 20.0;
 const TOUCH_DESKTOP_ROW_H: f32 = 26.0;
-const MOBILE_ROW_H: f32 = 34.0;
+const MOBILE_ROW_H: f32 = 42.0;
 const INDENT: f32 = 14.0;
 
 #[inline]
@@ -567,6 +567,16 @@ impl Editor {
                         self.show_play_client(idx);
                     }
                 }
+            } else if crate::rush::kit::touch() {
+                let w = ui.available_width();
+                let at = usize::from(showing == Side::Client);
+                let hit = crate::rush::kit::segmented(ui, egui::Id::new("explorer_side"), &["Server", "Client"], at, w, 40.0);
+                self.ui_rects.insert("view.server", ui.min_rect());
+                self.ui_rects.insert("view.client", ui.min_rect());
+                ui.add_space(8.0);
+                if let Some(i) = hit {
+                    self.show_play_side(if i == 1 { Side::Client } else { Side::Server });
+                }
             } else {
                 let mut pick = showing;
                 ui.horizontal(|ui| {
@@ -606,9 +616,9 @@ impl Editor {
             let mut bar_rect = Rect::NOTHING;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
-                let (ir, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                icons::paint_class_icon(ui.painter(), ir, &class);
-                let edit_w = (ui.available_width() - 56.0).max(80.0);
+                let (ir, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
+                icons::paint_class_icon(ui.painter(), ir.shrink(3.0), &class);
+                let edit_w = (ui.available_width() - 96.0).max(80.0);
                 let edit_id = egui::Id::new(("explorer_mob_rename_edit", rr));
                 if self.explorer.rename_select_all {
                     ui.ctx().memory_mut(|m| m.request_focus(edit_id));
@@ -621,17 +631,19 @@ impl Editor {
                     self.explorer.rename_select_all = false;
                 }
                 let edit = ui.add_sized(
-                    [edit_w, 26.0],
+                    [edit_w, 42.0],
                     egui::TextEdit::singleline(&mut text)
                         .id(edit_id)
+                        .font(crate::rush::kit::font(15.0, crate::rush::kit::W::Medium))
+                        .vertical_align(egui::Align::Center)
                         .hint_text("Rename…"),
                 );
-                let (ok_r, ok_resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
-                ui.painter().rect_filled(ok_r, 5.0, theme::accent());
-                rustudio_engine::ti::paint(ui.painter(), ok_r.shrink(4.0), "check", theme::text_on(theme::accent()));
-                let (no_r, no_resp) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::click());
-                ui.painter().rect_filled(no_r, 5.0, theme::panel_alt());
-                rustudio_engine::ti::paint(ui.painter(), no_r.shrink(4.0), "x", theme::text());
+                let (ok_r, ok_resp) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::click());
+                ui.painter().rect_filled(ok_r, 12.0, theme::accent());
+                rustudio_engine::ti::paint(ui.painter(), ok_r.shrink(12.0), "check", theme::text_on(theme::accent()));
+                let (no_r, no_resp) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::click());
+                ui.painter().rect_filled(no_r, 12.0, theme::panel_alt());
+                rustudio_engine::ti::paint(ui.painter(), no_r.shrink(12.0), "x", theme::text());
 
                 bar_rect = edit.rect.union(ok_r).union(no_r);
                 let grace = self.explorer.rename_grace > 0;
@@ -681,6 +693,10 @@ impl Editor {
             }
         } else if !mobile && !touch_multi {
             self.explorer_search(ui);
+        } else if mobile {
+            let r = crate::rush::kit::search(ui, "explorer_filter", "Search", &mut self.explorer.filter);
+            self.ui_rects.insert("explorer.search", r.rect);
+            ui.add_space(4.0);
         } else {
             ui.horizontal(|ui| {
                 let search_w = if touch_multi {
@@ -1174,7 +1190,22 @@ impl Editor {
         let sel_fg = contrast_fg(sel_bg);
         let sel_dim_fg = selection_dim_fg(sel_bg);
         let sel_is_light = relative_luminance(sel_bg) > 0.35;
-        if selected {
+        if mobile {
+            // Lines down from each parent, so depth reads at a glance.
+            for d in 1..=depth {
+                let x = rect.min.x + 4.0 + d as f32 * INDENT - 4.0;
+                painter.line_segment([Pos2::new(x, rect.min.y), Pos2::new(x, rect.max.y)], Stroke::new(1.0, theme::divider().gamma_multiply(0.7)));
+            }
+            let pill = rect.shrink2(Vec2::new(2.0, 1.5));
+            if selected {
+                painter.rect_filled(pill, 11.0, sel_bg);
+            } else {
+                let k = crate::rush::kit::press(ui, &resp);
+                if k > 0.01 || drop.is_some() {
+                    painter.rect_filled(pill, 11.0, theme::text().gamma_multiply(if drop.is_some() { 0.09 } else { 0.07 * k.min(1.0) }));
+                }
+            }
+        } else if selected {
             painter.rect_filled(rect, 0.0, sel_bg);
         } else if resp.hovered() || drop.is_some() {
             painter.rect_filled(rect, 0.0, theme::hover_bg());
@@ -1244,7 +1275,9 @@ impl Editor {
         } else {
             tri_rect.expand(3.0)
         };
-        if has_children {
+        if has_children && mobile {
+            crate::rush::kit::chevron(ui, tri_rect.center(), egui::Id::new(("explorer_fold", r)), expanded);
+        } else if has_children {
             let glyph = if expanded { "caret-down-filled" } else { "caret-right-filled" };
             let tri_col = if selected { sel_dim_fg } else { theme::text_dim() };
             rustudio_engine::ti::paint(&painter, tri_rect, glyph, tri_col);
@@ -1253,18 +1286,19 @@ impl Editor {
         let sg_ref = self.game.doc.find_child(self.game.doc.dom.root_ref(), "StarterGui");
         let gui_hidden = !self.starter_gui_shown()
             && sg_ref.is_some_and(|sg| r == sg || self.game.doc.is_ancestor(sg, r));
-        let icon_x = if mobile { x0 + 30.0 } else { x0 + 22.0 };
-        let icon_rect = Rect::from_center_size(Pos2::new(icon_x, rect.center().y), Vec2::splat(16.0));
+        let icon_x = if mobile { x0 + 32.0 } else { x0 + 22.0 };
+        let icon_rect = Rect::from_center_size(Pos2::new(icon_x, rect.center().y), Vec2::splat(if mobile { 20.0 } else { 16.0 }));
         icons::paint_instance_icon_tinted(&painter, icon_rect, &class, shape, tint);
-        let text_pos = Pos2::new(if mobile { x0 + 42.0 } else { x0 + 34.0 }, rect.center().y);
+        let row_font = if mobile { crate::rush::kit::font(15.0, crate::rush::kit::W::Medium) } else { egui::FontId::proportional(13.0) };
+        let text_pos = Pos2::new(if mobile { x0 + 49.0 } else { x0 + 34.0 }, rect.center().y);
         // StarterGui eye toggle (ShowDevelopmentGui): toggles edit-mode UI
         // visibility on StarterGui (Studio's UI visibility toggle and the
         // Explorer's dimmed StarterGui rows).
         let eye_rect = is_starter_gui.then(|| {
-            Rect::from_center_size(Pos2::new(rect.max.x - 10.0, rect.center().y), Vec2::splat(16.0))
+            Rect::from_center_size(Pos2::new(rect.max.x - if mobile { 18.0 } else { 10.0 }, rect.center().y), Vec2::splat(if mobile { 20.0 } else { 16.0 }))
         });
         let eye = eye_rect.map(|er| {
-            let e = ui.interact(er, egui::Id::new(("explorer_gui_eye", r)), Sense::click());
+            let e = ui.interact(if mobile { er.expand(11.0) } else { er }, egui::Id::new(("explorer_gui_eye", r)), Sense::click());
             let shown = self.starter_gui_shown();
             if e.hovered() {
                 painter.rect_filled(er.expand(1.0), 3.0, theme::active_tab());
@@ -1286,7 +1320,7 @@ impl Editor {
         // or right-aligned touch quick actions (+, Rename, Delete, Drag, More) on the selected row,
         // budgeted to the available width so buttons never collide with the icon or row label.
         let label = if name.is_empty() { format!("({class})") } else { name.clone() };
-        let name_w = ui.fonts_mut(|f| f.layout_no_wrap(label, egui::FontId::proportional(13.0), theme::text()).size().x);
+        let name_w = ui.fonts_mut(|f| f.layout_no_wrap(label, row_font.clone(), theme::text()).size().x);
         let right_pad = if is_starter_gui { 28.0 } else { 10.0 };
         let mut mob_more = None;
         let mut mob_rename = None;
@@ -1294,13 +1328,13 @@ impl Editor {
         let mut mob_drag = None;
         let mut actions_left_x = rect.max.x - if is_starter_gui { 24.0 } else { 4.0 };
         let plus = if touch_row && selected && !renaming {
-            let btn_sz = if mobile { 24.0 } else { 20.0 };
-            let btn_gap = 3.0;
+            let btn_sz = if mobile { 32.0 } else { 20.0 };
+            let btn_gap = if mobile { 5.0 } else { 3.0 };
             let btn_step = btn_sz + btn_gap;
-            let grip_sz = if mobile { Vec2::new(34.0, 32.0) } else { Vec2::new(26.0, 22.0) };
+            let grip_sz = if mobile { Vec2::new(36.0, 34.0) } else { Vec2::new(26.0, 22.0) };
             let grip_gap = 4.0;
-            let icon_inset = if mobile { 4.0 } else { 3.0 };
-            let right_edge = rect.max.x - if is_starter_gui { 24.0 } else { 4.0 };
+            let icon_inset = if mobile { 7.0 } else { 3.0 };
+            let right_edge = rect.max.x - if is_starter_gui { if mobile { 36.0 } else { 24.0 } } else if mobile { 7.0 } else { 4.0 };
             let min_label_w = name_w.min(68.0).max(36.0);
             let label_min_end = text_pos.x + min_label_w + 6.0;
             let avail_w = (right_edge - label_min_end).max(0.0);
@@ -1310,6 +1344,7 @@ impl Editor {
             }
 
             let mut right_x = right_edge;
+            let chip_r = if mobile { 10.0 } else { 5.0 };
             let action_chip_bg = selection_chip_bg(sel_bg, if sel_is_light { 24 } else { 28 });
             if plan.more {
                 let mr = Rect::from_min_max(
@@ -1319,7 +1354,7 @@ impl Editor {
                 right_x = mr.min.x - btn_gap;
                 actions_left_x = mr.min.x - 6.0;
                 let more = ui.interact(mr, egui::Id::new(("explorer_mob_more", r)), Sense::click());
-                painter.rect_filled(mr, 5.0, action_chip_bg);
+                painter.rect_filled(mr, chip_r, action_chip_bg);
                 rustudio_engine::ti::paint(&painter, mr.shrink(icon_inset), "dots-vertical", sel_fg);
                 mob_more = Some(more);
             }
@@ -1336,7 +1371,7 @@ impl Editor {
                 } else {
                     (Color32::from_rgba_unmultiplied(239, 68, 68, 42), Color32::from_rgb(248, 130, 130))
                 };
-                painter.rect_filled(dr, 5.0, del_bg);
+                painter.rect_filled(dr, chip_r, del_bg);
                 rustudio_engine::ti::paint(&painter, dr.shrink(icon_inset), "trash", del_fg);
                 mob_delete = Some(d);
             }
@@ -1348,7 +1383,7 @@ impl Editor {
                 right_x = rr.min.x - btn_gap;
                 actions_left_x = rr.min.x - 6.0;
                 let ren = ui.interact(rr, egui::Id::new(("explorer_mob_rename", r)), Sense::click());
-                painter.rect_filled(rr, 5.0, action_chip_bg);
+                painter.rect_filled(rr, chip_r, action_chip_bg);
                 rustudio_engine::ti::paint(&painter, rr.shrink(icon_inset), "pencil", sel_fg);
                 mob_rename = Some(ren);
             }
@@ -1360,7 +1395,7 @@ impl Editor {
                 right_x = pr.min.x - grip_gap;
                 actions_left_x = pr.min.x - 6.0;
                 let p = ui.interact(pr, egui::Id::new(("explorer_plus", r)), Sense::click());
-                painter.rect_filled(pr, 5.0, action_chip_bg);
+                painter.rect_filled(pr, chip_r, action_chip_bg);
                 rustudio_engine::ti::paint(&painter, pr.shrink(icon_inset), "plus", sel_fg);
                 self.explorer.plus_rect = Some((r, pr));
                 Some(p)
@@ -1381,8 +1416,8 @@ impl Editor {
                 } else {
                     (selection_chip_bg(sel_bg, if sel_is_light { 32 } else { 42 }), sel_fg)
                 };
-                painter.rect_filled(gr, 6.0, fill);
-                rustudio_engine::ti::paint(&painter, gr.shrink(if mobile { 5.0 } else { 3.5 }), "grip-vertical", grip_fg);
+                painter.rect_filled(gr, if mobile { 10.0 } else { 6.0 }, fill);
+                rustudio_engine::ti::paint(&painter, gr.shrink(if mobile { 8.0 } else { 3.5 }), "grip-vertical", grip_fg);
                 self.explorer.grip_rects.push((r, gr));
                 mob_drag = Some(g);
             }
@@ -1437,7 +1472,7 @@ impl Editor {
                 let mut job = egui::text::LayoutJob::single_section(
                     label,
                     egui::TextFormat {
-                        font_id: egui::FontId::proportional(13.0),
+                        font_id: row_font.clone(),
                         color: col,
                         ..Default::default()
                     },

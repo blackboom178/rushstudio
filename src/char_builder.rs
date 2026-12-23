@@ -23,6 +23,7 @@ use crate::app::Editor;
 use rustudio_engine::avatar::{self, AvatarLook};
 use rustudio_core::doc;
 use rustudio_engine::rig::{self, RigType};
+use crate::rush::{kit, tokens as t};
 use rustudio_engine::theme;
 
 /// Studio's presets (RigGenerator/Src/RigPresets): label, masculine outfit,
@@ -283,7 +284,207 @@ enum CardDo {
 
 const CARD: Vec2 = Vec2::new(104.0, 132.0);
 
+/// A long press (or right click) on a card.
+fn pick_menu(resp: &egui::Response, pick: &Pick, me: Option<u64>, out: &mut Option<CardDo>) {
+    resp.context_menu(|ui| {
+        if ui.button("Insert into Workspace").clicked() {
+            *out = Some(CardDo::InsertAs(pick.clone(), Target::Workspace));
+            ui.close();
+        }
+        if ui.button("Use as StarterCharacter").clicked() {
+            *out = Some(CardDo::InsertAs(pick.clone(), Target::StarterCharacter));
+            ui.close();
+        }
+        if !matches!(pick, Pick::Builtin) {
+            ui.separator();
+            if ui.button("Download again").clicked() {
+                *out = Some(CardDo::Rebuild(pick.clone()));
+                ui.close();
+            }
+        }
+        let id = match pick {
+            Pick::Builtin => None,
+            Pick::Preset { outfit, .. } => Some(("outfit", *outfit)),
+            Pick::Outfit { id, .. } => Some(("outfit", *id)),
+            Pick::User { id, .. } => Some(("user", *id)),
+            Pick::Me => me.map(|m| ("user", m)),
+        };
+        if let Some((kind, id)) = id {
+            if ui.button(format!("Copy {kind} id")).clicked() {
+                ui.ctx().copy_text(id.to_string());
+                ui.close();
+            }
+        }
+    });
+}
+
+/// What the phone layout lists.
+struct RigList<'a> {
+    shown: &'a [(Pick, String)],
+    recent: &'a [(Pick, String)],
+    searching: bool,
+    signed_in: bool,
+    me: Option<u64>,
+}
+
 impl CharBuilder {
+    /// The builder in a phone's drawer: one list to scroll, big targets.
+    fn touch_body(&mut self, ui: &mut egui::Ui, l: &RigList, act: &mut Option<CardDo>, vis: &mut Vec<(Thumb, u64)>) {
+        use kit::{Trail, W};
+        ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
+        let w = ui.available_width();
+        let had = self.query.clone();
+        kit::search(ui, "rush_rig_search", "Find a player by name or id", &mut self.query);
+        if self.query != had {
+            if self.query.is_empty() {
+                self.searched.clear();
+                self.results = None;
+                self.search_due = None;
+            } else {
+                self.search_due = Some(Instant::now() + Duration::from_millis(450));
+            }
+        }
+        ui.add_space(8.0);
+        if l.searching {
+            kit::label(ui, &format!("Players matching \"{}\"", self.query.trim()), t::TYPE_LABEL, W::Semibold, t::text_dim());
+        } else {
+            let tabs = [Tab::Presets, Tab::Outfits, Tab::Friends];
+            let sel = tabs.iter().position(|x| *x == self.tab).unwrap_or(0);
+            if let Some(i) = kit::segmented(ui, egui::Id::new("rush_rig_tabs"), &["Presets", "My outfits", "Friends"], sel, w, 40.0) {
+                self.tab = tabs[i];
+            }
+        }
+        ui.add_space(10.0);
+        egui::ScrollArea::vertical().id_salt("rush_rigs").auto_shrink([false, false]).scroll_source(egui::scroll_area::ScrollSource::ALL).show(ui, |ui| {
+            let list = if l.searching { &self.results } else { match self.tab { Tab::Friends => &self.friends, _ => &None } };
+            let waiting = l.signed_in && self.status.is_none() && if l.searching { list.is_none() } else {
+                match self.tab {
+                    Tab::Outfits => self.outfits.as_ref().is_some_and(|o| o.is_empty()),
+                    Tab::Friends => list.as_ref().is_some_and(|o| o.is_empty()),
+                    Tab::Presets => false,
+                }
+            };
+            if !l.recent.is_empty() && !l.searching && self.tab == Tab::Presets {
+                kit::label(ui, "Recent", t::TYPE_LABEL, W::Semibold, t::text_dim());
+                ui.add_space(6.0);
+                self.touch_grid(ui, l.recent, "recent", l.me, act, vis);
+                kit::label(ui, "Presets", t::TYPE_LABEL, W::Semibold, t::text_dim());
+                ui.add_space(6.0);
+            }
+            if !l.signed_in && (l.searching || self.tab != Tab::Presets) {
+                kit::empty(ui, "user", "Sign in to Roblox first", "Your outfits, friends and other players show here after you sign in from Settings.");
+                ui.add_space(16.0);
+            } else if l.shown.is_empty() && waiting {
+                ui.vertical_centered(|ui| {
+                    ui.add_space(24.0);
+                    ui.add(egui::Spinner::new().size(24.0).color(t::text_dim()));
+                    ui.add_space(24.0);
+                });
+            } else if l.shown.is_empty() {
+                kit::note(ui, if l.searching { "No players found" } else { "Nothing here yet" });
+            } else {
+                self.touch_grid(ui, l.shown, "all", l.me, act, vis);
+            }
+            ui.add_space(6.0);
+            let row = |ui: &mut egui::Ui, title: &str, names: [&str; 2], at: usize| -> Option<usize> {
+                let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 56.0), Sense::hover());
+                kit::text(ui.painter(), egui::pos2(r.left() + 16.0, r.center().y), egui::Align2::LEFT_CENTER, title, t::TYPE_BODY + 0.5, W::Medium, t::text());
+                let seg = Rect::from_min_max(egui::pos2((r.right() - 214.0).max(r.left() + 92.0), r.center().y - 19.0), egui::pos2(r.right() - 10.0, r.center().y + 19.0));
+                let resp = ui.interact(seg, ui.id().with(("rig_seg", title)), Sense::click_and_drag());
+                kit::segmented_at(ui, resp.id, seg, &resp, &names, at, t::elevated())
+            };
+            kit::group(ui, "The rig", "", |ui| {
+                if let Some(i) = row(ui, "Rig", ["R15", "R6"], (self.rig == RigType::R6) as usize) {
+                    self.rig = if i == 1 { RigType::R6 } else { RigType::R15 };
+                }
+                if let Some(i) = row(ui, "Body", ["Masculine", "Feminine"], self.feminine as usize) {
+                    self.feminine = i == 1;
+                }
+                let mut flip = |title: &str, sub: &str, v: &mut bool, last: bool| {
+                    if kit::row(ui, None, title, sub, Trail::Switch(*v), last).clicked() {
+                        *v = !*v;
+                    }
+                };
+                flip("Anchored", "Stays where you put it", &mut self.anchored, false);
+                flip("Clothing & accessories", "", &mut self.clothing, false);
+                flip("Outfit skin colours", "Its own skin tones instead of grey", &mut self.real_colors, false);
+                flip("Animate script", "Walks and idles while you play", &mut self.animate, true);
+            });
+            let starter = self.target == Target::StarterCharacter;
+            let foot = if starter { "Everyone who plays spawns as this character." } else { "Adds it to the scene." };
+            kit::group(ui, "Insert as", foot, |ui| {
+                if kit::row(ui, None, "Rig in Workspace", "", Trail::Check(!starter), false).clicked() {
+                    self.target = Target::Workspace;
+                }
+                if kit::row(ui, None, "StarterCharacter", "", Trail::Check(starter), true).clicked() {
+                    self.target = Target::StarterCharacter;
+                }
+            });
+            if !starter {
+                kit::text_field(ui, "rush_rig_name", "Name (optional)", &mut self.name);
+                ui.add_space(18.0);
+            }
+        });
+        if let Some((_, s)) = &self.status {
+            // What just happened, over the end of the list.
+            let r = ui.min_rect();
+            let g = kit::galley(ui.painter(), s, t::TYPE_LABEL + 1.0, W::Medium, t::text(), w - 60.0, 2);
+            let pill = Rect::from_center_size(egui::pos2(r.center().x, r.bottom() - 14.0 - g.size().y * 0.5), g.size() + Vec2::new(32.0, 18.0));
+            ui.painter().rect_filled(pill, t::radius(17), t::elevated());
+            ui.painter().rect_stroke(pill, t::radius(17), t::hairline(), egui::StrokeKind::Inside);
+            ui.painter().galley(pill.center() - g.size() * 0.5, g, t::text());
+        }
+    }
+
+    fn touch_grid(&self, ui: &mut egui::Ui, picks: &[(Pick, String)], salt: &str, me: Option<u64>, out: &mut Option<CardDo>, vis: &mut Vec<(Thumb, u64)>) {
+        let w = ui.available_width();
+        let cols = ((w + 8.0) / 116.0).floor().max(3.0);
+        let cw = (w - 8.0 * (cols - 1.0)) / cols;
+        let h = cw + 46.0;
+        let (full, _) = ui.allocate_exact_size(Vec2::new(w, (picks.len() as f32 / cols).ceil() * (h + 8.0)), Sense::hover());
+        for (i, (pick, sub)) in picks.iter().enumerate() {
+            let r = Rect::from_min_size(full.min + Vec2::new((i as f32 % cols).floor() * (cw + 8.0), (i as f32 / cols).floor() * (h + 8.0)), Vec2::new(cw, h));
+            if !ui.is_rect_visible(r) {
+                continue;
+            }
+            vis.extend(pick.thumb(me));
+            let resp = ui.interact(r, ui.id().with(("rigcard", salt, i)), Sense::click());
+            let label = pick.label();
+            let busy = self.building.contains(pick);
+            kit::paint_pressable(ui, r, &resp, &label, |ui, r, k| {
+                ui.painter().rect_filled(r, t::radius(16), kit::pressed_fill(t::surface(), k));
+                ui.painter().rect_stroke(r, t::radius(16), t::hairline(), egui::StrokeKind::Inside);
+                let img = Rect::from_min_size(r.min + Vec2::splat(6.0), Vec2::splat(r.width() - 12.0));
+                ui.painter().rect_filled(img, t::radius(11), t::elevated());
+                match pick.thumb(me).and_then(|k| self.texture(k)) {
+                    Some(tex) => egui::Image::new(tex).corner_radius(11.0).paint_at(ui, img),
+                    None => {
+                        let icon = match pick {
+                            Pick::Me => "user-circle",
+                            Pick::Outfit { .. } => "shirt",
+                            Pick::User { .. } => "user",
+                            _ => "user-square",
+                        };
+                        rustudio_engine::ti::paint(ui.painter(), Rect::from_center_size(img.center(), Vec2::splat(38.0)), icon, t::text_dim());
+                    }
+                }
+                if busy {
+                    ui.painter().rect_filled(img, t::radius(11), Color32::from_black_alpha(140));
+                    egui::Spinner::new().size(24.0).color(Color32::WHITE).paint_at(ui, Rect::from_center_size(img.center(), Vec2::splat(24.0)));
+                }
+                let x = r.center().x;
+                kit::text_in(ui.painter(), egui::pos2(x, img.bottom() + 12.0), egui::Align2::CENTER_CENTER, &label, t::TYPE_LABEL + 0.5, kit::W::Medium, t::text(), r.width() - 12.0);
+                kit::text_in(ui.painter(), egui::pos2(x, img.bottom() + 28.0), egui::Align2::CENTER_CENTER, sub, t::TYPE_CAPTION, kit::W::Regular, t::text_dim(), r.width() - 12.0);
+            });
+            if resp.clicked() {
+                crate::android_bridge::haptic(crate::android_bridge::HapticKind::Click);
+                *out = Some(CardDo::Insert(pick.clone()));
+            }
+            pick_menu(&resp, pick, me, out);
+        }
+        ui.add_space(4.0);
+    }
+
     fn opts(&self) -> Opts {
         Opts {
             rig: self.rig,
@@ -364,36 +565,7 @@ impl CharBuilder {
         if resp.clicked() {
             *out = Some(CardDo::Insert(pick.clone()));
         }
-        resp.context_menu(|ui| {
-            if ui.button("Insert into Workspace").clicked() {
-                *out = Some(CardDo::InsertAs(pick.clone(), Target::Workspace));
-                ui.close();
-            }
-            if ui.button("Use as StarterCharacter").clicked() {
-                *out = Some(CardDo::InsertAs(pick.clone(), Target::StarterCharacter));
-                ui.close();
-            }
-            if !matches!(pick, Pick::Builtin) {
-                ui.separator();
-                if ui.button("Download again").clicked() {
-                    *out = Some(CardDo::Rebuild(pick.clone()));
-                    ui.close();
-                }
-            }
-            let id = match pick {
-                Pick::Builtin => None,
-                Pick::Preset { outfit, .. } => Some(("outfit", *outfit)),
-                Pick::Outfit { id, .. } => Some(("outfit", *id)),
-                Pick::User { id, .. } => Some(("user", *id)),
-                Pick::Me => me.map(|m| ("user", m)),
-            };
-            if let Some((kind, id)) = id {
-                if ui.button(format!("Copy {kind} id")).clicked() {
-                    ui.ctx().copy_text(id.to_string());
-                    ui.close();
-                }
-            }
-        });
+        pick_menu(&resp, pick, me, out);
     }
 
     fn grid(&self, ui: &mut egui::Ui, picks: &[(Pick, String)], me: Option<u64>, out: &mut Option<CardDo>, vis: &mut Vec<(Thumb, u64)>) {
@@ -1007,6 +1179,11 @@ impl Editor {
                 ui.set_min_height(560.0);
             }
             let cb = chars;
+            if embedded && kit::touch() {
+                let list = RigList { shown: &shown, recent: &recent, searching, signed_in, me };
+                cb.touch_body(ui, &list, act, vis);
+                return;
+            }
             ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
             // Rig and body.
             ui.horizontal_wrapped(|ui| {
