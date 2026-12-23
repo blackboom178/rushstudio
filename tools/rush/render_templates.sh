@@ -12,7 +12,8 @@ RUSTUDIO_NO_RECENT=1 RUSH_TEMPLATE_OUT="$out" cargo test --profile agent -p rust
 draw() {
     local place=$1 size=960x640
     [[ $(basename "$place") == piece-* ]] && size=432x372
-    xvfb-run -a -s "-screen 0 1280x1000x24" "$2" --window "$size" "$place" --no-ui --screenshot "${place%.rbxl}.png" >/dev/null 2>&1
+    # Level 10: shadows, reflections and soft edges, as a strong phone shows them.
+    RUSTUDIO_AUTO_QUALITY_LEVEL=10 RUSTUDIO_PERF_RESOLUTION=100 xvfb-run -a -s "-screen 0 1280x1000x24" "$2" --window "$size" "$place" --no-ui --screenshot "${place%.rbxl}.png" >/dev/null 2>&1
 }
 export -f draw
 find "$out" \( -name '*.pic.rbxl' -o -name 'piece-*.rbxl' \) -print0 | xargs -0 -P 4 -I{} bash -c 'draw "$1" "$2"' _ {} "$bin"
