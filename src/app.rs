@@ -6069,6 +6069,8 @@ impl RustudioApp {
                 }
             }
         }
+        #[cfg(target_os = "android")]
+        rustudio_core::android_ffi::keep_screen_on(ed.game.is_playing() || ed.game.is_play_starting() || ed.place_loading());
         // Files opened from iOS Files / AirDrop / Share Sheet.
         #[cfg(target_os = "ios")]
         {

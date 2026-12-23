@@ -266,7 +266,9 @@ impl Editor {
                 }
             }
             let a = motion::spring(&ctx, fid, 1.0, Spring::UI);
-            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt(("rush_tab", tab.label())));
+            // The page also settles upwards by a few points as it appears.
+            let rise = if motion::reduced() { 0.0 } else { (1.0 - a).clamp(0.0, 1.0) * 14.0 };
+            let mut c = ui.new_child(egui::UiBuilder::new().max_rect(body.translate(vec2(0.0, rise))).id_salt(("rush_tab", tab.label())));
             c.set_clip_rect(body);
             c.multiply_opacity(a.clamp(0.0, 1.0));
             match tab {

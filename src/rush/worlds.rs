@@ -7,7 +7,7 @@
 
 use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::{
-    Attributes, BinaryString, CFrame, Color3, ColorSequence, CustomPhysicalProperties, Enum, Matrix3, PhysicalProperties, Ref, UDim, UDim2, Variant, Vector3,
+    Attributes, BinaryString, CFrame, Color3, ColorSequence, CustomPhysicalProperties, Enum, Matrix3, NumberRange, NumberSequence, NumberSequenceKeypoint, PhysicalProperties, Ref, UDim, UDim2, Variant, Vector3,
 };
 use rbx_dom_weak::{ustr, InstanceBuilder, WeakDom};
 use rustudio_core::doc;
@@ -137,6 +137,83 @@ fn lamp(color: Rgb, range: f32, brightness: f32) -> InstanceBuilder {
         .with_property("Range", range)
         .with_property("Brightness", brightness)
         .with_property("Shadows", false)
+}
+
+fn curve(at: &[f32]) -> NumberSequence {
+    let last = (at.len() - 1).max(1) as f32;
+    NumberSequence { keypoints: at.iter().enumerate().map(|(i, v)| NumberSequenceKeypoint::new(i as f32 / last, *v, 0.0)).collect() }
+}
+
+/// A few glints (the class's own sparkle) drifting off a part. Few on purpose: the engine draws fewer
+/// still on a slow phone.
+pub(super) fn glints(color: Rgb, rate: f32, size: f32) -> InstanceBuilder {
+    InstanceBuilder::new("ParticleEmitter")
+        .with_name("Glints")
+        .with_property("Color", ColorSequence { keypoints: vec![rbx_dom_weak::types::ColorSequenceKeypoint::new(0.0, rgb(color)), rbx_dom_weak::types::ColorSequenceKeypoint::new(1.0, rgb(color))] })
+        .with_property("LightEmission", 0.9f32)
+        .with_property("Rate", rate)
+        .with_property("Lifetime", NumberRange::new(1.2, 2.2))
+        .with_property("Speed", NumberRange::new(0.4, 1.4))
+        .with_property("Size", curve(&[0.0, size, 0.0]))
+        .with_property("Transparency", curve(&[1.0, 0.15, 1.0]))
+        .with_property("SpreadAngle", rbx_dom_weak::types::Vector2::new(180.0, 180.0))
+        .with_property("Rotation", NumberRange::new(0.0, 360.0))
+}
+
+/// Glints that rise and fade, for a fire.
+fn embers(color: Rgb, rate: f32) -> InstanceBuilder {
+    glints(color, rate, 0.45)
+        .with_name("Embers")
+        .with_property("Speed", NumberRange::new(3.0, 6.0))
+        .with_property("Acceleration", Vector3::new(0.6, 2.0, 0.0))
+        .with_property("SpreadAngle", rbx_dom_weak::types::Vector2::new(24.0, 24.0))
+}
+
+/// A thin cloud of glints over an area: pollen by day, fireflies by night.
+fn drift(pos: [f32; 3], size: [f32; 3], color: Rgb, rate: f32) -> InstanceBuilder {
+    hidden(block("Drift", pos, size, WHITE, SMOOTH)).with_property("CanQuery", false).with_property("CastShadow", false).with_child(
+        glints(color, rate, 0.5)
+            .with_property("Lifetime", NumberRange::new(4.0, 7.0))
+            .with_property("Transparency", curve(&[1.0, 0.3, 0.7, 0.2, 1.0])),
+    )
+}
+
+fn point(name: &str, at: [f32; 3]) -> InstanceBuilder {
+    InstanceBuilder::new("Attachment").with_name(name).with_property("CFrame", CFrame::new(Vector3::new(at[0], at[1], at[2]), Matrix3::identity()))
+}
+
+/// A soft column of light standing on a point: "over here".
+fn pillar_of_light(pos: [f32; 3], w: f32, h: f32, color: Rgb) -> InstanceBuilder {
+    let (lo, hi) = (point("Low", [0.0, 0.0, 0.0]), point("High", [0.0, h, 0.0]));
+    let beam = InstanceBuilder::new("Beam")
+        .with_name("Light")
+        .with_property("Attachment0", Variant::Ref(lo.referent()))
+        .with_property("Attachment1", Variant::Ref(hi.referent()))
+        .with_property("Color", ColorSequence { keypoints: vec![rbx_dom_weak::types::ColorSequenceKeypoint::new(0.0, rgb(color)), rbx_dom_weak::types::ColorSequenceKeypoint::new(1.0, rgb(color))] })
+        .with_property("Transparency", curve(&[0.45, 0.8, 1.0]))
+        .with_property("LightEmission", 0.8f32)
+        .with_property("LightInfluence", 0.0f32)
+        .with_property("Width0", w)
+        .with_property("Width1", w)
+        .with_property("Segments", 2i32)
+        .with_property("FaceCamera", true);
+    hidden(block("LightColumn", pos, [1.0, 1.0, 1.0], color, SMOOTH)).with_property("CanQuery", false).with_child(lo).with_child(hi).with_child(beam)
+}
+
+/// A fading streak behind something fast.
+fn streak(at: [f32; 3], width: f32, color: Rgb) -> [InstanceBuilder; 3] {
+    let (a, b) = (point("StreakA", [at[0] - width * 0.5, at[1], at[2]]), point("StreakB", [at[0] + width * 0.5, at[1], at[2]]));
+    let t = InstanceBuilder::new("Trail")
+        .with_name("Streak")
+        .with_property("Attachment0", Variant::Ref(a.referent()))
+        .with_property("Attachment1", Variant::Ref(b.referent()))
+        .with_property("Color", ColorSequence { keypoints: vec![rbx_dom_weak::types::ColorSequenceKeypoint::new(0.0, rgb(color)), rbx_dom_weak::types::ColorSequenceKeypoint::new(1.0, rgb(color))] })
+        .with_property("Transparency", curve(&[0.35, 1.0]))
+        .with_property("WidthScale", curve(&[1.0, 0.2]))
+        .with_property("LightEmission", 0.6f32)
+        .with_property("Lifetime", 0.55f32)
+        .with_property("MinLength", 0.4f32);
+    [a, b, t]
 }
 
 fn rgb(c: Rgb) -> Color3 {
@@ -291,7 +368,7 @@ struct Mood {
     density: f32,
 }
 
-const DAY: Mood = Mood { time: "14:10:00", latitude: 32.0, ambient: [132, 140, 160], sun: 3.0, haze: [196, 220, 245], density: 0.26 };
+const DAY: Mood = Mood { time: "14:10:00", latitude: 32.0, ambient: [114, 126, 156], sun: 2.7, haze: [192, 216, 245], density: 0.21 };
 
 fn mood(dom: &mut WeakDom, m: Mood) {
     let l = find(dom, "Lighting");
@@ -306,8 +383,26 @@ fn mood(dom: &mut WeakDom, m: Mood) {
             ("Brightness", m.sun.into()),
         ],
     );
+    // A warm key light against the cool shade of the ambient.
+    set(dom, l, &[("ColorShift_Top", rgb([34, 24, 6]).into())]);
     let a = find(dom, "Atmosphere");
-    set(dom, a, &[("Color", rgb(m.haze).into()), ("Density", m.density.into()), ("Haze", 0.6f32.into())]);
+    set(dom, a, &[("Color", rgb(m.haze).into()), ("Decay", rgb([104, 144, 206]).into()), ("Density", m.density.into()), ("Haze", 0.4f32.into())]);
+    // Only what is really bright glows; at night the lamps should.
+    let night = m.sun < 2.0;
+    let b = find(dom, "BloomEffect");
+    set(dom, b, &[("Intensity", if night { 0.7f32 } else { 0.4 }.into()), ("Size", 22.0f32.into()), ("Threshold", if night { 1.2f32 } else { 1.5 }.into())]);
+    let rays = find(dom, "SunRaysEffect");
+    set(dom, rays, &[("Intensity", 0.05f32.into()), ("Spread", 0.7f32.into())]);
+    if let Some(l) = l {
+        dom.insert(
+            l,
+            InstanceBuilder::new("ColorCorrectionEffect")
+                .with_name("Colors")
+                .with_property("Saturation", if night { 0.08f32 } else { 0.16 })
+                .with_property("Contrast", if night { 0.04f32 } else { 0.11 })
+                .with_property("TintColor", rgb([255, 252, 246])),
+        );
+    }
 }
 
 fn put(dom: &mut WeakDom, b: InstanceBuilder) {
@@ -421,7 +516,8 @@ pub fn tower_obby(dom: &mut WeakDom) {
     t = t
         .with_child(pillar("Crown", [0.0, top + 5.0, 0.0], 40.0, 2.0, WHITE, SMOOTH).with_child(with_behavior("win_zone", &[])).with_child(label("SUMMIT", 12.0)))
         .with_child(pillar("CrownRim", [0.0, top + 4.6, 0.0], 42.0, 1.4, SUN, NEON))
-        .with_child(ghost(ball("Beacon", [0.0, top + 14.0, 0.0], 7.0, SUN, NEON)).with_child(lamp(SUN, 50.0, 2.0)));
+        .with_child(ghost(ball("Beacon", [0.0, top + 14.0, 0.0], 7.0, SUN, NEON)).with_child(lamp(SUN, 50.0, 2.0)).with_child(glints(SUN, 5.0, 2.2)))
+        .with_child(pillar_of_light([0.0, top + 6.0, 0.0], 14.0, 90.0, SUN));
     let mut sky = folder("Sky");
     for (x, y, z, w) in [(-60.0, 58.0, -30.0, 34.0), (62.0, 88.0, -10.0, 40.0), (-52.0, 116.0, 20.0, 30.0), (48.0, 36.0, 34.0, 26.0), (0.0, 74.0, -80.0, 50.0)] {
         sky = sky.with_child(cloud(&mut r, [x, y, z], w));
@@ -722,7 +818,7 @@ fn kart(name: &str, at: Vec3, color: Rgb) -> InstanceBuilder {
         weld(solid("Nose", WEDGE, p(0.0, 0.2, -3.2), Vec3::new(3.0, 1.0, 3.4), m, color, SMOOTH), false),
         weld(solid("Back", BLOCK, p(0.0, 1.5, 3.0), Vec3::new(3.2, 2.6, 0.7), m, [38, 42, 52], SMOOTH), false),
         weld(solid("Engine", BLOCK, p(0.0, 0.5, 4.0), Vec3::new(3.0, 1.4, 1.6), m, [150, 158, 172], METAL), false),
-        weld(solid("Wing", BLOCK, p(0.0, 2.6, 4.6), Vec3::new(5.4, 0.3, 1.5), m, color, SMOOTH), false),
+        streak([0.0, 0.0, 0.7], 5.0, color).into_iter().fold(weld(solid("Wing", BLOCK, p(0.0, 2.6, 4.6), Vec3::new(5.4, 0.3, 1.5), m, color, SMOOTH), false), |b, c| b.with_child(c)),
         weld(solid("LightL", BALL, p(-1.2, 0.2, -4.4), Vec3::splat(0.8), m, [255, 246, 210], NEON), false),
         weld(solid("LightR", BALL, p(1.2, 0.2, -4.4), Vec3::splat(0.8), m, [255, 246, 210], NEON), false),
     ];
@@ -746,7 +842,7 @@ pub fn survival(dom: &mut WeakDom) {
     let mut camp = folder("Camp")
         .with_child(pillar("Clearing", [0.0, 0.05, 0.0], 62.0, 0.3, [122, 102, 80], SMOOTH))
         .with_child(pillar("FireBase", [0.0, 0.5, 0.0], 6.0, 0.8, [84, 86, 94], SLATE))
-        .with_child(ghost(ball("Flame", [0.0, 2.8, 0.0], 3.2, ORANGE, NEON)).with_child(lamp([255, 150, 70], 50.0, 3.2)))
+        .with_child(ghost(ball("Flame", [0.0, 2.8, 0.0], 3.2, ORANGE, NEON)).with_child(lamp([255, 178, 112], 50.0, 2.3)).with_child(embers([255, 170, 70], 9.0)))
         .with_child(ghost(ball("Ember", [0.3, 4.4, 0.2], 1.7, SUN, NEON)))
         .with_child(hidden(block("FireSign", [0.0, 6.0, 0.0], [1.0, 1.0, 1.0], WHITE, SMOOTH)).with_child(label("Campfire: 60 s", 2.0)));
     for i in 0..5 {
@@ -790,7 +886,8 @@ pub fn survival(dom: &mut WeakDom) {
             trees = trees.with_child(tree(&mut r, p, k, true));
         }
     }
-    for b in [camp, trees, wild] {
+    let flies = drift([0.0, 6.0, 0.0], [120.0, 9.0, 120.0], [214, 255, 140], 9.0);
+    for b in [camp, trees, wild, flies] {
         put(dom, b);
     }
     server(
@@ -877,7 +974,8 @@ pub fn parkour(dom: &mut WeakDom) {
         .with_child(block("LedgeA", [-26.0, 91.0, -96.0], [4.0, 0.8, 4.0], WHITE, SMOOTH));
     route = route.with_child(
         pillar("Helipad", [-46.0, 94.8, -104.0], 22.0, 0.6, SUN, NEON).with_child(with_behavior("win_zone", &[])).with_child(label("FINISH", 7.0)),
-    );
+    )
+    .with_child(pillar_of_light([-46.0, 95.2, -104.0], 12.0, 80.0, SUN));
     // The rest of the skyline.
     let walls: [Rgb; 5] = [[70, 84, 128], [92, 100, 146], [132, 104, 140], [84, 110, 150], [150, 116, 128]];
     for gx in -4..=5 {
@@ -1133,7 +1231,7 @@ pub fn open_world(dom: &mut WeakDom) {
     let mut marks = folder("Landmarks")
         .with_child(block("TowerBase", [tx, ty + 11.0, tz], [12.0, 26.0, 12.0], [170, 170, 180], SLATE))
         .with_child(block("TowerTop", [tx, ty + 25.0, tz], [16.0, 3.0, 16.0], [120, 120, 134], SLATE))
-        .with_child(ghost(ball("TowerFire", [tx, ty + 29.0, tz], 4.0, ORANGE, NEON)).with_child(lamp(ORANGE, 44.0, 2.4)));
+        .with_child(ghost(ball("TowerFire", [tx, ty + 29.0, tz], 4.0, ORANGE, NEON)).with_child(lamp(ORANGE, 44.0, 2.4)).with_child(embers(SUN, 6.0)));
     for k in 0..8 {
         let a = (k as f32 * 45.0).to_radians();
         let (x, z) = (-104.0 + a.cos() * 15.0, 74.0 + a.sin() * 15.0);
@@ -1184,7 +1282,8 @@ pub fn open_world(dom: &mut WeakDom) {
                 .with_child(lamp(SKY, 22.0, 2.0)),
         );
     }
-    for b in [village, marks, woods, places, relics] {
+    let pollen = drift([0.0, 14.0, 20.0], [180.0, 18.0, 180.0], [255, 244, 200], 9.0);
+    for b in [village, marks, woods, places, relics, pollen] {
         put(dom, b);
     }
     server(dom, code("Script", "OpenWorld", include_str!("luau/open_world.luau"), &[("HoursPerSecond", n(0.03))]));
@@ -1230,7 +1329,7 @@ pub fn clicker(dom: &mut WeakDom) {
     // The crystal players tap: one solid part, with a bright heart.
     let crystal = clear(solid("Crystal", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(9.0, 9.0, 9.0), rot(0.0, 35.26, 45.0), [96, 200, 255], GLASS), 0.12).with_child(lamp([110, 210, 255], 56.0, 3.0));
     cave = cave
-        .with_child(ghost(ball("Heart", [0.0, 14.0, 0.0], 5.4, [190, 240, 255], NEON)))
+        .with_child(ghost(ball("Heart", [0.0, 14.0, 0.0], 5.4, [190, 240, 255], NEON)).with_child(glints([190, 240, 255], 8.0, 1.4)))
         .with_child(ghost(clear(solid("Facet", BLOCK, Vec3::new(0.0, 14.0, 0.0), Vec3::new(8.6, 8.6, 8.6), rot(45.0, 35.26, 45.0), [150, 120, 255], GLASS), 0.35)));
     let hues: [Rgb; 4] = [[96, 200, 255], [168, 120, 255], [96, 236, 200], [255, 130, 200]];
     for i in 0..16 {
@@ -1354,7 +1453,7 @@ pub fn collect(dom: &mut WeakDom) {
         for gx in 0..6 {
             for gz in 0..5 {
                 let (x, z) = (-30.0 + gx as f32 * 12.0 + r.range(-2.5, 2.5), cz - 26.0 + gz as f32 * 12.0 + r.range(-2.5, 2.5));
-                gems = gems.with_child(solid("Gem", BLOCK, Vec3::new(x, 3.2, z), Vec3::splat(1.9), rot(0.0, 35.26, 45.0), gem, NEON).with_property("CanCollide", false));
+                gems = gems.with_child(solid("Gem", BLOCK, Vec3::new(x, 3.2, z), Vec3::splat(1.9), rot(0.0, 35.26, 45.0), gem, NEON).with_property("CanCollide", false).with_child(glints(gem, 0.7, 0.9)));
             }
         }
         let mut zone = attrs(InstanceBuilder::new("Folder").with_name(name), &[("GemValue", n(value)), ("UnlockCost", n(cost))]).with_child(set).with_child(gems);
@@ -1451,6 +1550,7 @@ pub fn grow(dom: &mut WeakDom) {
         dom,
         code("Script", "Grow", include_str!("luau/grow.luau"), &[("MaxSize", n(12.0)), ("StartSpeed", n(26.0)), ("FoodRespawn", n(5.0)), ("ArenaRadius", n(110.0))]),
     );
+    put(dom, drift([0.0, 12.0, 0.0], [170.0, 14.0, 170.0], [255, 170, 210], 10.0));
     mood(dom, Mood { time: "13:20:00", latitude: 34.0, ambient: [156, 146, 164], sun: 2.8, haze: [255, 220, 232], density: 0.24 });
     camera(dom, [26.0, 19.0, 58.0], [-6.0, 9.0, -22.0]);
 }
@@ -1464,6 +1564,9 @@ pub fn dress_obby(dom: &mut WeakDom) {
     spawn(dom, [0.0, 0.5, 0.0], 180.0, 9.0, Some(WHITE));
     let lava = named(dom, "Lava");
     set(dom, lava, &[("Color", rbx_dom_weak::types::Color3uint8::new(255, 98, 36).into()), ("Size", Vector3::new(44.0, 1.0, 140.0).into())]);
+    if let Some(l) = lava {
+        dom.insert(l, embers([255, 150, 60], 14.0));
+    }
     let mut c = folder("Canyon");
     for side in [-1.0f32, 1.0] {
         for i in 0..12 {
@@ -1618,7 +1721,8 @@ pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> 
             .with_child(block("Zone", [x, y + 0.4, z], [10.0, 0.8, 10.0], SUN, NEON).with_child(with_behavior("win_zone", &[])))
             .with_child(block("PostL", [x - 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
             .with_child(block("PostR", [x + 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
-            .with_child(sign(block("Banner", [x, y + 9.0, z], [11.7, 2.2, 0.6], COBALT, SMOOTH), "FINISH")),
+            .with_child(sign(block("Banner", [x, y + 9.0, z], [11.7, 2.2, 0.6], COBALT, SMOOTH), "FINISH"))
+            .with_child(pillar_of_light([x, y + 0.8, z], 7.0, 26.0, SUN)),
         "mover" => block("MovingPlatform", [x, y + 0.5, z], [8.0, 1.0, 8.0], PLUM, SMOOTH).with_child(with_behavior("moving_platform", &[])),
         "vanish" => clear(block("VanishingPlatform", [x, y + 0.5, z], [7.0, 1.0, 7.0], ORANGE, SMOOTH), 0.2).with_child(with_behavior("disappearing_platform", &[])),
         "spinner" => model("SpinningBar").with_child(base(INK, 5.0)).with_child(pillar("Hub", [x, y + 2.0, z], 2.4, 3.2, WHITE, SMOOTH)).with_child(

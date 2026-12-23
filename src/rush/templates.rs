@@ -262,6 +262,7 @@ pub(super) fn coin(name: &str, pos: [f32; 3]) -> InstanceBuilder {
         .with_property("Material", Enum::from_u32(MAT_NEON))
         .with_property("CanCollide", false)
         .with_child(with_behavior("collectible_coin", &[("RespawnTime", Value::Num(8.0))]))
+        .with_child(super::worlds::glints(GOLD, 1.2, 0.7))
 }
 
 /// The behavior's Script with some settings overridden.

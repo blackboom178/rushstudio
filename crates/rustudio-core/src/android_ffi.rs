@@ -540,6 +540,14 @@ pub fn share_text(title: &str, text: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// Keeps the screen lit (a playing game), or leaves it to the phone's timeout.
+pub fn keep_screen_on(on: bool) {
+    static LAST: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-1);
+    if LAST.swap(on as i8, Ordering::Relaxed) != on as i8 {
+        call_void_int("keepScreenOn", on as i32);
+    }
+}
+
 pub fn open_url(url: &str) {
     call_void_str("openUrl", url);
 }

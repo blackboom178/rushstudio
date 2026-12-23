@@ -3409,6 +3409,9 @@ fn rbx_cdn_url(uri: &str) -> bool {
 /// An image's bytes from a CDN URL (anonymous, up to 8 MiB).
 #[cfg(not(target_arch = "wasm32"))]
 fn download_web_image(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
+    // Never in the clear: an old place may name its picture with http.
+    let secure = url.strip_prefix("http://").map(|r| format!("https://{r}"));
+    let url = secure.as_deref().unwrap_or(url);
     let mut r = agent.get(url).call().map_err(|e| e.to_string())?;
     if !r.status().is_success() {
         return Err(format!("image HTTP {}", r.status().as_u16()));
@@ -4207,9 +4210,47 @@ impl AssetStore {
                 Ok(b) => Fetch::Ready(Arc::new(b)),
                 Err(e) => Fetch::Unavailable(format!("{}: {e}", p.display())),
             },
-            None => Fetch::Unavailable(format!("{id} is not a local or cloud asset id")),
+            // Roblox's own particle pictures come with its content download:
+            // until that is here (a first start, no network) effects use a
+            // plain glint instead of showing nothing.
+            None => match particle_stand_in(id) {
+                Some(b) => Fetch::Ready(b),
+                None => Fetch::Unavailable(format!("{id} is not a local or cloud asset id")),
+            },
         }
     }
+}
+
+/// A soft white star or puff for `rbxasset://textures/particles/*`.
+fn particle_stand_in(id: &str) -> Option<Arc<Vec<u8>>> {
+    static PICS: std::sync::OnceLock<[Arc<Vec<u8>>; 2]> = std::sync::OnceLock::new();
+    let name = strip_rbxasset_prefix(id)?.to_ascii_lowercase().replace('\\', "/");
+    let name = name.trim_start_matches('/').strip_prefix("textures/particles/")?;
+    if !name.ends_with(".dds") {
+        return None;
+    }
+    let pics = PICS.get_or_init(|| {
+        [true, false].map(|star| {
+            const N: u32 = 64;
+            let img = image::RgbaImage::from_fn(N, N, |x, y| {
+                let c = |v: u32| (v as f32 + 0.5) / N as f32 * 2.0 - 1.0;
+                let (dx, dy) = (c(x), c(y));
+                let d = (dx * dx + dy * dy).sqrt();
+                let edge = (1.0 - d).clamp(0.0, 1.0);
+                let a = if star {
+                    let rays = (0.03 / (dx.abs() + 0.03)).max(0.03 / (dy.abs() + 0.03));
+                    (edge.powi(5) + rays * edge * edge).min(1.0)
+                } else {
+                    edge * edge * (3.0 - 2.0 * edge) * 0.7
+                };
+                image::Rgba([255, 255, 255, (a * 255.0) as u8])
+            });
+            let mut out = std::io::Cursor::new(Vec::new());
+            let _ = img.write_to(&mut out, image::ImageFormat::Png);
+            Arc::new(out.into_inner())
+        })
+    });
+    Some(pics[usize::from(!name.starts_with("sparkles"))].clone())
 }
 
 /// A mesh normalised to the unit box (-0.5..0.5) so it can be stretched to

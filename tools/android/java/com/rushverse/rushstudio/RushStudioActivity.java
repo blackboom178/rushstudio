@@ -833,7 +833,6 @@ public class RushStudioActivity extends NativeActivity {
         if (window == null) {
             return;
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.layoutInDisplayCutoutMode =
@@ -1833,6 +1832,21 @@ public class RushStudioActivity extends NativeActivity {
                 } catch (Exception e) {
                     Log.w(TAG, "openUrl failed", e);
                 }
+            }
+        });
+    }
+
+    /** Keeps the screen lit while a game plays; the phone's own timeout otherwise. */
+    public void keepScreenOn(int on) {
+        runOnUiThread(() -> {
+            Window window = getWindow();
+            if (window == null) {
+                return;
+            }
+            if (on != 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
         });
     }

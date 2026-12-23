@@ -7217,7 +7217,7 @@ mod studio_defaults_tests {
 /// the tree) goes down a level at a time, so a file nested without end would
 /// run a thread out of stack and take the app with it. Real places stay far
 /// below this.
-pub const MAX_DEPTH: usize = 1000;
+pub const MAX_DEPTH: usize = 256;
 const TOO_DEEP: &str = "This file has too many things nested inside one another";
 
 /// Refuses XML nested past [`MAX_DEPTH`], without parsing it.
@@ -9760,5 +9760,32 @@ mod spill_tests {
         assert!(play_in_place.find_child(p_root, "HttpService").is_some());
         assert!(play_in_place.find_child(p_root, "Debris").is_some());
         assert!(play_in_place.find_child(p_root, "UserInputService").is_none());
+    }
+}
+
+#[cfg(test)]
+mod depth_tests {
+    use super::*;
+
+    fn nested(n: usize) -> String {
+        let item = "<Item class=\"Folder\"><Properties><string name=\"Name\">F</string></Properties>";
+        format!("<roblox version=\"4\">{}{}</roblox>", item.repeat(n), "</Item>".repeat(n))
+    }
+
+    #[test]
+    fn endless_nesting_is_refused_before_it_runs_out_of_stack() {
+        // (on its own thread: the depth allowed has to fit a small stack too)
+        std::thread::Builder::new().stack_size(1 << 20).spawn(|| {
+            assert!(Document::from_place_bytes(nested(MAX_DEPTH).as_bytes(), "x".into()).is_ok());
+            for n in [MAX_DEPTH + 1, 300_000] {
+                let e = Document::from_place_bytes(nested(n).as_bytes(), "x".into()).err().unwrap();
+                assert!(e.contains("nested"), "{e}");
+            }
+        }).unwrap().join().unwrap();
+        // Script text that talks about items is not nesting.
+        let words = "<Item ".repeat(5000);
+        let x = format!("<roblox version=\"4\"><Item class=\"Script\"><Properties><ProtectedString name=\"Source\"><![CDATA[{words}]]></ProtectedString></Properties></Item></roblox>");
+        assert!(check_xml_depth(x.as_bytes()).is_ok());
+        assert!(Document::from_place_bytes(x.as_bytes(), "x".into()).is_ok());
     }
 }
