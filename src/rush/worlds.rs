@@ -170,8 +170,9 @@ fn embers(color: Rgb, rate: f32) -> InstanceBuilder {
 }
 
 /// A thin cloud of glints over an area: pollen by day, fireflies by night.
+/// Locked, so a tap in the editor reaches what is behind it.
 fn drift(pos: [f32; 3], size: [f32; 3], color: Rgb, rate: f32) -> InstanceBuilder {
-    hidden(block("Drift", pos, size, WHITE, SMOOTH)).with_property("CanQuery", false).with_property("CastShadow", false).with_child(
+    hidden(block("Drift", pos, size, WHITE, SMOOTH)).with_property("Locked", true).with_property("CanQuery", false).with_property("CastShadow", false).with_child(
         glints(color, rate, 0.8)
             .with_property("Lifetime", NumberRange::new(4.0, 7.0))
             .with_property("Transparency", curve(&[1.0, 0.3, 0.7, 0.2, 1.0])),
@@ -197,7 +198,7 @@ fn pillar_of_light(pos: [f32; 3], w: f32, h: f32, color: Rgb) -> InstanceBuilder
         .with_property("Width1", w)
         .with_property("Segments", 2i32)
         .with_property("FaceCamera", true);
-    hidden(block("LightColumn", pos, [1.0, 1.0, 1.0], color, SMOOTH)).with_property("CanQuery", false).with_child(lo).with_child(hi).with_child(beam)
+    hidden(block("LightColumn", pos, [1.0, 1.0, 1.0], color, SMOOTH)).with_property("Locked", true).with_property("CanQuery", false).with_child(lo).with_child(hi).with_child(beam)
 }
 
 /// A fading streak behind something fast.

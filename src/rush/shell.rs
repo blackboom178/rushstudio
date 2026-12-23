@@ -1373,7 +1373,7 @@ impl Editor {
             if pro {
                 if kit::row(ui, Some(("adjustments", t::text_dim())), "Game settings", "", Trail::Chevron, false).clicked() {
                     *open = false;
-                    self.ui_action(&ctx, "game_settings");
+                    self.ui_action(&ctx, "experience_settings");
                 }
                 if kit::row(ui, Some(("device-mobile", t::text_dim())), "Try another screen size", "", Trail::Chevron, false).clicked() {
                     *open = false;

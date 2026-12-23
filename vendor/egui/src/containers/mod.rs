@@ -16,7 +16,7 @@ mod scene;
 pub mod scroll_area;
 mod sides;
 mod tooltip;
-pub(crate) mod window;
+pub mod window;
 
 pub use {
     area::{Area, AreaState},

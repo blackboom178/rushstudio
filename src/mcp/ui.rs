@@ -23,8 +23,8 @@ const SIDEBAR_WIDTH: f32 = 192.0;
 const ENTRY_HEIGHT: f32 = 38.0;
 const FOOTER_HEIGHT: f32 = 52.0;
 const LABEL_COL_WIDTH: f32 = 166.0;
-const STUDIO_BLUE: Color32 = Color32::from_rgb(0, 162, 255);
-const STUDIO_BLUE_HOVER: Color32 = Color32::from_rgb(38, 178, 255);
+
+
 const STUDIO_GREEN: Color32 = Color32::from_rgb(52, 199, 89);
 
 /// Temp-data key (`Vec<egui::Rect>`) storing non-scrollable MCP dialog chrome
@@ -174,7 +174,7 @@ fn relay_state_badge(
             if client_names.is_empty() {
                 (STUDIO_GREEN, "Connected", format!("Connected to relay{local_suffix} · no clients yet"))
             } else {
-                (STUDIO_BLUE, "Active", format!("{} client(s): {}", client_names.len(), client_names.join(", ")))
+                (theme::accent(), "Active", format!("{} client(s): {}", client_names.len(), client_names.join(", ")))
             }
         }
     }
@@ -244,7 +244,7 @@ impl Editor {
                 (STUDIO_GREEN, "Listening", format!("Listening on 127.0.0.1:{port} · no clients yet"))
             } else {
                 let names: Vec<String> = clients.iter().map(|c| c.name.clone()).collect();
-                (STUDIO_BLUE, "Active", format!("127.0.0.1:{port} · {} client(s): {}", clients.len(), names.join(", ")))
+                (theme::accent(), "Active", format!("127.0.0.1:{port} · {} client(s): {}", clients.len(), names.join(", ")))
             }
         }
     }
@@ -602,13 +602,13 @@ impl Editor {
             if selected {
                 p.rect_filled(r, 0.0, theme::active_tab());
                 let bar = Rect::from_min_size(r.min, Vec2::new(3.0, r.height()));
-                p.rect_filled(bar, 0.0, STUDIO_BLUE);
+                p.rect_filled(bar, 0.0, theme::accent());
             } else if resp.hovered() {
                 p.rect_filled(r, 0.0, theme::hover_bg());
             }
 
             let icon_col = if selected {
-                STUDIO_BLUE
+                theme::accent()
             } else if resp.hovered() {
                 theme::text()
             } else {
@@ -655,7 +655,7 @@ impl Editor {
             if selected {
                 p.rect_filled(r, 0.0, theme::active_tab());
                 let bar = Rect::from_min_size(Pos2::new(r.min.x, r.max.y - 3.0), Vec2::new(r.width(), 3.0));
-                p.rect_filled(bar, 0.0, STUDIO_BLUE);
+                p.rect_filled(bar, 0.0, theme::accent());
             } else if resp.hovered() {
                 p.rect_filled(r, 0.0, theme::hover_bg());
             }
@@ -1073,7 +1073,7 @@ impl Editor {
                 Some(true) => ("OK", STUDIO_GREEN),
                 Some(false) => ("ERR", theme::error()),
                 None if waiting => ("ASK", theme::warn()),
-                None => ("RUN", STUDIO_BLUE),
+                None => ("RUN", theme::accent()),
             };
             let ms = a
                 .ms
@@ -1289,7 +1289,7 @@ fn toggle_row(ui: &mut egui::Ui, value: &mut bool, tooltip: Option<&str>, touch_
                 RichText::new(if *value { "On" } else { "Off" })
                     .size(12.5)
                     .strong()
-                    .color(if *value { STUDIO_BLUE } else { theme::text_dim() }),
+                    .color(if *value { theme::accent() } else { theme::text_dim() }),
             )
             .sense(Sense::click()),
         );
@@ -1319,7 +1319,7 @@ fn studio_toggle(ui: &mut egui::Ui, on: &mut bool, touch_sized: bool) -> egui::R
     let p = ui.painter();
     let radius = rect.height() * 0.5;
     let bg = if *on {
-        if resp.hovered() { STUDIO_BLUE_HOVER } else { STUDIO_BLUE }
+        if resp.hovered() { theme::accent().gamma_multiply(0.86) } else { theme::accent() }
     } else if resp.hovered() {
         Color32::from_rgb(76, 80, 92)
     } else {
@@ -1425,7 +1425,7 @@ fn primary_btn(ui: &mut egui::Ui, label: &str, min_w: f32, touch_sized: bool) ->
     let min_h = if touch_sized { 36.0 } else { 30.0 };
     ui.add(
         egui::Button::new(RichText::new(label).strong().size(13.0).color(Color32::WHITE))
-            .fill(STUDIO_BLUE)
+            .fill(theme::accent())
             .corner_radius(CornerRadius::same(4))
             .min_size(Vec2::new(min_w, min_h)),
     )

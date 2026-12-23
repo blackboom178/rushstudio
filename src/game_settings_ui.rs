@@ -53,8 +53,6 @@ const NAME_LIMIT: usize = 50;
 const DESC_LIMIT: usize = 1000;
 const MAX_THUMBNAILS: usize = 10;
 const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
-const STUDIO_BLUE: Color32 = Color32::from_rgb(0, 162, 255);
-const STUDIO_BLUE_HOVER: Color32 = Color32::from_rgb(38, 178, 255);
 const STUDIO_GREEN: Color32 = Color32::from_rgb(52, 199, 89);
 
 /// Sidebar pages in Studio order (with Permissions, Monetization & World
@@ -1435,7 +1433,7 @@ impl Editor {
                 );
 
                 let content_outer = if compact {
-                    let tab_h = 74.0_f32.min((body_h * 0.35).max(58.0));
+                    let tab_h = if crate::rush::kit::touch() { 104.0 } else { 74.0_f32.min((body_h * 0.35).max(58.0)) };
                     let tab_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), tab_h));
                     let top_sep = Rect::from_min_size(
                         Pos2::new(full.min.x, tab_rect.max.y),
@@ -1727,7 +1725,7 @@ impl Editor {
                 } else {
                     Color32::from_rgba_unmultiplied(240, 200, 90, 28)
                 };
-                let pill_fg = if is_cloud { STUDIO_BLUE } else { theme::warn() };
+                let pill_fg = if is_cloud { theme::accent() } else { theme::warn() };
                 egui::Frame::NONE
                     .fill(pill_bg)
                     .corner_radius(CornerRadius::same(3))
@@ -1753,13 +1751,13 @@ impl Editor {
             if selected {
                 p.rect_filled(r, 0.0, theme::active_tab());
                 let bar = Rect::from_min_size(r.min, Vec2::new(3.0, r.height()));
-                p.rect_filled(bar, 0.0, STUDIO_BLUE);
+                p.rect_filled(bar, 0.0, theme::accent());
             } else if resp.hovered() {
                 p.rect_filled(r, 0.0, theme::hover_bg());
             }
 
             let icon_col = if selected {
-                STUDIO_BLUE
+                theme::accent()
             } else if resp.hovered() {
                 theme::text()
             } else {
@@ -1780,7 +1778,7 @@ impl Editor {
             if has_err {
                 p.circle_filled(Pos2::new(r.max.x - 14.0, r.center().y), 4.0, theme::error());
             } else if dirty {
-                p.circle_filled(Pos2::new(r.max.x - 14.0, r.center().y), 3.5, STUDIO_BLUE);
+                p.circle_filled(Pos2::new(r.max.x - 14.0, r.center().y), 3.5, theme::accent());
             }
 
             if resp.clicked() {
@@ -1821,7 +1819,7 @@ impl Editor {
             } else {
                 Color32::from_rgba_unmultiplied(240, 200, 90, 28)
             };
-            let pill_fg = if is_cloud { STUDIO_BLUE } else { theme::warn() };
+            let pill_fg = if is_cloud { theme::accent() } else { theme::warn() };
             egui::Frame::NONE
                 .fill(pill_bg)
                 .corner_radius(CornerRadius::same(3))
@@ -1846,7 +1844,7 @@ impl Editor {
 
                         let fill = if selected { theme::active_tab() } else { theme::panel_alt() };
                         let stroke = if selected {
-                            Stroke::new(1.0, STUDIO_BLUE)
+                            Stroke::new(1.0, theme::accent())
                         } else {
                             Stroke::new(1.0, theme::divider())
                         };
@@ -1867,7 +1865,7 @@ impl Editor {
                                         ui.painter(),
                                         ir,
                                         page.icon(),
-                                        if selected { STUDIO_BLUE } else { theme::text_dim() },
+                                        if selected { theme::accent() } else { theme::text_dim() },
                                     );
                                     ui.label(
                                         RichText::new(label_txt)
@@ -1877,7 +1875,7 @@ impl Editor {
                                     );
                                     if has_err || dirty {
                                         let (dr, _) = ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
-                                        let col = if has_err { theme::error() } else { STUDIO_BLUE };
+                                        let col = if has_err { theme::error() } else { theme::accent() };
                                         ui.painter().circle_filled(dr.center(), 3.2, col);
                                     }
                                 });
@@ -1901,7 +1899,7 @@ impl Editor {
             && !self.game_settings.saving
             && !self.game_settings.has_any_error();
         let save_fill = if can_save {
-            STUDIO_BLUE
+            theme::accent()
         } else {
             Color32::from_rgb(48, 66, 86)
         };
@@ -1929,7 +1927,7 @@ impl Editor {
             if let Some(o) = &self.game.doc.cloud {
                 let txt = if narrow { "Creator Hub ↗" } else { "Manage on Creator Hub ↗" };
                 let link = ui
-                    .add(egui::Button::new(RichText::new(txt).size(12.0).color(STUDIO_BLUE)).frame(false))
+                    .add(egui::Button::new(RichText::new(txt).size(12.0).color(theme::accent())).frame(false))
                     .on_hover_text(creator_hub::configure(o.universe_id));
                 if link.clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(creator_hub::configure(o.universe_id)));
@@ -2046,7 +2044,7 @@ impl Editor {
                 }
                 ui.add_space(10.0);
                 let btn = egui::Button::new(RichText::new("  Save to Roblox  ").strong().size(12.5).color(Color32::WHITE))
-                    .fill(STUDIO_BLUE)
+                    .fill(theme::accent())
                     .corner_radius(CornerRadius::same(4))
                     .min_size(Vec2::new(0.0, 28.0));
                 if ui.add(btn).clicked() {
@@ -2246,7 +2244,7 @@ impl Editor {
                             ui.label(
                                 RichText::new(format!("Pending upload: {fname}"))
                                     .size(11.5)
-                                    .color(STUDIO_BLUE),
+                                    .color(theme::accent()),
                             );
                         } else if let Some(img_id) = snap.icon.image_id {
                             let st = if snap.icon.is_approved {
@@ -2353,7 +2351,7 @@ impl Editor {
                 for (pi, fname) in pending_thumb_names.iter().enumerate() {
                     egui::Frame::NONE
                         .fill(Color32::from_rgba_unmultiplied(0, 162, 255, 18))
-                        .stroke(Stroke::new(1.0, STUDIO_BLUE))
+                        .stroke(Stroke::new(1.0, theme::accent()))
                         .corner_radius(CornerRadius::same(5))
                         .inner_margin(egui::Margin::same(8))
                         .show(ui, |ui| {
@@ -2362,7 +2360,7 @@ impl Editor {
                                 if let Some(Some(tex)) = pending_thumb_tex.get(pi) {
                                     ui.image(egui::load::SizedTexture::new(tex.id(), Vec2::new(80.0, 45.0)));
                                 }
-                                ui.label(RichText::new(format!("New upload: {fname}")).size(12.0).color(STUDIO_BLUE));
+                                ui.label(RichText::new(format!("New upload: {fname}")).size(12.0).color(theme::accent()));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if ui.button("Cancel").clicked() {
                                         remove_pending_thumb = Some(pi);
@@ -2604,7 +2602,7 @@ impl Editor {
                 ];
                 for (val, title, desc) in choices {
                     let active = d.playability == val;
-                    let stroke = if active { STUDIO_BLUE } else { theme::divider() };
+                    let stroke = if active { theme::accent() } else { theme::divider() };
                     let fill = if active {
                         Color32::from_rgba_unmultiplied(0, 162, 255, 20)
                     } else {
@@ -2996,7 +2994,7 @@ impl Editor {
                             for (i, row) in self.game_settings.secrets_draft.iter().enumerate() {
                                 ui.label(RichText::new(&row.name).monospace().size(12.0));
                                 let masked = if row.updated { "<updated>" } else { "<hidden>" };
-                                let mask_col = if row.updated { STUDIO_BLUE } else { theme::text_dim() };
+                                let mask_col = if row.updated { theme::accent() } else { theme::text_dim() };
                                 ui.label(RichText::new(masked).size(12.0).color(mask_col));
                                 ui.label(RichText::new(&row.domain).monospace().size(12.0));
                                 ui.horizontal(|ui| {
@@ -3132,7 +3130,7 @@ impl Editor {
                 if ui
                     .add(
                         egui::Button::new(RichText::new("Apply").strong().color(Color32::WHITE))
-                            .fill(STUDIO_BLUE)
+                            .fill(theme::accent())
                             .corner_radius(CornerRadius::same(4))
                             .min_size(Vec2::new(88.0, 28.0)),
                     )
@@ -3426,7 +3424,7 @@ impl Editor {
             let mut close_dp = false;
             egui::Frame::NONE
                 .fill(theme::panel_dark())
-                .stroke(Stroke::new(1.0, STUDIO_BLUE))
+                .stroke(Stroke::new(1.0, theme::accent()))
                 .corner_radius(CornerRadius::same(5))
                 .inner_margin(egui::Margin::same(12))
                 .show(ui, |ui| {
@@ -3459,7 +3457,7 @@ impl Editor {
                             .add_enabled(
                                 valid && !dp.busy,
                                 egui::Button::new(RichText::new("Save Product").color(Color32::WHITE))
-                                    .fill(STUDIO_BLUE)
+                                    .fill(theme::accent())
                                     .corner_radius(CornerRadius::same(4)),
                             )
                             .clicked()
@@ -3715,7 +3713,7 @@ impl Editor {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.label(RichText::new(title).strong().size(13.0).color(STUDIO_BLUE));
+                            ui.label(RichText::new(title).strong().size(13.0).color(theme::accent()));
                             ui.label(RichText::new(desc).size(12.0).color(theme::text_dim()));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -3793,7 +3791,7 @@ impl Editor {
                     if ui
                         .add(
                             egui::Button::new(RichText::new("Agree & Enable Console").strong().color(Color32::WHITE))
-                                .fill(STUDIO_BLUE)
+                                .fill(theme::accent())
                                 .corner_radius(CornerRadius::same(4)),
                         )
                         .clicked()
@@ -3866,7 +3864,7 @@ fn toggle_row(ui: &mut egui::Ui, value: &mut bool, description: &str) {
             RichText::new(if *value { "On" } else { "Off" })
                 .size(12.0)
                 .strong()
-                .color(if *value { STUDIO_BLUE } else { theme::text_dim() }),
+                .color(if *value { theme::accent() } else { theme::text_dim() }),
         );
     });
     ui.add_space(3.0);
@@ -3886,7 +3884,7 @@ fn studio_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     let p = ui.painter();
     let radius = rect.height() * 0.5;
     let bg = if *on {
-        if resp.hovered() { STUDIO_BLUE_HOVER } else { STUDIO_BLUE }
+        if resp.hovered() { theme::accent().gamma_multiply(0.86) } else { theme::accent() }
     } else if resp.hovered() {
         Color32::from_rgb(76, 80, 92)
     } else {
@@ -3900,7 +3898,7 @@ fn studio_toggle(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
 
 fn link_button(ui: &mut egui::Ui, text: &str) -> bool {
     ui.add(
-        egui::Button::new(RichText::new(text).size(11.5).color(STUDIO_BLUE))
+        egui::Button::new(RichText::new(text).size(11.5).color(theme::accent()))
             .frame(false),
     )
     .clicked()

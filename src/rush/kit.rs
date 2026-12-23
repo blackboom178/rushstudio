@@ -557,7 +557,35 @@ pub fn touch() -> bool {
 /// Gives the plain widgets inside a panel (buttons, boxes, menus, ticks) the
 /// app's shapes, sizes and type, so panels that come from Rustudio belong.
 pub fn panel_style(ui: &mut Ui) {
-    let s = ui.style_mut();
+    touch_style(ui.style_mut());
+}
+
+/// Every window that comes from Rustudio gets the sheet's look on a phone:
+/// its shape and type, a title on the left, a close button for a finger, and
+/// controls of a size to tap.
+pub fn style_windows(ctx: &Context, on: bool) {
+    let id = Id::new("rush_window_style");
+    let now = (on, t::bg(), t::accent());
+    if ctx.data(|d| d.get_temp::<(bool, Color32, Color32)>(id)) == Some(now) {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(id, now));
+    egui::containers::menu::set_touch_menus(on);
+    egui::containers::window::set_touch_windows(on.then(|| {
+        let mut s = (*ctx.global_style()).clone();
+        touch_style(&mut s);
+        s.text_styles.insert(egui::TextStyle::Heading, font(t::TYPE_TITLE, W::Bold));
+        s.spacing.window_margin = egui::Margin::same(16);
+        let v = &mut s.visuals;
+        v.window_corner_radius = t::radius(24);
+        v.window_fill = t::bg();
+        v.window_stroke = Stroke::new(0.75, t::border());
+        v.window_shadow = egui::Shadow { offset: [0, 8], blur: 44, spread: 0, color: Color32::from_black_alpha(120) };
+        std::sync::Arc::new(s)
+    }));
+}
+
+fn touch_style(s: &mut egui::Style) {
     s.text_styles.insert(egui::TextStyle::Body, font(t::TYPE_BODY, W::Regular));
     s.text_styles.insert(egui::TextStyle::Button, font(t::TYPE_BODY, W::Medium));
     s.text_styles.insert(egui::TextStyle::Small, font(t::TYPE_LABEL, W::Regular));

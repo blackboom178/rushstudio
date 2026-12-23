@@ -9,6 +9,16 @@ use crate::*;
 use super::scroll_area::{DragScroll, ScrollBarVisibility, ScrollSource};
 use super::{Area, Frame, Resize, ScrollArea, area, resize};
 
+static TOUCH: std::sync::RwLock<Option<std::sync::Arc<Style>>> = std::sync::RwLock::new(None);
+
+/// RushStudio patch: while set, every window is drawn in this style, with its
+/// title on the left and a close button a finger can hit.
+pub fn set_touch_windows(style: Option<std::sync::Arc<Style>>) {
+    if let Ok(mut now) = TOUCH.write() {
+        *now = style;
+    }
+}
+
 /// Where the user can drag to move a [`Window`].
 ///
 /// See [`Window::drag_area`].
@@ -624,7 +634,9 @@ impl Window<'_> {
             None
         };
 
-        let style = ctx.global_style();
+        let touch = TOUCH.read().ok().and_then(|s| s.clone()).filter(|_| with_title_bar);
+        let style = touch.clone().unwrap_or_else(|| ctx.global_style());
+        let (frame, title_frame) = if touch.is_some() { (None, None) } else { (frame, title_frame) };
 
         // We get or create the Frame for the title and content
         let window_frame = frame.unwrap_or_else(|| Frame::window(&style));
@@ -690,10 +702,15 @@ impl Window<'_> {
             // Prevent window from becoming larger than the constrain rect.
             // `resize.max_size` is still in outer-window coordinates here, matching `constrain_rect`.
             let constrain_rect = area.constrain_rect();
-            let max_width = constrain_rect.width();
-            let max_height = constrain_rect.height();
+            let room = if touch.is_some() { 16.0 } else { 0.0 };
+            let max_width = constrain_rect.width() - room;
+            let max_height = constrain_rect.height() - room;
             resize.max_size.x = resize.max_size.x.min(max_width);
             resize.max_size.y = resize.max_size.y.min(max_height);
+            if touch.is_some() {
+                resize.min_size = resize.min_size.min(resize.max_size);
+                resize.default_size = resize.default_size.min(resize.max_size);
+            }
         }
 
         // The user-supplied min/max/default sizes on `Window` refer to the *outer* window size
@@ -708,6 +725,10 @@ impl Window<'_> {
         }
 
         let mut area_content_ui = area.content_ui(ctx);
+        let is_touch = touch.is_some();
+        if let Some(touch) = touch {
+            area_content_ui.set_style(touch);
+        }
 
         if is_open {
             // `Area` already takes care of fade-in animations,
@@ -731,6 +752,7 @@ impl Window<'_> {
                             auto_sized,
                             effective_drag == WindowDrag::TitleBar,
                             area_id,
+                            is_touch,
                         );
                     }
                     collapsing
@@ -1299,6 +1321,7 @@ fn title_ui(
     auto_sized: bool,
     drag_to_move: bool,
     area_id: Id,
+    touch: bool,
 ) -> Response {
     let shape_idx = ui.painter().add(Shape::Noop);
 
@@ -1311,7 +1334,8 @@ fn title_ui(
     // The shrink is then used to render the buttons with the right size.
     let heading_font_height =
         ui.fonts_mut(|f| f.row_height(&TextStyle::Heading.resolve(ui.style())));
-    let button_allocation_size = Vec2::splat(heading_font_height);
+    let button_size = if touch { Vec2::splat(40.0) } else { button_size };
+    let button_allocation_size = Vec2::splat(if touch { 40.0 } else { heading_font_height });
     let button_shrink = (button_allocation_size - button_size) / 2.0;
 
     let collapse_atom_id = Id::new("__window_collapse_button");
@@ -1319,11 +1343,13 @@ fn title_ui(
 
     let expanded = collapsing.openness(ui.ctx()) > 0.0;
 
-    if collapsible {
+    if collapsible && !touch {
         atoms.push_right(Atom::custom(collapse_atom_id, button_allocation_size));
     }
 
-    atoms.push_right(Atom::grow());
+    if !touch {
+        atoms.push_right(Atom::grow());
+    }
 
     if !auto_sized
         && !title.any_shrink()
@@ -1399,7 +1425,7 @@ fn title_ui(
     {
         let rect = rect.shrink2(button_shrink);
         title_click_rect = title_click_rect.with_max_x(rect.min.x);
-        if close_button(&mut child_ui, rect).clicked() {
+        if close_button(&mut child_ui, rect, touch).clicked() {
             *open = false;
         }
     }
@@ -1423,7 +1449,7 @@ fn title_ui(
 
     {
         let mut header_frame = frame.shadow(Shadow::NONE);
-        if active {
+        if active && !touch {
             header_frame = header_frame.fill(ui.visuals().widgets.open.weak_bg_fill);
         }
         if expanded {
@@ -1463,7 +1489,7 @@ fn title_ui(
 /// - `rect`: The rectangular area to fit the button in
 ///
 /// Returns the result of a click on a button if it was pressed
-fn close_button(ui: &mut Ui, rect: Rect) -> Response {
+fn close_button(ui: &mut Ui, rect: Rect, touch: bool) -> Response {
     let close_id = ui.auto_id_with("window_close_button");
     let response = ui.interact(rect, close_id, Sense::click());
     response
@@ -1472,6 +1498,14 @@ fn close_button(ui: &mut Ui, rect: Rect) -> Response {
     ui.expand_to_include_rect(response.rect);
 
     let visuals = ui.style().interact(&response);
+    if touch {
+        ui.painter().circle_filled(rect.center(), 15.0, visuals.weak_bg_fill);
+        let r = Rect::from_center_size(rect.center(), Vec2::splat(9.0));
+        let stroke = Stroke::new(1.8, visuals.fg_stroke.color);
+        ui.painter().line_segment([r.left_top(), r.right_bottom()], stroke);
+        ui.painter().line_segment([r.right_top(), r.left_bottom()], stroke);
+        return response;
+    }
     let rect = rect.shrink(2.0).expand(visuals.expansion);
     let stroke = visuals.fg_stroke;
     ui.painter() // paints \
