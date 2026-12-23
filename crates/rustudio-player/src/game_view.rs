@@ -3156,7 +3156,7 @@ impl Game {
             ctx.request_repaint();
         }
         // Decoration sways in Edit mode too, even when input is idle.
-        if !self.terrain_grass_built.is_empty() && (rustudio_core::rustudio_settings::performance_choice("idle") == 0 || self.is_playing()) {
+        if !self.terrain_grass_built.is_empty() && (self.is_playing() || (rustudio_core::rustudio_settings::performance_choice("idle") == 0 && !rustudio_core::rustudio_settings::resting())) {
             #[cfg(target_arch = "wasm32")]
             ctx.request_repaint();
             #[cfg(not(target_arch = "wasm32"))]
@@ -3362,7 +3362,7 @@ impl Game {
                     server: server.zip(s2c.as_ref()).map(|((id, _), f)| (id, f as &dyn Fn(Ref) -> Option<Ref>)),
                 },
             );
-            if live {
+            if live && (playing || !rustudio_core::rustudio_settings::resting()) {
                 ctx.request_repaint();
             }
         }

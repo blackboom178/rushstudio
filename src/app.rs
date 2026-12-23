@@ -6214,6 +6214,11 @@ impl RustudioApp {
                 }
             }
         }
+        // The editor left alone on a phone: its grass and effects hold still.
+        rustudio_core::rustudio_settings::set_resting(
+            rustudio_core::rustudio_settings::mobile_ui()
+                && LAST_INPUT.with(|t| t.get().is_some_and(|t| t.elapsed().as_secs() >= 20)),
+        );
         if std::mem::take(&mut ed.ui.check_updates_requested) {
             self.updater.check_now();
         }

@@ -1368,6 +1368,18 @@ pub fn performance_value(key: &str) -> &'static str {
     items.get(performance_choice(key)).map_or("", |(id, _)| *id)
 }
 
+/// Nobody has touched the phone for a while (set by the app every frame):
+/// grass and effects in the editor stop moving until someone does.
+static RESTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_resting(on: bool) {
+    RESTING.store(on, Ordering::Relaxed);
+}
+
+pub fn resting() -> bool {
+    RESTING.load(Ordering::Relaxed)
+}
+
 /// How far Automatic has gone with the 3D view's resolution on this phone:
 /// 1 sharper than chosen, 0 as chosen, -1 and -2 lighter.
 static SHARPNESS_STEP: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(0);
