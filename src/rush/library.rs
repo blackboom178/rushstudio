@@ -11,6 +11,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use rustudio_core::ios_dialog as rfd;
+
 use crate::app::Editor;
 use rustudio_core::doc::{DocKind, Document};
 

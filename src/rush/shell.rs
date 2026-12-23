@@ -499,9 +499,13 @@ impl Editor {
         let sel = !self.game.doc.selection.is_empty();
         let painting = self.rush.shell.paint && self.has_selected_parts();
         let covered = portrait && self.mobile_ui.open_drawer.is_some() || wide_bottom;
-        let k = presence(ctx, "sel", shown && sel && !covered && !(painting && portrait) && self.plugins.active_plugin().is_none());
+        // Beside the paint panel when there is room for both, else out of its way.
+        let sl = left + if pro && !portrait { 60.0 } else { 0.0 };
+        let room = right - 324.0 - sl;
+        let k = presence(ctx, "sel", shown && sel && !covered && !(painting && (portrait || room < 360.0)) && self.plugins.active_plugin().is_none());
         if k > 0.004 {
-            self.rush_selection_bar(ctx, left + if pro && !portrait { 60.0 } else { 0.0 }, right, floor, k);
+            let aside = motion::spring(ctx, Id::new("rush_sel_aside"), if painting && !portrait { 324.0 } else { 0.0 }, Spring::MOVE);
+            self.rush_selection_bar(ctx, sl, right - aside, floor, k);
         }
         let paint_r = if portrait {
             Rect::from_min_max(pos2(left, floor - 306.0), pos2(edge, floor))
