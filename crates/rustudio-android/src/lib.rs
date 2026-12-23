@@ -51,6 +51,8 @@ pub fn android_main(app: AndroidApp) {
         );
     }
 
+    rustudio_account::sealed::set_sealer(rustudio_core::android_ffi::seal_secret, rustudio_core::android_ffi::open_secret);
+
     // On Android 11 the x86 ARM translator aborts in vkGetPhysicalDeviceProperties2
     // on VkPhysicalDeviceSubgroupSizeControlProperties (1000225000), before
     // wgpu can return an error. Select GLES in the guest before any GPU probe.

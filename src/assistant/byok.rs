@@ -270,9 +270,11 @@ impl ByokConfig {
             let Some(p) = config_path() else {
                 return Self::default();
             };
-            let Ok(raw) = std::fs::read_to_string(p) else {
+            // (API keys: sealed where the system can, see `sealed`)
+            let Some(raw) = rustudio_account::sealed::read(&p).ok().flatten() else {
                 return Self::default();
             };
+            let raw = String::from_utf8_lossy(&raw);
             serde_json::from_str(&raw).unwrap_or_default()
         }
         #[cfg(target_arch = "wasm32")]
@@ -291,16 +293,7 @@ impl ByokConfig {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let Some(p) = config_path() else { return };
-            if let Some(parent) = p.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            if std::fs::write(&p, json_str).is_ok() {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
-                }
-            }
+            let _ = rustudio_account::sealed::write(&p, json_str.as_bytes());
         }
         #[cfg(target_arch = "wasm32")]
         {

@@ -278,23 +278,12 @@ pub(crate) fn delete(user: &str) -> Result<()> {
 
 #[cfg(all(not(test), any(target_os = "ios", target_os = "android")))]
 pub(crate) fn load(user: &str) -> Result<Option<(Vec<u8>, StorageBackend)>> {
-    let p = mobile_secret_path(user);
-    match std::fs::read(&p) {
-        Ok(v) => Ok(Some((v, StorageBackend::Keyring))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
-    }
+    Ok(crate::sealed::read(&mobile_secret_path(user))?.map(|v| (v, StorageBackend::Keyring)))
 }
 
 #[cfg(all(not(test), any(target_os = "ios", target_os = "android")))]
 pub(crate) fn save(user: &str, secret: &[u8]) -> Result<StorageBackend> {
-    use std::os::unix::fs::PermissionsExt;
-    let p = mobile_secret_path(user);
-    if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(&p, secret)?;
-    let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600));
+    crate::sealed::write(&mobile_secret_path(user), secret)?;
     Ok(StorageBackend::Keyring)
 }
 

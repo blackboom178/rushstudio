@@ -3,7 +3,6 @@ package com.rushverse.rushstudio;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
-import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -11,7 +10,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageInstaller;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.graphics.Insets;
@@ -71,7 +69,6 @@ public class RushStudioActivity extends NativeActivity {
     private static final int REQ_FILE_DIALOG = 41001;
     private static final int REQ_FOLDER_DIALOG = 41002;
     private static final int REQ_SAVE_DIALOG = 41003;
-    private static final String ACTION_INSTALL_STATUS = "com.rushverse.rushstudio.ACTION_INSTALL_STATUS";
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
@@ -927,35 +924,11 @@ public class RushStudioActivity extends NativeActivity {
             return;
         }
         String action = intent.getAction();
-        if (ACTION_INSTALL_STATUS.equals(action)) {
-            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                @SuppressWarnings("deprecation")
-                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) {
-                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try {
-                        startActivity(confirm);
-                    } catch (Exception e) {
-                        Log.e(TAG, "Failed to launch PackageInstaller confirmation", e);
-                    }
-                }
-            } else if (status == PackageInstaller.STATUS_SUCCESS) {
-                Log.i(TAG, "APK update installed successfully");
-            } else {
-                String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                Log.w(TAG, "APK install status=" + status + " msg=" + msg);
-            }
-            return;
-        }
-        if ("com.google.intent.action.TEST_LOOP".equals(action)) {
-            isTestLoopLaunch = true;
-            testLoopScenario = intent.getIntExtra("scenario", 1);
-            Log.i(TAG, "Firebase Test Lab Game Loop launch detected (scenario=" + testLoopScenario + ")");
-            return;
-        }
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
-            String copied = copyUriToImports(intent.getData());
+            // Another app hands over a file through a content provider. A path
+            // (file://) could name this app's own private files instead.
+            String copied = "content".equalsIgnoreCase(intent.getData().getScheme())
+                    ? copyUriToImports(intent.getData(), true) : null;
             if (copied != null) {
                 pendingOpenPath.set(copied);
                 safeNativePendingOpenDirty();
@@ -1835,6 +1808,12 @@ public class RushStudioActivity extends NativeActivity {
             Uri uri = Uri.parse(url);
             String scheme = uri.getScheme();
             boolean isWeb = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            // Links can come from someone else's game or plugin: web pages only,
+            // never another app's private address or a file.
+            if (!isWeb) {
+                Log.w(TAG, "openUrl: refused scheme " + scheme);
+                return;
+            }
             try {
                 Intent view = new Intent(Intent.ACTION_VIEW, uri);
                 if (isWeb) {
@@ -1852,7 +1831,7 @@ public class RushStudioActivity extends NativeActivity {
                     fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(fallback);
                 } catch (Exception e) {
-                    Log.w(TAG, "openUrl failed: " + url, e);
+                    Log.w(TAG, "openUrl failed", e);
                 }
             }
         });
@@ -2066,7 +2045,7 @@ public class RushStudioActivity extends NativeActivity {
                 try {
                     List<String> paths = new ArrayList<>();
                     for (Uri u : uris) {
-                        String p = copyUriToImports(u);
+                        String p = copyUriToImports(u, false);
                         if (p != null) {
                             paths.add(p);
                         }
@@ -2342,7 +2321,7 @@ public class RushStudioActivity extends NativeActivity {
                 if (name == null || name.isEmpty() || ".git".equals(name)) {
                     continue;
                 }
-                name = name.replace('/', '_').replace('\\', '_');
+                name = safeName(name);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
                     File sub = new File(dstDir, name);
                     if (!sub.exists()) {
@@ -2386,7 +2365,28 @@ public class RushStudioActivity extends NativeActivity {
         f.delete();
     }
 
-    private String copyUriToImports(Uri uri) {
+    /** The most one file handed to the app may hold. */
+    private static final long MAX_IMPORT_BYTES = 1L << 30;
+
+    /** A file name from another app or folder, with nothing in it that could leave its folder. */
+    private static String safeName(String name) {
+        String n = name.replace('/', '_').replace('\\', '_').replace('\0', '_').trim();
+        return n.isEmpty() || n.equals(".") || n.equals("..") ? "_" : n;
+    }
+
+    /** `name` in `dir`, or "name (2)" and so on when that is taken. */
+    private static File freeFile(File dir, String name) {
+        File f = new File(dir, name);
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        String ext = dot > 0 ? name.substring(dot) : "";
+        for (int i = 2; f.exists() && i < 1000; i++) {
+            f = new File(dir, stem + " (" + i + ")" + ext);
+        }
+        return f;
+    }
+
+    private String copyUriToImports(Uri uri, boolean fresh) {
         if (uri == null) {
             return null;
         }
@@ -2394,12 +2394,14 @@ public class RushStudioActivity extends NativeActivity {
         if (name == null || name.isEmpty()) {
             name = "imported_" + System.currentTimeMillis();
         }
-        name = name.replace('/', '_').replace('\\', '_');
+        name = safeName(name);
         File importsDir = new File(getFilesDir(), "imports");
         if (!importsDir.exists()) {
             importsDir.mkdirs();
         }
-        File dst = new File(importsDir, name);
+        // Another app never replaces a file that is already here.
+        File dst = fresh ? freeFile(importsDir, name) : new File(importsDir, name);
+        long total = 0;
         try (InputStream in = getContentResolver().openInputStream(uri);
              OutputStream out = new FileOutputStream(dst)) {
             if (in == null) {
@@ -2408,11 +2410,16 @@ public class RushStudioActivity extends NativeActivity {
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_IMPORT_BYTES) {
+                    throw new IOException("file is too big");
+                }
                 out.write(buf, 0, n);
             }
             return dst.getAbsolutePath();
         } catch (Exception e) {
             Log.e(TAG, "Failed to copy URI " + uri, e);
+            dst.delete();
             return null;
         }
     }
@@ -2597,69 +2604,66 @@ public class RushStudioActivity extends NativeActivity {
         return "arm64-v8a";
     }
 
-    public boolean canInstallPackages() {
+    // ── Secrets ─────────────────────────────────────────────────────────────
+    // The Roblox sign-in and API keys are kept in files sealed with a key that
+    // never leaves the phone's Keystore: a copy of the files is useless.
+
+    private static final String SECRET_KEY_ALIAS = "rushstudio-secrets-v1";
+
+    private static javax.crypto.SecretKey secretKey(boolean create) throws Exception {
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        java.security.Key k = ks.getKey(SECRET_KEY_ALIAS, null);
+        if (k instanceof javax.crypto.SecretKey) {
+            return (javax.crypto.SecretKey) k;
+        }
+        if (!create) {
+            return null;
+        }
+        javax.crypto.KeyGenerator gen = javax.crypto.KeyGenerator.getInstance(
+                android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        gen.init(new android.security.keystore.KeyGenParameterSpec.Builder(
+                SECRET_KEY_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT
+                        | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build());
+        return gen.generateKey();
+    }
+
+    /** Base64 text in, base64 of (12-byte nonce, sealed text) out; "" when the Keystore can't. */
+    public String sealSecret(String plainB64) {
         try {
-            return getPackageManager().canRequestPackageInstalls();
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKey(true));
+            byte[] iv = c.getIV();
+            byte[] body = c.doFinal(android.util.Base64.decode(plainB64, android.util.Base64.NO_WRAP));
+            byte[] out = new byte[iv.length + body.length];
+            System.arraycopy(iv, 0, out, 0, iv.length);
+            System.arraycopy(body, 0, out, iv.length, body.length);
+            return iv.length == 12 ? android.util.Base64.encodeToString(out, android.util.Base64.NO_WRAP) : "";
         } catch (Exception e) {
-            return false;
+            Log.w(TAG, "sealSecret failed: " + e.getClass().getSimpleName());
+            return "";
         }
     }
 
-    public String installApk(String apkPath) {
-        if (apkPath == null || apkPath.isEmpty()) {
-            return "ERR:empty apk path";
-        }
-        File f = new File(apkPath);
-        if (!f.isFile() || f.length() <= 0) {
-            return "ERR:downloaded APK file is missing";
-        }
+    /** The other way round; "" when the key is gone or the file was changed. */
+    public String openSecret(String sealedB64) {
         try {
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                runOnUiThread(() -> {
-                    try {
-                        Intent intent = new Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + getPackageName())
-                        );
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(intent);
-                    } catch (Exception e) {
-                        Log.w(TAG, "Failed to open unknown app sources settings", e);
-                    }
-                });
-                return "PERMISSION_REQUIRED";
+            javax.crypto.SecretKey key = secretKey(false);
+            byte[] in = android.util.Base64.decode(sealedB64, android.util.Base64.NO_WRAP);
+            if (key == null || in.length < 13) {
+                return "";
             }
-            PackageInstaller installer = getPackageManager().getPackageInstaller();
-            PackageInstaller.SessionParams params =
-                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-            params.setAppPackageName(getPackageName());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-            }
-            int sessionId = installer.createSession(params);
-            try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-                try (InputStream in = new FileInputStream(f);
-                     OutputStream out = session.openWrite("rustudio-update.apk", 0, f.length())) {
-                    byte[] buf = new byte[65536];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
-                    }
-                    session.fsync(out);
-                }
-                Intent callbackIntent = new Intent(this, RushStudioActivity.class);
-                callbackIntent.setAction(ACTION_INSTALL_STATUS);
-                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    flags |= PendingIntent.FLAG_MUTABLE;
-                }
-                PendingIntent pi = PendingIntent.getActivity(this, sessionId, callbackIntent, flags);
-                session.commit(pi.getIntentSender());
-            }
-            return "OK";
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE, key, new javax.crypto.spec.GCMParameterSpec(128, in, 0, 12));
+            return android.util.Base64.encodeToString(c.doFinal(in, 12, in.length - 12), android.util.Base64.NO_WRAP);
         } catch (Exception e) {
-            Log.e(TAG, "installApk failed", e);
-            return "ERR:" + e.getMessage();
+            Log.w(TAG, "openSecret failed: " + e.getClass().getSimpleName());
+            return "";
         }
     }
 }

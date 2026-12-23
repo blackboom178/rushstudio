@@ -12,5 +12,6 @@ crate-type = ["cdylib"]
 [target.'cfg(target_os = "android")'.dependencies]
 rustudio = { path = "../.." }
 rustudio-core = { path = "../rustudio-core" }
+rustudio-account = { path = "../rustudio-account" }
 android-activity = { version = "0.6", features = ["native-activity"] }
 log = "0.4"

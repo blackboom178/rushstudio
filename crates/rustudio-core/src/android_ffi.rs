@@ -749,54 +749,50 @@ pub fn primary_abi() -> String {
     call_string("getPrimaryAbi").unwrap_or_else(|| "arm64-v8a".to_string())
 }
 
-/// Returns `true` if the user has enabled "Install unknown apps" for Rustudio.
+/// RushStudio never installs packages: its updates come as a file or a store.
 pub fn can_install_packages() -> bool {
-    call_bool("canInstallPackages")
+    false
 }
 
-/// Streams a verified APK file into Android's `PackageInstaller` so the OS
-/// prompts the user to update Rustudio in place.
-///
-/// Returns `Err("PERMISSION_REQUIRED")` after opening Android's
-/// "Install unknown apps" settings screen when permission is not yet granted.
-pub fn install_apk(apk_path: &std::path::Path) -> Result<(), String> {
-    let Some(path_str) = apk_path.to_str() else {
-        return Err("invalid APK path".into());
-    };
-    let res = with_activity(|env, act, cls| unsafe {
+pub fn install_apk(_apk_path: &std::path::Path) -> Result<(), String> {
+    Err("This app doesn't install updates itself".into())
+}
+
+fn call_string_str(method: &str, arg: &str) -> Option<String> {
+    let m = CString::new(method).ok()?;
+    with_activity(|env, act, cls| unsafe {
         let (Some(get_mid), Some(call)) = ((**env).GetMethodID, (**env).CallObjectMethod) else {
             return None;
         };
-        let mid = get_mid(
-            env,
-            cls,
-            c"installApk".as_ptr(),
-            c"(Ljava/lang/String;)Ljava/lang/String;".as_ptr(),
-        );
+        let mid = get_mid(env, cls, m.as_ptr(), c"(Ljava/lang/String;)Ljava/lang/String;".as_ptr());
         if mid.is_null() || clear_exc(env) {
             return None;
         }
-        let jp = new_jstring(env, path_str);
-        let out = if !jp.is_null() {
-            let obj = call(env, act, mid, jp);
-            if clear_exc(env) {
-                None
-            } else {
-                take_jstring(env, obj as jstring)
-            }
-        } else {
-            None
-        };
-        delete_local_ref(env, jp);
+        let js = new_jstring(env, arg);
+        if js.is_null() {
+            return None;
+        }
+        let obj = call(env, act, mid, js);
+        let out = if clear_exc(env) { None } else { take_jstring(env, obj as jstring) };
+        delete_local_ref(env, js);
         out
     })
-    .flatten();
+    .flatten()
+}
 
-    match res.as_deref() {
-        Some("OK") => Ok(()),
-        Some("PERMISSION_REQUIRED") => Err("PERMISSION_REQUIRED".into()),
-        Some(s) if s.starts_with("ERR:") => Err(s[4..].to_string()),
-        Some(other) => Err(other.to_string()),
-        None => Err("Android installer bridge unavailable".into()),
-    }
+fn keystore(method: &str, data: &[u8]) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let out = call_string_str(method, &b64.encode(data))?;
+    b64.decode(out).ok().filter(|v| !v.is_empty())
+}
+
+/// Seals bytes with a key kept in the phone's Keystore.
+pub fn seal_secret(data: &[u8]) -> Option<Vec<u8>> {
+    keystore("sealSecret", data)
+}
+
+/// Opens what [`seal_secret`] sealed on this phone.
+pub fn open_secret(data: &[u8]) -> Option<Vec<u8>> {
+    keystore("openSecret", data)
 }

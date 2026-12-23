@@ -28,7 +28,10 @@
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:resizeableActivity="true"
-        android:allowBackup="true">
+        android:usesCleartextTraffic="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity
             android:name="com.rushverse.rushstudio.RushStudioActivity"
@@ -50,20 +53,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Firebase Test Lab Game Loop automated test entrypoint -->
-            <intent-filter>
-                <action android:name="com.google.intent.action.TEST_LOOP" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/javascript" />
-            </intent-filter>
-
             <!-- Open Roblox place / model files via Files / Share -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" />
-                <data android:scheme="file" />
                 <data android:mimeType="*/*" />
                 <data android:pathPattern=".*\\.rbxl" />
                 <data android:pathPattern=".*\\.rbxlx" />
