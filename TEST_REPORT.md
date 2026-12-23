@@ -86,8 +86,16 @@ The x86_64 build of this version on the emulator:
 | An AI key saved as plain text by an older version is sealed when first read, and still works | ✅ |
 | The editor's 3D view on the emulator (OpenGL) | ❌ still purple, as in rush.3 (see KNOWN_LIMITATIONS.md) |
 
-The big play buttons of the animation timeline came after that emulator run
-and were tested on Linux only.
+The final code, built with the same optimised settings as the app for phones,
+then ran on the emulator once more: it updates in place, starts, opens the
+saved game, and "Export a copy" saves through Android's own file screen (the
+file in Downloads is byte for byte the project). The big play buttons of the
+animation timeline were tested on Linux only.
+
+The arm64 app file for phones: 41.7 MB, aligned, signed with the same key as
+the Dec 23 app, version code 1102020 (Dec 23: 1102016), same permissions, no
+keys, passwords or test switches inside. It needs a 64-bit phone with Android 9
+or newer.
 
 ## 6. Security check
 
@@ -108,8 +116,6 @@ outside penetration test.
 - For the same reason: material textures, sky, avatars, the online templates
   and Toolbox, signing in and publishing.
 - Drawing with Vulkan on Android (the emulator can't).
-- "Export a copy" on Android's own share screen. The exported file itself is
-  covered by the automated tests.
 - iOS: not built (needs a Mac).
 
 Checklist for a phone:
