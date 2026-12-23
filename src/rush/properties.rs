@@ -76,6 +76,8 @@ impl Editor {
                             || match r {
                                 Row::Prop(n, _) => {
                                     n.to_lowercase().contains(&filter)
+                                        // A CFrame shows as these two rows.
+                                        || (n == "CFrame" && ["position", "orientation"].iter().any(|p| p.contains(&filter)))
                                         || (n == "AudioContent" && matches!(class.as_str(), "Sound" | "AudioPlayer") && "preview".contains(&filter))
                                 }
                                 Row::Frame(l, _) => l.to_lowercase().contains(&filter),
@@ -415,11 +417,13 @@ impl Editor {
                 };
                 let at = Rect::from_min_max(pos2(r.center().x, r.top()), pos2(btn.left() - 8.0, r.bottom()));
                 let start = if mixed { String::new() } else { value_text(&self.game.doc, &value) };
-                if bresp.clicked() {
+                // One number can be typed here. A curve has its own sheet.
+                let curve = shown == "Curve";
+                if bresp.clicked() || (curve && resp.clicked() && !ro) {
                     haptic(HapticKind::Tick);
                     self.open_number_sequence_editor(sel, name);
                 }
-                if let Some(typed) = self.touch_text(ui, name, at, &shown, &start, ro, resp.clicked() && !ro, None) {
+                if let Some(typed) = self.touch_text(ui, name, at, &shown, &start, ro, resp.clicked() && !ro && !curve, None) {
                     if let Some(Variant::NumberSequence(mut ns)) = parse_like(&value, &typed) {
                         let bounds = crate::number_sequence_editor::NumberSequenceBounds::for_property(class, name);
                         for kp in &mut ns.keypoints {

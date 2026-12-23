@@ -23,6 +23,9 @@ use egui::{Color32, CornerRadius, CursorIcon, FontId, Pos2, Rect, Sense, Stroke,
 use rbx_dom_weak::types::{NumberSequence, NumberSequenceKeypoint, Ref, Variant};
 use rustudio_engine::theme;
 
+#[path = "rush/curve.rs"]
+mod touch;
+
 use crate::properties::fmt_num;
 
 /// Maximum keypoints allowed by Roblox for a `NumberSequence`.
@@ -674,6 +677,9 @@ impl NumberSequenceEditor {
         frame_no: u64,
         mut capture_originals: impl FnMut() -> Vec<(Ref, Option<Variant>)>,
     ) -> EditorOutput {
+        if rustudio_core::rustudio_settings::mobile_ui() {
+            return self.touch_ui(ctx, capture_originals);
+        }
         let mut open = true;
         let mut close_clicked = false;
         let mut action = EditorAction::None;
@@ -1525,7 +1531,8 @@ impl NumberSequenceEditor {
         let primary_down = ui.input(|i| i.pointer.primary_down());
 
         // Start a drag (or insert + drag) on primary press inside the canvas.
-        if primary_pressed && resp.is_pointer_button_down_on() && self.drag.is_none() {
+        // (or a tap that began and ended within one slow frame).
+        if primary_pressed && (resp.is_pointer_button_down_on() || resp.clicked()) && self.drag.is_none() {
             if let Some(pos) = pointer.filter(|p| canvas.contains(*p)) {
                 self.edit_field = None;
                 if mobile && self.mobile_env_mode {
@@ -1674,8 +1681,9 @@ impl NumberSequenceEditor {
         inside_y_labels: bool,
     ) {
         let painter = ui.painter_at(canvas);
-        painter.rect_filled(canvas, CornerRadius::same(2), pal.graph_bg);
-        painter.rect_stroke(canvas, CornerRadius::same(2), Stroke::new(1.0, pal.graph_border), StrokeKind::Inside);
+        let round = CornerRadius::same(if mobile { 16 } else { 2 });
+        painter.rect_filled(canvas, round, pal.graph_bg);
+        painter.rect_stroke(canvas, round, Stroke::new(1.0, pal.graph_border), StrokeKind::Inside);
 
         // Crisp Roblox Studio-style solid 10x4 grid (major lines at 0.2 steps and 25% rows).
         for c in 0..=GRAPH_GRID_COLS {

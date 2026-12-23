@@ -21,6 +21,9 @@
 use egui::{Color32, CornerRadius, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use rbx_dom_weak::types::{Color3, ColorSequence, ColorSequenceKeypoint, Ref, Variant};
 
+#[path = "rush/gradient.rs"]
+mod touch;
+
 use crate::color_editors::parse_hex;
 use crate::properties::{fmt_num, text as prop_text};
 
@@ -475,6 +478,9 @@ impl ColorSequenceEditor {
         frame_no: u64,
         mut capture_originals: impl FnMut() -> Vec<(Ref, Option<Variant>)>,
     ) -> EditorOutput {
+        if rustudio_core::rustudio_settings::mobile_ui() {
+            return self.touch_ui(ctx, capture_originals);
+        }
         let mut open = true;
         let mut close_clicked = false;
         let mut action = EditorAction::None;

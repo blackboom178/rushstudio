@@ -1014,6 +1014,9 @@ pub fn sheet<R>(ctx: &Context, s: Sheet, open: &mut bool, body: impl FnOnce(&mut
         let mut c = ui.new_child(egui::UiBuilder::new().max_rect(inner));
         c.set_clip_rect(Rect::from_min_max(pos2(r.left(), head.bottom()), r.max));
         out = Some(body(&mut c, open));
+        // The area must cover what it draws: egui asks it "is the finger over
+        // you?" before it scrolls anything inside.
+        ui.expand_to_include_rect(back);
     });
     out
 }
@@ -1093,5 +1096,39 @@ mod tests {
         assert!(drag_claimed(&ctx, pos2(5.0, 5.0)) && !drag_claimed(&ctx, pos2(20.0, 5.0)));
         begin_frame(&ctx);
         assert!(!drag_claimed(&ctx, pos2(5.0, 5.0)));
+    }
+
+    /// A finger on a sheet has to scroll the sheet's list, not the page behind.
+    #[test]
+    fn a_sheet_scrolls_under_a_finger() {
+        let ctx = Context::default();
+        let mut fonts = rustudio_engine::ti::bundled_fonts();
+        let plain = fonts.families[&FontFamily::Proportional].clone();
+        for name in ["medium", "semibold", "bold"] {
+            fonts.families.insert(FontFamily::Name(name.into()), plain.clone());
+        }
+        ctx.set_fonts(fonts);
+        let mut offset = 0.0;
+        let mut open = true;
+        for frame in 0..90 {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 800.0))),
+                time: Some(frame as f64 / 60.0),
+                ..Default::default()
+            };
+            let p = pos2(200.0, 600.0);
+            if frame > 60 {
+                raw.events.push(egui::Event::PointerMoved(p));
+            }
+            if frame == 65 {
+                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -120.0), phase: egui::TouchPhase::Move, modifiers: egui::Modifiers::NONE });
+            }
+            let _ = ctx.run_ui(raw, |ui| {
+                sheet(ui.ctx(), Sheet { id: "t", title: "T", tall: 0.7 }, &mut open, |ui, _| {
+                    offset = egui::ScrollArea::vertical().show(ui, |ui| ui.add_space(4000.0)).state.offset.y;
+                });
+            });
+        }
+        assert!(open && offset > 60.0, "scrolled {offset}");
     }
 }
