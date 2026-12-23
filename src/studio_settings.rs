@@ -714,9 +714,18 @@ mod c {
     #[inline] pub fn success() -> Color32 { theme::success() }
 }
 
-const ROW_H: f32 = 22.0;
-const LIST_ROW_H: f32 = 30.0;
-const FONT: f32 = 12.0;
+/// Larger where a finger does the tapping.
+fn row_h() -> f32 {
+    if crate::rush::kit::touch() { 36.0 } else { 22.0 }
+}
+/// Larger where a finger does the tapping.
+fn list_row_h() -> f32 {
+    if crate::rush::kit::touch() { 42.0 } else { 30.0 }
+}
+/// Larger where a finger does the tapping.
+fn text_px() -> f32 {
+    if crate::rush::kit::touch() { 14.0 } else { 12.0 }
+}
 
 #[derive(Default)]
 pub struct Dialog {
@@ -852,7 +861,7 @@ impl Dialog {
                 .id(egui::Id::new("studio_settings_search"))
                 .hint_text(egui::RichText::new("Search...").color(c::text_dim()))
                 .frame(egui::Frame::NONE)
-                .font(FontId::proportional(FONT))
+                .font(FontId::proportional(text_px()))
                 .text_color(c::text()),
         );
         if !search.is_empty() {
@@ -889,7 +898,7 @@ impl Dialog {
         for (n, &i) in visible.iter().enumerate() {
             // (rustudio's page sits apart from Studio's, below a rule.)
             let gap = if i == RUSTUDIO_PAGE && n > 0 { 9.0 } else { 0.0 };
-            let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * LIST_ROW_H + gap), Vec2::new(list_w, LIST_ROW_H));
+            let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * list_row_h() + gap), Vec2::new(list_w, list_row_h()));
             if gap > 0.0 {
                 p.hline(list.min.x + 4.0..=list.max.x - 4.0, r.min.y - gap / 2.0, egui::Stroke::new(1.0, c::divider()));
             }
@@ -900,7 +909,7 @@ impl Dialog {
             } else if resp.hovered() {
                 p.rect_filled(r, 0.0, c::list_hover());
             }
-            p.text(Pos2::new(r.min.x + 4.0, r.center().y), egui::Align2::LEFT_CENTER, page_name(i), FontId::proportional(FONT), c::text());
+            p.text(Pos2::new(r.min.x + 4.0, r.center().y), egui::Align2::LEFT_CENTER, page_name(i), FontId::proportional(text_px()), c::text());
             if resp.clicked() && i != self.page {
                 self.page = i;
                 self.editing = None;
@@ -920,7 +929,7 @@ impl Dialog {
 
         // Buttons.
         let mut close = false;
-        let font = FontId::proportional(FONT);
+        let font = FontId::proportional(text_px());
         let button = |ui: &mut egui::Ui, r: Rect, id: &str, text: &str| {
             let resp = ui.interact(r, egui::Id::new(id), Sense::click());
             let fill = if resp.hovered() { c::button_hover() } else { c::button() };
@@ -978,7 +987,7 @@ impl Dialog {
         let page = PAGES[self.page];
         let rows: Vec<usize> = (0..DEFS.len()).filter(|&i| DEFS[i].page == page && self.matches(&DEFS[i])).collect();
         let w = ui.available_width();
-        let font = FontId::proportional(FONT);
+        let font = FontId::proportional(text_px());
         // The value column starts after the page's widest label (Qt sizes
         // the first column to its contents).
         let label_w = rows
@@ -992,7 +1001,7 @@ impl Dialog {
             let d = &DEFS[i];
             if d.cat != cat {
                 cat = d.cat;
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, row_h()), Sense::click());
                 let open = !self.collapsed.contains(&(self.page, cat));
                 paint_category(ui, r, cat, open);
                 if resp.clicked() {
@@ -1018,7 +1027,7 @@ impl Dialog {
         const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
         let d = &DEFS[i];
         let no_effect = !has_effect(d);
-        let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(Vec2::new(w, row_h()), Sense::click());
         let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
         let p = ui.painter().clone();
         let row_bg = if no_effect {
@@ -1037,7 +1046,7 @@ impl Dialog {
         let ro = matches!(d.kind, Kind::ReadOnly);
         let dim = ro || no_effect;
         let tc = if dim { c::text_dim() } else { c::text() };
-        let font = FontId::proportional(FONT);
+        let font = FontId::proportional(text_px());
         let label_rect = Rect::from_min_max(
             Pos2::new(r.min.x + 22.0, inner.min.y),
             Pos2::new((r.min.x + col - 6.0).max(r.min.x + 22.0), inner.max.y),
@@ -1134,7 +1143,7 @@ impl Dialog {
                                 if *n == *e || iresp.hovered() {
                                     ui.painter().rect_filled(ir, 0.0, if *n == *e { c::list_sel() } else { c::list_hover() });
                                 }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
+                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(text_px()), c::text());
                                 if iresp.clicked() {
                                     picked = Some(*n);
                                 }
@@ -1219,7 +1228,10 @@ impl Dialog {
 
 // ------------------------------------------------------------------ the rustudio page
 
-const DESC_FONT: f32 = 11.0;
+/// Larger where a finger does the tapping.
+fn desc_font() -> f32 {
+    if crate::rush::kit::touch() { 12.0 } else { 11.0 }
+}
 
 impl Dialog {
     /// rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs): the grid's look,
@@ -1229,7 +1241,7 @@ impl Dialog {
         use rustudio_core::rustudio_settings::{self as rs, OptKind, Shown, OPTS};
         let rows: Vec<usize> = (0..OPTS.len()).filter(|&i| self.matches_opt(&OPTS[i])).collect();
         let w = ui.available_width();
-        let font = FontId::proportional(FONT);
+        let font = FontId::proportional(text_px());
         let label_w = rows
             .iter()
             .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(OPTS[i].label.to_string(), font.clone(), c::text()).size().x))
@@ -1241,7 +1253,7 @@ impl Dialog {
             let o = &OPTS[i];
             if o.cat != cat {
                 cat = o.cat;
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, ROW_H), Sense::click());
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, row_h()), Sense::click());
                 let open = !self.collapsed.contains(&(self.page, cat));
                 paint_category(ui, r, cat, open);
                 if resp.clicked() {
@@ -1302,9 +1314,9 @@ impl Dialog {
                 note = format!("{reason} {note}");
             }
             let galley = ui.fonts_mut(|f| {
-                f.layout(note, FontId::proportional(DESC_FONT), c::text_dim(), (w - 22.0 - 8.0).max(80.0))
+                f.layout(note, FontId::proportional(desc_font()), c::text_dim(), (w - 22.0 - 8.0).max(80.0))
             });
-            let h = ROW_H + galley.size().y + 5.0;
+            let h = row_h() + galley.size().y + 5.0;
             let (r, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
             let inner = Rect::from_min_max(r.min, Pos2::new(r.max.x, r.max.y - 1.0));
             let p = ui.painter().clone();
@@ -1319,7 +1331,7 @@ impl Dialog {
             if !rustudio_engine::theme::is_dark() {
                 p.hline(inner.x_range(), inner.max.y, egui::Stroke::new(1.0, c::col_divider().gamma_multiply(0.55)));
             }
-            let top = Rect::from_min_size(r.min, Vec2::new(w, ROW_H));
+            let top = Rect::from_min_size(r.min, Vec2::new(w, row_h()));
             p.vline(r.min.x + col - 4.0, top.y_range(), egui::Stroke::new(1.0, c::col_divider()));
             let dim = disabled;
             let tc = if dim { c::text_dim() } else { c::text() };
@@ -1435,7 +1447,7 @@ impl Dialog {
                     if child
                         .add_enabled(
                             !disabled,
-                            egui::Button::new(egui::RichText::new(button).size(FONT).color(tc)),
+                            egui::Button::new(egui::RichText::new(button).size(text_px()).color(tc)),
                         )
                         .clicked()
                     {
@@ -1510,7 +1522,7 @@ impl Dialog {
                                 if sel || iresp.hovered() {
                                     ui.painter().rect_filled(ir, 0.0, if sel { c::list_sel() } else { c::list_hover() });
                                 }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
+                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(text_px()), c::text());
                                 if iresp.clicked() {
                                     picked = Some(n);
                                 }
@@ -1547,7 +1559,7 @@ impl Dialog {
                                 if n == sel || iresp.hovered() {
                                     ui.painter().rect_filled(ir, 0.0, if n == sel { c::list_sel() } else { c::list_hover() });
                                 }
-                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(FONT), c::text());
+                                ui.painter().text(Pos2::new(ir.min.x + 6.0, ir.center().y), egui::Align2::LEFT_CENTER, *s, FontId::proportional(text_px()), c::text());
                                 if iresp.clicked() {
                                     picked = Some(n);
                                 }
@@ -1608,7 +1620,7 @@ impl Dialog {
                                     Pos2::new(ir.min.x + 6.0, ir.center().y),
                                     egui::Align2::LEFT_CENTER,
                                     item_label,
-                                    FontId::proportional(FONT),
+                                    FontId::proportional(text_px()),
                                     c::text(),
                                 );
                                 if iresp.clicked() {
@@ -1679,7 +1691,7 @@ impl Dialog {
                                     Pos2::new(ir.min.x + 6.0, ir.center().y),
                                     egui::Align2::LEFT_CENTER,
                                     name,
-                                    FontId::proportional(FONT),
+                                    FontId::proportional(text_px()),
                                     c::text(),
                                 );
                                 if iresp.clicked() {
@@ -1765,7 +1777,7 @@ impl Dialog {
                 }
                 ui.label(
                     egui::RichText::new("Tweak colors live, or browse and manage theme addons")
-                        .size(DESC_FONT)
+                        .size(desc_font())
                         .color(c::text_dim()),
                 );
             });
@@ -1799,11 +1811,11 @@ impl Dialog {
                 ui.set_width((w - 32.0).max(160.0));
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 5.0);
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Tag / Username:").size(FONT).color(c::text()));
+                    ui.label(egui::RichText::new("Tag / Username:").size(text_px()).color(c::text()));
                     let te = ui.add(
                         egui::TextEdit::singleline(&mut tag_buf)
                             .desired_width(150.0)
-                            .font(FontId::proportional(FONT))
+                            .font(FontId::proportional(text_px()))
                             .hint_text("optional (e.g. discord)"),
                     );
                     if te.changed() {
@@ -1814,12 +1826,12 @@ impl Dialog {
                 });
                 let sid = crate::debug_report::web_get_sid();
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Session ID:").size(FONT).color(c::text()));
+                    ui.label(egui::RichText::new("Session ID:").size(text_px()).color(c::text()));
                     if enabled && !sid.is_empty() {
                         ui.label(
                             egui::RichText::new(&sid)
                                 .monospace()
-                                .size(FONT)
+                                .size(text_px())
                                 .color(c::select()),
                         );
                         if ui.small_button("Copy ID").clicked() {
@@ -1828,7 +1840,7 @@ impl Dialog {
                     } else {
                         ui.label(
                             egui::RichText::new("(enable Debug logging above)")
-                                .size(DESC_FONT)
+                                .size(desc_font())
                                 .color(c::text_dim()),
                         );
                     }
@@ -1850,7 +1862,7 @@ impl Dialog {
                 if let Some((msg, _)) = &self.web_debug_feedback {
                     ui.label(
                         egui::RichText::new(msg)
-                            .size(DESC_FONT)
+                            .size(desc_font())
                             .color(c::success()),
                     );
                 }
@@ -1894,7 +1906,7 @@ impl Dialog {
                     }
                     ui.label(
                         egui::RichText::new("Preview, copy, save, or send a scrubbed report")
-                            .size(DESC_FONT)
+                            .size(desc_font())
                             .color(c::text_dim()),
                     );
                 });
@@ -1968,7 +1980,7 @@ fn paint_category(ui: &egui::Ui, r: Rect, cat: &str, open: bool) {
         cat,
         0.0,
         egui::TextFormat {
-            font_id: FontId::new(FONT, egui::FontFamily::Name("bold".into())),
+            font_id: FontId::new(text_px(), egui::FontFamily::Name("bold".into())),
             color: c::text(),
             extra_letter_spacing: 1.5,
             ..Default::default()
@@ -2313,7 +2325,7 @@ mod tests {
         let ctx = egui::Context::default();
         let long_path = "/home/user/.local/share/rustudio/CustomIconDirectory/extra/nested/folder";
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let font = FontId::proportional(FONT);
+            let font = FontId::proportional(text_px());
             let (short, short_elided) = elide_text(ui, "Default", &font, Color32::WHITE, 200.0);
             assert_eq!(short, "Default");
             assert!(!short_elided);

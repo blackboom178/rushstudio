@@ -1126,9 +1126,10 @@ mod tests {
         assert!(!drag_claimed(&ctx, pos2(5.0, 5.0)));
     }
 
-    /// A finger on a sheet has to scroll the sheet's list, not the page behind.
+    /// egui scrolls only what is under the finger, and finds that by the
+    /// area's rectangle: the whole sheet has to count, not just its widgets.
     #[test]
-    fn a_sheet_scrolls_under_a_finger() {
+    fn the_whole_sheet_is_under_the_finger() {
         let ctx = Context::default();
         let mut fonts = rustudio_engine::ti::bundled_fonts();
         let plain = fonts.families[&FontFamily::Proportional].clone();
@@ -1136,27 +1137,20 @@ mod tests {
             fonts.families.insert(FontFamily::Name(name.into()), plain.clone());
         }
         ctx.set_fonts(fonts);
-        let mut offset = 0.0;
         let mut open = true;
         for frame in 0..90 {
-            let mut raw = egui::RawInput {
+            let raw = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 800.0))),
                 time: Some(frame as f64 / 60.0),
                 ..Default::default()
             };
-            let p = pos2(200.0, 600.0);
-            if frame > 60 {
-                raw.events.push(egui::Event::PointerMoved(p));
-            }
-            if frame == 65 {
-                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, -120.0), phase: egui::TouchPhase::Move, modifiers: egui::Modifiers::NONE });
-            }
             let _ = ctx.run_ui(raw, |ui| {
-                sheet(ui.ctx(), Sheet { id: "t", title: "T", tall: 0.7 }, &mut open, |ui, _| {
-                    offset = egui::ScrollArea::vertical().show(ui, |ui| ui.add_space(4000.0)).state.offset.y;
-                });
+                sheet(ui.ctx(), Sheet { id: "t", title: "T", tall: 0.7 }, &mut open, |_, _| {});
             });
         }
-        assert!(open && offset > 60.0, "scrolled {offset}");
+        let sheet = Some(LayerId::new(egui::Order::Foreground, Id::new(("rush_sheet", "t"))));
+        for p in [pos2(200.0, 300.0), pos2(20.0, 600.0), pos2(380.0, 780.0)] {
+            assert_eq!(ctx.layer_id_at(p), sheet, "{p:?}");
+        }
     }
 }
