@@ -178,6 +178,7 @@ local function runEnemy(kind, position, stats, onDefeated)
 		playSound("Pop", root.Parent and root or part)
 		local player = Players:GetPlayerByUserId(humanoid:GetAttribute("LastHitBy") or 0)
 		if player then
+			player:SetAttribute("RushDefeated", (player:GetAttribute("RushDefeated") or 0) + 1) -- quests count these
 			local coins = math.floor(stats.Reward * (player:GetAttribute("RushMultiplier") or 1))
 			if coins > 0 then
 				leaderstat(player, stats.Stat, 0).Value += coins

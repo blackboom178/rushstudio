@@ -21,7 +21,7 @@ use rbx_dom_weak::types::{Attributes, Variant};
 use rbx_dom_weak::InstanceBuilder;
 
 /// Bump when any template's code changes; older scripts are then offered a regenerate.
-pub const TEMPLATE_VERSION: i32 = 2;
+pub const TEMPLATE_VERSION: i32 = 3;
 
 pub const ATTR_KIND: &str = "RushBehavior";
 pub const ATTR_VERSION: &str = "RushBehaviorVersion";
@@ -90,13 +90,15 @@ pub enum Category {
     Progress,
     Interaction,
     Economy,
+    People,
     Sound,
 }
 
 impl Category {
-    pub const ALL: [Category; 7] = [
+    pub const ALL: [Category; 8] = [
         Category::Combat,
         Category::Economy,
+        Category::People,
         Category::Hazards,
         Category::Movement,
         Category::Progress,
@@ -106,6 +108,7 @@ impl Category {
     pub fn label(self) -> &'static str {
         match self {
             Category::Combat => "Enemies and weapons",
+            Category::People => "Characters and pets",
             Category::Sound => "Sound",
             Category::Hazards => "Hazards",
             Category::Movement => "Movement",
@@ -136,6 +139,8 @@ pub struct Behavior {
     /// Helpers only some behaviors need, put before the body.
     lib: &'static [&'static str],
     body: &'static str,
+    /// A LocalScript kept inside, which the script puts on players' screens.
+    screen: Option<&'static str>,
 }
 
 impl Behavior {
@@ -200,7 +205,7 @@ impl Behavior {
             let fixed = match (p.kind, v) {
                 (ParamKind::Number { min, max, .. }, Value::Num(n)) if n.is_finite() => Some(Value::Num(n.clamp(min, max))),
                 (ParamKind::Bool, Value::Bool(b)) => Some(Value::Bool(*b)),
-                (ParamKind::Text, Value::Text(s)) => Some(Value::Text(s.chars().take(80).collect())),
+                (ParamKind::Text, Value::Text(s)) => Some(Value::Text(s.chars().take(160).collect())),
                 (ParamKind::Choice(opts), Value::Text(s)) if opts.contains(&s.as_str()) => Some(Value::Text(s.clone())),
                 _ => None,
             };
@@ -239,10 +244,20 @@ impl Behavior {
     pub fn script(&self, values: &Values) -> InstanceBuilder {
         let src = self.source();
         let attrs = self.attributes(values, &src);
-        InstanceBuilder::new("Script")
+        let b = InstanceBuilder::new("Script")
             .with_name(self.script_name())
             .with_property("Source", src)
-            .with_property("Attributes", Variant::Attributes(attrs))
+            .with_property("Attributes", Variant::Attributes(attrs));
+        match self.screen_script() {
+            Some(c) => b.with_child(c),
+            None => b,
+        }
+    }
+
+    /// The LocalScript inside, switched off until it is on a player's screen.
+    pub fn screen_script(&self) -> Option<InstanceBuilder> {
+        let src = self.screen?;
+        Some(InstanceBuilder::new("LocalScript").with_name("Screen").with_property("Source", src).with_property("Enabled", false).with_property("Disabled", true))
     }
 }
 
@@ -344,12 +359,23 @@ const SOUND_ON: ParamSpec = flag("Sound", "Play a sound", "These sounds are part
 pub(super) const SOUND: &str = include_str!("luau/lib_sound.luau");
 const ENEMY: &str = include_str!("luau/lib_enemy.luau");
 const WEAPON: &str = include_str!("luau/lib_weapon.luau");
+const ITEMS: &str = include_str!("luau/lib_items.luau");
+const HAND: &str = include_str!("luau/lib_hand.luau");
+
+/// The server script behind the screen maker's screens.
+pub(super) fn screens_server() -> String {
+    let head = "-- Rush Screens (made by RushStudio's screen maker): the server's half.\nlocal part = script.Parent\nlocal function setting(name, default)\n\tlocal v = script:GetAttribute(name)\n\tif v == nil then\n\t\treturn default\n\tend\n\treturn v\nend\n";
+    [head, PRELUDE, SOUND, WEAPON, ITEMS, HAND, include_str!("luau/screens_server.luau")].concat()
+}
 
 pub const ENEMIES: &[&str] = &["Slime", "Zombie", "Robot", "Ghost"];
 pub const WEAPONS: &[&str] = &["Sword", "Hammer", "Blaster"];
 pub const SHOP_ITEMS: &[&str] = &["Sword", "Hammer", "Blaster", "Health potion", "Shield", "Speed shoes", "Jump boots"];
 pub const TRACKS: &[&str] = &["Happy", "Upbeat", "Adventure", "Battle", "Relaxed", "Spooky"];
 pub const EFFECTS: &[&str] = &["Coin", "Win", "Hurt", "Jump", "Boost", "Checkpoint", "Click", "Buy", "Swing", "Smash", "Shoot", "Squish", "Heal"];
+
+pub const PETS: &[&str] = &["Dog", "Cat", "Dragon", "Robot"];
+pub const QUESTS: &[&str] = &["None", "Collect", "Defeat enemies", "Reach a place", "Talk to someone"];
 
 const AXES: &[&str] = &["X", "Y", "Z"];
 
@@ -390,6 +416,7 @@ part.Touched:Connect(function(hit)
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "checkpoint",
@@ -440,6 +467,7 @@ for _, player in Players:GetPlayers() do
 	watch(player)
 end
 "#,
+        screen: None,
     },
     Behavior {
         id: "teleporter",
@@ -480,6 +508,7 @@ part.Touched:Connect(function(hit)
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "moving_platform",
@@ -524,6 +553,7 @@ while part.Parent do
 	end
 end
 "#,
+        screen: None,
     },
     Behavior {
         id: "disappearing_platform",
@@ -559,6 +589,7 @@ part.Touched:Connect(function(hit)
 	busy = false
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "speed_boost",
@@ -595,6 +626,7 @@ part.Touched:Connect(function(hit)
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "jump_boost",
@@ -634,6 +666,7 @@ part.Touched:Connect(function(hit)
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "collectible_coin",
@@ -687,6 +720,7 @@ task.spawn(function()
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "rotating_object",
@@ -716,6 +750,7 @@ while part.Parent do
 	end
 end
 "#,
+        screen: None,
     },
     Behavior {
         id: "door",
@@ -761,6 +796,7 @@ part.Touched:Connect(function(hit)
 	open = false
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "button",
@@ -814,6 +850,7 @@ part.Touched:Connect(function(hit)
 	end
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "timer",
@@ -836,6 +873,7 @@ part.Touched:Connect(function(hit)
 	player:SetAttribute("RushTimerStart", os.clock())
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "spawn_point",
@@ -872,6 +910,7 @@ for _, player in Players:GetPlayers() do
 	task.spawn(watch, player)
 end
 "#,
+        screen: None,
     },
     Behavior {
         id: "score_counter",
@@ -907,6 +946,7 @@ while script.Parent do
 	end
 end
 "#,
+        screen: None,
     },
     Behavior {
         id: "win_zone",
@@ -952,6 +992,7 @@ part.Touched:Connect(function(hit)
 	recent[player] = nil
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "upgrade_pad",
@@ -967,7 +1008,7 @@ end)
             SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
-        lib: &[SOUND],
+        lib: &[SOUND, ITEMS],
         body: r#"
 local recent = {}
 
@@ -985,10 +1026,9 @@ part.Touched:Connect(function(hit)
 		local kind = setting("Upgrade", "Multiplier")
 		local amount = setting("Amount", 1)
 		if kind == "WalkSpeed" then
-			humanoid.WalkSpeed += amount
+			addBonus(player, humanoid, "Speed", amount)
 		elseif kind == "JumpPower" then
-			humanoid.UseJumpPower = true
-			humanoid.JumpPower += amount
+			addBonus(player, humanoid, "Jump", amount)
 		else
 			player:SetAttribute("RushMultiplier", (player:GetAttribute("RushMultiplier") or 1) + amount)
 			leaderstat(player, "Multiplier", 1).Value = math.floor(player:GetAttribute("RushMultiplier"))
@@ -998,6 +1038,7 @@ part.Touched:Connect(function(hit)
 	recent[player] = nil
 end)
 "#,
+        screen: None,
     },
     Behavior {
         id: "enemy",
@@ -1023,6 +1064,7 @@ end)
         part_tweaks: &[PartTweak::Anchored(true)],
         lib: &[SOUND, ENEMY],
         body: include_str!("luau/enemy.luau"),
+        screen: None,
     },
     Behavior {
         id: "enemy_waves",
@@ -1048,6 +1090,7 @@ end)
         part_tweaks: &[PartTweak::Anchored(true)],
         lib: &[SOUND, ENEMY],
         body: include_str!("luau/waves.luau"),
+        screen: None,
     },
     Behavior {
         id: "weapon",
@@ -1065,6 +1108,7 @@ end)
         part_tweaks: &[PartTweak::Anchored(true)],
         lib: &[SOUND, WEAPON],
         body: include_str!("luau/weapon.luau"),
+        screen: None,
     },
     Behavior {
         id: "health_pack",
@@ -1080,6 +1124,7 @@ end)
         part_tweaks: &[PartTweak::Anchored(true), PartTweak::CanCollide(false)],
         lib: &[SOUND],
         body: include_str!("luau/health_pack.luau"),
+        screen: None,
     },
     Behavior {
         id: "shop_item",
@@ -1097,8 +1142,9 @@ end)
             SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
-        lib: &[SOUND, WEAPON],
+        lib: &[SOUND, WEAPON, ITEMS, HAND],
         body: include_str!("luau/shop_item.luau"),
+        screen: None,
     },
     Behavior {
         id: "music",
@@ -1114,6 +1160,7 @@ end)
         part_tweaks: &[],
         lib: &[],
         body: include_str!("luau/music.luau"),
+        screen: None,
     },
     Behavior {
         id: "sound_effect",
@@ -1129,6 +1176,88 @@ end)
         part_tweaks: &[PartTweak::Anchored(true)],
         lib: &[SOUND],
         body: include_str!("luau/sound_effect.luau"),
+        screen: None,
+    },
+    Behavior {
+        id: "open_screen",
+        name: "Open a Screen",
+        summary: "Shows one of your screens, like a shop, to whoever comes here.",
+        icon: "device-mobile",
+        category: Category::Interaction,
+        params: &[
+            text("Screen", "Screen", "Its name in the screen maker (More, Screens).", "Shop"),
+            choice("How", "Opens when players", "", &["Walk onto it", "Press a button"], "Walk onto it"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
+        body: include_str!("luau/open_screen.luau"),
+        screen: None,
+    },
+    Behavior {
+        id: "save_progress",
+        name: "Save Progress",
+        summary: "Coins, levels and items are still there when players come back.",
+        icon: "device-floppy",
+        category: Category::Progress,
+        params: &[
+            num("Every", "Save every", "It also saves when a player leaves. One of these is enough for the whole game. It works on Roblox once your game is published; while you test here, progress stays on this phone. In Roblox Studio, first switch on Game Settings, Security, Studio Access to API Services.", 60.0, 30.0, 600.0, 10.0, "s"),
+            text("SaveName", "Save name", "Change it to start everyone from zero. Change it back and their old progress returns.", "1"),
+            flag("ShowNote", "Say welcome back", "A short note when a player's progress is loaded.", true),
+            flag("Sound", "Play a sound", "When things are handed back.", false),
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, WEAPON, ITEMS],
+        body: include_str!("luau/save_progress.luau"),
+        screen: None,
+    },
+    Behavior {
+        id: "talking_character",
+        name: "Talking Character",
+        summary: "Talks with players, answers questions and gives a quest.",
+        icon: "message-circle",
+        category: Category::People,
+        params: &[
+            text("CharacterName", "Name", "", "Mira"),
+            text("Hello", "Says hello", "", "Hi there! Nice to see you."),
+            text("Choice1", "Question 1", "What a player can ask. Leave the answer empty to hide it.", "Who are you?"),
+            text("Answer1", "Answer 1", "", "I look after this place."),
+            text("Choice2", "Question 2", "", "What can I do here?"),
+            text("Answer2", "Answer 2", "", ""),
+            choice("Quest", "Quest", "", QUESTS, "None"),
+            text("QuestText", "Asks for help", "", "Could you collect some coins for me?"),
+            text("Target", "What or where", "Collect: the score to collect. Reach a place: the name of a part. Talk to someone: the other character's name.", "Coins"),
+            num("Goal", "How many", "For collecting and defeating.", 10.0, 1.0, 10_000.0, 1.0, ""),
+            text("Thanks", "Says thank you", "", "You did it! This is for you."),
+            num("Reward", "Reward", "", 50.0, 0.0, 1_000_000.0, 5.0, ""),
+            text("Stat", "Reward goes to", "Leaderboard stat.", "Coins"),
+            flag("Again", "Quest can be done again", "", false),
+            flag("Turn", "Turns to the player", "For characters made of several parts.", true),
+            num("NameHeight", "Name height", "How far the name floats above.", 5.0, 0.0, 40.0, 0.5, "studs"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
+        body: include_str!("luau/talking_character.luau"),
+        screen: Some(include_str!("luau/talk_screen.luau")),
+    },
+    Behavior {
+        id: "pet",
+        name: "Pet",
+        summary: "Players adopt a pet here, and it follows them.",
+        icon: "paw",
+        category: Category::People,
+        params: &[
+            choice("Pet", "Pet", "", PETS, "Dog"),
+            text("PetName", "Name", "Floats over it. Empty = no name.", ""),
+            num("Price", "Price", "0 = free. A player pays once.", 50.0, 0.0, 1_000_000.0, 5.0, ""),
+            text("Stat", "Paid with", "Leaderboard stat used to pay.", "Coins"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
+        body: include_str!("luau/pet.luau"),
+        screen: None,
     },
 ];
 
@@ -1136,13 +1265,22 @@ end)
 mod tests {
     use super::*;
 
+    /// A failed load must never cost anyone their progress.
+    #[test]
+    fn saved_progress_survives_a_data_store_that_fails() {
+        let lua = mlua::Lua::new();
+        let b = by_id("save_progress").unwrap();
+        let said: String = lua.load(include_str!("luau/save_progress_test.luau")).set_name("save_progress_test").call(b.source()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(said, "ok");
+    }
+
     #[test]
     fn behaviors_have_unique_ids() {
-        assert_eq!(ALL.len(), 23);
+        assert_eq!(ALL.len(), 27);
         let mut ids: Vec<_> = ALL.iter().map(|b| b.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 23);
+        assert_eq!(ids.len(), 27);
         for b in ALL {
             assert!(by_id(b.id).is_some());
             assert!(b.script_name().starts_with("Rush_"));
@@ -1159,6 +1297,9 @@ mod tests {
             let src = b.source();
             if let Err(e) = lua.load(&src).set_name(b.id).into_function() {
                 panic!("{} does not compile:\n{e}\n---\n{src}", b.id);
+            }
+            if let Some(c) = b.screen {
+                lua.load(c).set_name(b.id).into_function().unwrap_or_else(|e| panic!("{}'s screen: {e}", b.id));
             }
         }
     }

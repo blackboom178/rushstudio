@@ -3765,7 +3765,7 @@ impl Editor {
     /// Full touch-first, customizable Mobile Studio UI frame.
     pub fn mobile_editor_ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         self.rush_shell_tick();
-        if self.rush_editor_settings(ui, ctx) {
+        if self.rush_editor_settings(ui, ctx) || self.rush_screens(ui, ctx) {
             return;
         }
         // Use generous mobile touch slop (24dp) instead of egui's 6dp mouse default

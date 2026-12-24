@@ -186,6 +186,7 @@ end
 
 -- Gives the weapon again after the player comes back.
 local function keepWeapon(player, kind, damage, range)
+	player:SetAttribute("RushItem" .. kind, damage) -- "Save progress" looks for this
 	if player:GetAttribute("RushKeep" .. kind) then
 		return
 	end

@@ -1537,6 +1537,21 @@ impl PlaySession {
     }
 }
 
+/// A game with a "Save progress" piece, or any script marked `RushTestSaves`,
+/// keeps its DataStores on this device while it has never been published.
+fn asks_for_test_saves(doc: &Document) -> bool {
+    doc.dom.descendants().any(|i| {
+        let Some(Variant::Attributes(a)) = i.properties.get(&ustr("Attributes")) else { return false };
+        // Text from a file arrives as bytes.
+        let kind = match a.get("RushBehavior") {
+            Some(Variant::String(s)) => s.as_bytes(),
+            Some(Variant::BinaryString(b)) => b.as_ref(),
+            _ => b"",
+        };
+        kind == b"save_progress" || matches!(a.get("RushTestSaves"), Some(Variant::Bool(true)))
+    })
+}
+
 /// KeyCode names for the keys the play session reports to scripts. `all`
 /// (no-UI runs, where the editor reserves no key) adds the keys the editor
 /// keeps for itself or never reported: F5–F15, Slash.
@@ -2270,6 +2285,14 @@ impl Game {
             .unwrap_or(0);
         rustudio_engine::runtime::domains::data::PLAY_UNIVERSE
             .store(universe, std::sync::atomic::Ordering::Relaxed);
+        let test_saves = universe == 0 && asks_for_test_saves(&self.doc);
+        rustudio_engine::runtime::domains::data::TEST_SAVES.store(test_saves, std::sync::atomic::Ordering::Relaxed);
+        if let Ok(mut place) = rustudio_engine::runtime::domains::data::TEST_SAVES_PLACE.lock() {
+            place.clone_from(&self.doc.path);
+        }
+        if test_saves {
+            self.info("Saved progress stays on this device while you test. Roblox keeps it once the game is published.");
+        }
         let local_data = rustudio_engine::runtime::domains::data::local_mode_for(universe);
         if local_data && universe != 0 {
             let reason = if rustudio_core::experience_security::studio_access_to_apis_allowed_for(universe) == Some(false) {

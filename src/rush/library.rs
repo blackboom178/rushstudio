@@ -140,6 +140,27 @@ fn io<T>(r: std::io::Result<T>, what: &str) -> Result<T, String> {
     r.map_err(|e| format!("Couldn't {what}: {e}"))
 }
 
+/// Where Play keeps this game's saved progress while it isn't published.
+fn test_saves(file: &Path) -> PathBuf {
+    rustudio_engine::runtime::domains::data::test_saves_file(file)
+}
+
+pub fn has_test_saves(file: &Path) -> bool {
+    test_saves(file).is_file()
+}
+
+pub fn forget_test_saves(file: &Path) -> bool {
+    std::fs::remove_file(test_saves(file)).is_ok()
+}
+
+/// A game that moves takes its test progress along; a new game that gets an
+/// old name never finds somebody else's.
+fn move_test_saves(from: &Path, to: &Path) {
+    let (from, to) = (test_saves(from), test_saves(to));
+    let _ = std::fs::remove_file(&to);
+    let _ = std::fs::rename(from, to);
+}
+
 pub fn rename(root: &Path, file: &Path, to: &str) -> Result<PathBuf, String> {
     let to = clean_name(to)?;
     let from = stem(file);
@@ -152,6 +173,7 @@ pub fn rename(root: &Path, file: &Path, to: &str) -> Result<PathBuf, String> {
     let ext = file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or(EXT.into());
     let target = root.join(format!("{to}.{ext}"));
     io(std::fs::rename(file, &target), "rename it")?;
+    move_test_saves(file, &target);
     let old = backups_dir(root, &from);
     if old.is_dir() {
         let new = backups_dir(root, &to);
@@ -186,6 +208,7 @@ pub fn trash(root: &Path, file: &Path, now: SystemTime) -> Result<PathBuf, Strin
         k += 1;
     }
     io(std::fs::rename(file, &target), "delete it")?;
+    move_test_saves(file, &target);
     Ok(target)
 }
 
@@ -210,6 +233,7 @@ pub fn untrash(root: &Path, d: &Deleted) -> Result<PathBuf, String> {
     let ext = d.file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or(EXT.into());
     let target = root.join(format!("{}.{ext}", free_name(root, &d.name)));
     io(std::fs::rename(&d.file, &target), "bring it back")?;
+    move_test_saves(&d.file, &target);
     Ok(target)
 }
 
@@ -218,6 +242,7 @@ pub fn purge(root: &Path, now: SystemTime) {
     for d in deleted(root) {
         if now.duration_since(d.at).is_ok_and(|age| age > KEEP_TRASH) {
             let _ = std::fs::remove_file(&d.file);
+            forget_test_saves(&d.file);
             if !file_for(root, &d.name).exists() {
                 let _ = std::fs::remove_dir_all(backups_dir(root, &d.name));
             }
@@ -595,6 +620,30 @@ mod tests {
         assert_eq!(backups(&d.0, &b).len(), 1);
         let c = rename(&d.0, &b, "THREE").unwrap();
         assert_eq!(stem(&c), "THREE", "changing only the case works");
+    }
+
+    #[test]
+    fn test_progress_stays_with_its_own_game() {
+        let d = Dir::new("progress");
+        let root = d.0.clone();
+        let put = |f: &Path, what: &str| {
+            let to = test_saves(f);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, what).unwrap();
+        };
+        let kept = |f: &Path| std::fs::read_to_string(test_saves(f)).ok();
+        let a = d.file("Obby", "x");
+        put(&a, "a");
+        let copy = duplicate(&root, &a).unwrap();
+        assert!(!has_test_saves(&copy));
+        let b = rename(&root, &a, "Tower").unwrap();
+        assert!(!has_test_saves(&a));
+        assert_eq!(kept(&b).as_deref(), Some("a"));
+        trash(&root, &b, SystemTime::now()).unwrap();
+        assert!(!has_test_saves(&b));
+        let back = untrash(&root, &deleted(&root)[0]).unwrap();
+        assert_eq!(kept(&back).as_deref(), Some("a"));
+        assert!(forget_test_saves(&back) && !has_test_saves(&back));
     }
 
     #[test]

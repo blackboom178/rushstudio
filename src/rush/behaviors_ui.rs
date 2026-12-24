@@ -86,6 +86,21 @@ impl Editor {
         out
     }
 
+    /// The part with a job that this one is a detail of.
+    fn rush_piece_around(&self, part: Ref) -> Option<(Ref, String, &'static Behavior)> {
+        let dom = &self.game.doc.dom;
+        let mut up = dom.get_by_ref(part)?.parent();
+        while let Some(i) = dom.get_by_ref(up) {
+            if rustudio_core::doc::is_a(&i.class, "BasePart") {
+                if let Some(a) = self.rush_attached(up).first() {
+                    return Some((up, i.name.clone(), a.1));
+                }
+            }
+            up = i.parent();
+        }
+        None
+    }
+
     fn rush_attached(&self, part: Ref) -> Vec<(Ref, &'static Behavior, Attributes, bool)> {
         let doc = &self.game.doc;
         let Some(inst) = doc.dom.get_by_ref(part) else { return Vec::new() };
@@ -198,6 +213,15 @@ impl Editor {
                         None => cmds.push(Cmd::Add(b, v)),
                     }
                 }
+                if b.id == "save_progress" {
+                    let file = self.game.doc.path.clone().filter(|f| super::library::has_test_saves(f));
+                    if let Some(f) = file.filter(|_| self.game.play.is_none()) {
+                        ui.add_space(12.0);
+                        if kit::button(ui, w, Some("refresh"), "Start over in Play", kit::Kind::Quiet).clicked() && super::library::forget_test_saves(&f) {
+                            self.show_mobile_toast("check", "Your test progress is cleared", crate::mobile_ui::ActionToastTone::Neutral);
+                        }
+                    }
+                }
                 if let Some(sr) = existing {
                     ui.add_space(12.0);
                     let attrs = self.rush_attached(part).into_iter().find(|x| x.0 == sr);
@@ -248,6 +272,17 @@ impl Editor {
                         }
                     }
                 });
+            }
+
+            // A finger often lands on a detail of a piece: lead to its job.
+            if attached.is_empty() {
+                if let Some((r, name, b)) = self.rush_piece_around(part) {
+                    kit::group(ui, "Part of a piece", "", |ui| {
+                        if kit::row(ui, Some((b.icon, category_color(b.category))), b.name, &format!("Open the settings of {name}"), kit::Trail::Chevron, true).clicked() {
+                            cmds.push(Cmd::Select(r));
+                        }
+                    });
+                }
             }
 
             // ── Quick changes in plain words ───────────────────────────────
@@ -358,6 +393,12 @@ impl Editor {
                     vec![(r, ustr("Source"), Variant::String(src)), (r, ustr("Attributes"), Variant::Attributes(attrs))],
                     None,
                 );
+                if let Some(screen) = b.screen_script() {
+                    let old = self.game.doc.find_child(r, "LocalScript");
+                    self.game.doc.remove(old.as_slice());
+                    self.game.doc.insert(r, screen);
+                    self.game.doc.selection = vec![part];
+                }
                 self.rush.behaviors.confirm_regen = None;
             }
             Cmd::OpenCode(r) => {
@@ -375,6 +416,7 @@ impl Editor {
 fn category_color(c: Category) -> egui::Color32 {
     match c {
         Category::Combat => egui::Color32::from_rgb(214, 64, 92),
+        Category::People => egui::Color32::from_rgb(20, 158, 132),
         Category::Sound => egui::Color32::from_rgb(236, 92, 160),
         Category::Hazards => t::danger(),
         Category::Movement => egui::Color32::from_rgb(38, 160, 220),
@@ -450,7 +492,10 @@ fn param_editor(ui: &mut egui::Ui, p: &behaviors::ParamSpec, values: &mut Values
                 Some(Value::Text(s)) => s.clone(),
                 _ => String::new(),
             };
-            if kit::text_field(ui, &format!("rush_param_{}", p.key), "", &mut s).changed() {
+            // Room for a sentence where one is expected.
+            let long = ["Hello", "QuestText", "Thanks"].contains(&p.key) || p.key.starts_with("Answer") || p.key.starts_with("Choice");
+            let id = format!("rush_param_{}", p.key);
+            if if long { kit::text_area(ui, &id, "", &mut s, 2, 160) } else { kit::text_field(ui, &id, "", &mut s) }.changed() {
                 values.insert(p.key, Value::Text(s));
             }
         }

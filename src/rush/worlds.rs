@@ -1694,6 +1694,7 @@ pub struct Piece {
 pub enum PieceGroup {
     Gameplay,
     Fight,
+    People,
     Scenery,
 }
 
@@ -1701,7 +1702,7 @@ const fn piece(id: &'static str, name: &'static str, group: PieceGroup, size: [f
     Piece { id, name, group, size }
 }
 
-pub static PIECES: [Piece; 32] = [
+pub static PIECES: [Piece; 39] = [
     piece("coin", "Coin", PieceGroup::Gameplay, [2.5, 3.0, 2.5]),
     piece("lava", "Lava", PieceGroup::Gameplay, [10.0, 1.0, 10.0]),
     piece("checkpoint", "Checkpoint", PieceGroup::Gameplay, [8.0, 8.0, 8.0]),
@@ -1716,6 +1717,13 @@ pub static PIECES: [Piece; 32] = [
     piece("upgrade", "Upgrade pad", PieceGroup::Gameplay, [8.0, 1.0, 8.0]),
     piece("shop", "Shop", PieceGroup::Gameplay, [17.0, 10.0, 8.0]),
     piece("music", "Music", PieceGroup::Gameplay, [6.0, 6.0, 4.0]),
+    piece("save", "Save progress", PieceGroup::Gameplay, [6.0, 6.0, 6.0]),
+    piece("villager", "Villager", PieceGroup::People, [6.0, 7.0, 6.0]),
+    piece("quest", "Quest giver", PieceGroup::People, [6.0, 8.0, 6.0]),
+    piece("dog", "Dog", PieceGroup::People, [6.0, 5.0, 6.0]),
+    piece("cat", "Cat", PieceGroup::People, [6.0, 5.0, 6.0]),
+    piece("dragon", "Dragon", PieceGroup::People, [6.0, 6.0, 6.0]),
+    piece("robot-pet", "Robot friend", PieceGroup::People, [6.0, 6.0, 6.0]),
     piece("slimes", "Slimes", PieceGroup::Fight, [7.0, 5.0, 7.0]),
     piece("zombies", "Zombies", PieceGroup::Fight, [7.0, 7.0, 7.0]),
     piece("robots", "Robots", PieceGroup::Fight, [7.0, 7.0, 7.0]),
@@ -1816,6 +1824,128 @@ fn weapon_look(kind: &str) -> Vec<Look> {
     }
 }
 
+/// Someone to talk to. The first part is the one that talks.
+fn person_look(kind: &str) -> Vec<Look> {
+    let skin = [240, 194, 156];
+    let mut v = if kind == "Wizard" {
+        vec![
+            ([2.2, 2.4, 1.3], [0.0, 0.2, 0.0], [92, 66, 178], false),
+            ([2.6, 1.8, 1.7], [0.0, -1.7, 0.0], [76, 54, 152], false),
+            ([1.3, 1.3, 1.3], [0.0, 2.1, 0.0], skin, false),
+            ([1.2, 1.5, 0.4], [0.0, 1.3, -0.75], WHITE, false),
+            ([2.6, 0.25, 2.6], [0.0, 2.8, 0.0], [92, 66, 178], false),
+            ([1.5, 0.9, 1.5], [0.0, 3.3, 0.0], [92, 66, 178], false),
+            ([0.9, 0.9, 0.9], [0.1, 4.1, 0.0], [92, 66, 178], false),
+            ([1.56, 0.25, 1.56], [0.0, 3.0, 0.0], SUN, true),
+            ([0.25, 5.6, 0.25], [1.9, 0.2, -0.5], [110, 74, 46], false),
+            ([0.7, 0.7, 0.7], [1.9, 3.3, -0.5], SKY, true),
+        ]
+    } else {
+        vec![
+            ([2.0, 2.0, 1.1], [0.0, 0.3, 0.0], MINT, false),
+            ([1.3, 1.3, 1.3], [0.0, 2.0, 0.0], skin, false),
+            ([1.45, 0.5, 1.45], [0.0, 2.65, 0.05], [98, 62, 40], false),
+            ([1.45, 1.0, 0.4], [0.0, 2.2, 0.62], [98, 62, 40], false),
+            ([2.04, 0.35, 1.14], [0.0, -0.55, 0.0], [98, 62, 40], false),
+            ([0.9, 1.9, 1.0], [-0.5, -1.65, 0.0], [58, 74, 120], false),
+            ([0.9, 1.9, 1.0], [0.5, -1.65, 0.0], [58, 74, 120], false),
+        ]
+    };
+    for x in [-1.0f32, 1.0] {
+        v.push(([0.2, 0.32, 0.1], [0.3 * x, 2.15, -0.68], INK2, false));
+        v.push(([0.7, 2.0, 0.8], [1.42 * x, 0.25, if kind == "Wizard" { -0.3 } else { 0.0 }], if kind == "Wizard" { [92, 66, 178] } else { MINT }, false));
+        v.push(([0.7, 0.4, 0.8], [1.42 * x, -0.9, if kind == "Wizard" { -0.3 } else { 0.0 }], skin, false));
+    }
+    v
+}
+
+/// The same shapes as in `luau/pet.luau`.
+fn pet_look(kind: &str) -> Vec<Look> {
+    let (tan, cream, brown, grey, pink) = ([196, 140, 84], [240, 214, 176], [110, 74, 46], [120, 128, 146], [255, 150, 170]);
+    let (red, gold, blue) = ([226, 74, 74], [250, 204, 21], [80, 200, 255]);
+    let both = |x: f32, y: f32, z: f32, s: [f32; 3], c: Rgb, neon: bool| [(s, [-x, y, z], c, neon), (s, [x, y, z], c, neon)];
+    let mut v: Vec<Look>;
+    match kind {
+        "Dog" => {
+            v = vec![
+                ([1.3, 1.1, 1.9], [0.0, 0.0, 0.0], tan, false),
+                ([1.4, 1.3, 1.2], [0.0, 0.9, -1.1], tan, false),
+                ([0.8, 0.55, 0.5], [0.0, 0.65, -1.85], cream, false),
+                ([0.35, 0.25, 0.15], [0.0, 0.85, -2.1], INK2, false),
+                ([1.1, 0.7, 1.6], [0.0, -0.8, 0.0], cream, false),
+                ([0.35, 0.9, 0.35], [0.0, 0.7, 1.0], tan, false),
+            ];
+            v.extend(both(0.8, 0.95, -1.0, [0.3, 0.9, 0.6], brown, false));
+            v.extend(both(0.36, 1.1, -1.72, [0.22, 0.3, 0.1], INK2, false));
+        }
+        "Cat" => {
+            v = vec![
+                ([1.1, 1.0, 1.8], [0.0, 0.0, 0.0], grey, false),
+                ([1.4, 1.2, 1.1], [0.0, 0.9, -1.1], grey, false),
+                ([0.6, 0.4, 0.2], [0.0, 0.65, -1.7], WHITE, false),
+                ([0.22, 0.16, 0.12], [0.0, 0.8, -1.8], pink, false),
+                ([0.9, 0.7, 1.5], [0.0, -0.8, 0.0], WHITE, false),
+                ([0.28, 1.4, 0.28], [0.0, 0.9, 0.95], grey, false),
+            ];
+            v.extend(both(0.45, 1.7, -1.1, [0.42, 0.55, 0.25], pink, false));
+            v.extend(both(0.36, 1.05, -1.68, [0.26, 0.36, 0.1], gold, false));
+        }
+        "Dragon" => {
+            v = vec![
+                ([1.4, 1.3, 1.9], [0.0, 0.0, 0.0], red, false),
+                ([1.0, 0.9, 1.5], [0.0, -0.3, -0.25], gold, false),
+                ([1.3, 1.1, 1.3], [0.0, 1.05, -1.1], red, false),
+                ([0.9, 0.5, 0.6], [0.0, 0.8, -1.95], red, false),
+                ([0.5, 0.45, 1.2], [0.0, -0.1, 1.4], red, false),
+            ];
+            v.extend(both(0.4, 1.85, -0.85, [0.25, 0.7, 0.25], gold, false));
+            v.extend(both(0.66, 1.2, -1.4, [0.12, 0.3, 0.3], gold, true));
+            v.extend(both(1.45, 0.7, 0.1, [1.7, 0.15, 1.2], [255, 140, 90], false));
+        }
+        _ => {
+            v = vec![
+                ([1.4, 1.2, 1.4], [0.0, 0.0, 0.0], [150, 160, 176], false),
+                ([1.2, 0.9, 1.1], [0.0, 1.1, -0.1], WHITE, false),
+                ([0.95, 0.35, 0.1], [0.0, 1.15, -0.7], blue, true),
+                ([0.12, 0.6, 0.12], [0.0, 1.8, -0.1], grey, false),
+                ([0.3, 0.3, 0.3], [0.0, 2.2, -0.1], red, true),
+                ([0.9, 0.2, 0.9], [0.0, -0.8, 0.0], blue, true),
+            ];
+        }
+    }
+    v
+}
+
+/// A character standing at `at`, looking at you while you build.
+fn person(name: &str, at: [f32; 3], kind: &str, set: &[(&'static str, Value)]) -> InstanceBuilder {
+    let [x, y, z] = at;
+    let m = rot(180.0, 0.0, 0.0);
+    let c = Vec3::new(x, y + 2.65, z);
+    let looks = person_look(kind);
+    let mut all = vec![("CharacterName", Value::Text(name.into()))];
+    all.extend_from_slice(set);
+    let mut out = model(name);
+    for (i, (size, off, color, neon)) in looks.iter().enumerate() {
+        let mut p = solid(if i == 0 { "Body" } else { "Look" }, BLOCK, c + m * Vec3::from(*off), Vec3::from(*size), m, *color, if *neon { NEON } else { SMOOTH });
+        p = if i == 0 { p.with_child(with_behavior("talking_character", &all)) } else { ghost(p) };
+        out = out.with_child(p);
+    }
+    out
+}
+
+/// A cushion with a pet on it.
+fn pet_stand(at: [f32; 3], kind: &str, price: f64, tint: Rgb) -> InstanceBuilder {
+    let [x, y, z] = at;
+    let figure = statue("Preview", &pet_look(kind), Vec3::new(x, y + 2.4, z), rot(155.0, 0.0, 0.0), 1.0, 0.0);
+    model(&format!("{kind} pet"))
+        .with_child(pillar("Rim", [x, y + 0.3, z], 5.6, 0.6, [54, 62, 82], SMOOTH))
+        .with_child(
+            pillar("Cushion", [x, y + 0.75, z], 4.8, 0.7, tint, SMOOTH)
+                .with_child(figure)
+                .with_child(with_behavior("pet", &[("Pet", Value::Text(kind.into())), ("Price", Value::Num(price))])),
+        )
+}
+
 /// The parts of a look, standing still at `at` and turned by `m`.
 fn statue(name: &str, looks: &[Look], at: Vec3, m: Mat3, k: f32, see_through: f32) -> InstanceBuilder {
     looks.iter().fold(model(name), |b, (size, off, c, neon)| {
@@ -1906,6 +2036,35 @@ pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> 
             .with_child(block("Top", [x, y + 10.6, z], [10.0, 1.6, 2.0], [150, 156, 172], CONCRETE))
             .with_child(block("Door", [x, y + 4.9, z], [6.0, 9.8, 0.7], [176, 116, 72], PLANKS).with_child(with_behavior("door", &[]))),
         "upgrade" => pillar("UpgradePad", [x, y + 0.3, z], 8.0, 0.6, COBALT, NEON).with_child(with_behavior("upgrade_pad", &[])).with_child(label("Upgrade\n10 Coins", 4.0)),
+        "save" => {
+            let c = Vec3::new(x, y + 3.2, z);
+            let bit = |name: &str, off: [f32; 3], size: [f32; 3], c2: Rgb| ghost(solid(name, BLOCK, c + Vec3::from(off), Vec3::from(size), Mat3::IDENTITY, c2, SMOOTH));
+            solid("SaveProgress", BLOCK, c, Vec3::new(4.6, 4.6, 0.7), Mat3::IDENTITY, COBALT, SMOOTH)
+                .with_property("CanCollide", false)
+                .with_child(bit("Slide", [0.3, 1.45, 0.1], [2.6, 1.6, 0.75], [196, 204, 218]))
+                .with_child(bit("Hole", [0.9, 1.45, 0.14], [0.6, 1.1, 0.78], INK))
+                .with_child(bit("Paper", [0.0, -1.0, 0.1], [3.4, 2.2, 0.75], WHITE))
+                .with_child(bit("Line1", [0.0, -0.6, 0.14], [2.5, 0.25, 0.78], [150, 160, 176]))
+                .with_child(bit("Line2", [0.0, -1.2, 0.14], [2.5, 0.25, 0.78], [150, 160, 176]))
+                .with_child(with_behavior("save_progress", &[]))
+        }
+        "villager" => person("Mira", at, "Villager", &[]),
+        "quest" => person(
+            "Orin",
+            at,
+            "Wizard",
+            &[
+                ("Hello", Value::Text("Welcome, traveler. I need someone brave.".into())),
+                ("Answer1", Value::Text("A wizard. The best one in this valley.".into())),
+                ("Quest", Value::Text("Collect".into())),
+                ("QuestText", Value::Text("My spell needs 10 coins. Could you collect them for me?".into())),
+                ("NameHeight", Value::Num(6.0)),
+            ],
+        ),
+        "dog" => pet_stand(at, "Dog", 25.0, CORAL),
+        "cat" => pet_stand(at, "Cat", 25.0, PLUM),
+        "dragon" => pet_stand(at, "Dragon", 200.0, ORANGE),
+        "robot-pet" => pet_stand(at, "Robot", 100.0, SKY),
         "slimes" => nest("Slimes", at, "Slime", 1.0, [60, 150, 84], &[]),
         "zombies" => nest("Zombies", at, "Zombie", 1.0, [86, 110, 70], &[("Health", Value::Num(80.0)), ("Damage", Value::Num(15.0)), ("Speed", Value::Num(9.0))]),
         "robots" => nest("Robots", at, "Robot", 1.0, [70, 110, 170], &[("Health", Value::Num(120.0)), ("Damage", Value::Num(20.0)), ("Count", Value::Num(1.0)), ("Reward", Value::Num(10.0))]),
@@ -2105,6 +2264,35 @@ mod tests {
             }
             mood(&mut f, DAY);
             camera(&mut f, [26.0, 24.0, 58.0], [-2.0, 0.0, 4.0]);
+            // Everyone and every pet, with something to do for them.
+            let mut v = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
+            floor(&mut v, [2048.0, 2048.0], [134, 206, 120], SMOOTH);
+            spawn(&mut v, [0.0, 0.2, 40.0], 0.0, 6.0, None);
+            let village: [(&str, [f32; 3]); 14] = [
+                ("villager", [-6.0, 0.0, 26.0]), ("quest", [6.0, 0.0, 26.0]), ("dog", [-14.0, 0.0, 14.0]), ("cat", [-22.0, 0.0, 14.0]), ("dragon", [14.0, 0.0, 14.0]), ("robot-pet", [22.0, 0.0, 14.0]),
+                ("save", [-20.0, 0.0, 34.0]), ("shop", [0.0, 0.0, 4.0]), ("checkpoint", [40.0, 0.0, 0.0]), ("upgrade", [40.0, 0.0, 20.0]), ("house", [-34.0, 0.0, -6.0]), ("house", [34.0, 0.0, -14.0]),
+                ("tree", [-16.0, 0.0, -14.0]), ("pine", [14.0, 0.0, -18.0]),
+            ];
+            for (i, (id, at)) in village.into_iter().enumerate() {
+                put(&mut v, folder(&format!("V_{id}{i}")).with_child(build_piece(id, at, i as u32).unwrap()));
+            }
+            for i in 0..12 {
+                put(&mut v, super::super::templates::coin("Coin", [-18.0 + i as f32 * 3.0, 2.2, 50.0]));
+            }
+            put(&mut v, block("Old Well", [0.0, 1.0, -40.0], [6.0, 2.0, 6.0], [150, 156, 172], CONCRETE));
+            mood(&mut v, DAY);
+            camera(&mut v, [16.0, 14.0, 48.0], [-2.0, 2.0, 14.0]);
+            let v = rustudio_core::doc::Document::from_template_dom(v, "village".into());
+            std::fs::write(dir.join("village.rbxl"), v.encode_all(false).unwrap()).unwrap();
+            // Every screen to start from, with a pad that opens the shop.
+            let mut g = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
+            put(&mut g, block("Shop pad", [0.0, 0.6, -30.0], [8.0, 1.0, 8.0], COBALT, SMOOTH).with_child(with_behavior("open_screen", &[])));
+            put(&mut g, block("Island", [80.0, 6.0, 0.0], [20.0, 1.0, 20.0], MINT, SMOOTH));
+            let mut g = rustudio_core::doc::Document::from_template_dom(g, "screens".into());
+            for (start, _, _) in super::super::screens::STARTS {
+                super::super::screens::add_start(&mut g, start).unwrap();
+            }
+            std::fs::write(dir.join("screens.rbxl"), g.encode_all(false).unwrap()).unwrap();
             let f = rustudio_core::doc::Document::from_template_dom(f, "fight".into());
             std::fs::write(dir.join("fight.rbxl"), f.encode_all(false).unwrap()).unwrap();
             std::fs::write(dir.join("pieces.rbxl"), d.encode_all(false).unwrap()).unwrap();

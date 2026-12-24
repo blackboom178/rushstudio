@@ -43,6 +43,10 @@ pub enum ShellSheet {
     Versions,
     /// Before the first Play: Roblox's character and controls are on their way.
     GettingReady,
+    /// What the game check found. `true`: on the way to Roblox.
+    Check(bool),
+    /// Ready-made scripts: the list, or one of them.
+    Scripts(Option<usize>),
 }
 
 #[derive(Default)]
@@ -59,6 +63,8 @@ pub struct ShellState {
     play_bare: bool,
     /// Custom layout, read once a frame.
     custom: Option<bool>,
+    /// What the last game check found.
+    pub report: Option<super::check::Report>,
     /// `RUSH_PANEL` / `RUSH_SELECT` were applied (pictures and checks).
     opened: bool,
 }
@@ -302,7 +308,7 @@ fn piece_jpg(id: &str) -> Option<&'static [u8]> {
             match id { $($f => Some(include_bytes!(concat!("../../assets/rush/pieces/", $f, ".jpg")).as_slice()),)* _ => None }
         };
     }
-    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "shop" "music" "slimes" "zombies" "robots" "ghosts" "boss" "waves" "sword" "hammer" "blaster" "health" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
+    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "shop" "music" "save" "villager" "quest" "dog" "cat" "dragon" "robot-pet" "slimes" "zombies" "robots" "ghosts" "boss" "waves" "sword" "hammer" "blaster" "health" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
 }
 
 fn piece_picture(ctx: &Context, id: &'static str) -> Option<egui::TextureId> {
@@ -487,6 +493,17 @@ impl Editor {
         }
         if let Ok(p) = std::env::var("RUSH_PANEL") {
             self.mobile_ui.open_drawer = MobileDrawer::ALL.into_iter().find(|d| d.title().eq_ignore_ascii_case(&p));
+            match p.as_str() {
+                "Screens" => self.rush_open_screens(),
+                "Check" => {
+                    self.rush_check_now();
+                    self.rush.shell.show(ShellSheet::Check(false));
+                }
+                "MCP" => self.mcp.panel_open = true,
+                "Ready" => self.rush.shell.show(ShellSheet::Scripts(None)),
+                "Add" => self.rush.shell.show(ShellSheet::Add),
+                _ => {}
+            }
         }
     }
 
@@ -1041,21 +1058,27 @@ impl Editor {
             ShellSheet::Rename(..) => ("Rename", 0.62),
             ShellSheet::Versions => ("Earlier versions", 0.70),
             ShellSheet::GettingReady => ("Getting Play ready", 0.62),
+            ShellSheet::Check(false) => ("Game check", 0.80),
+            ShellSheet::Check(true) => ("Before you publish", 0.80),
+            ShellSheet::Scripts(_) => ("Ready-made scripts", 0.86),
         };
         let shown = kit::sheet(ctx, kit::Sheet { id: "shell", title, tall }, &mut open, |ui, open| {
             if sheet == ShellSheet::Add {
                 self.rush_add_tabs(ui);
                 ui.add_space(10.0);
             }
-            egui::ScrollArea::vertical().id_salt(("rush_shell_sheet", title.len(), self.rush.shell.add_tab)).auto_shrink([false, false]).scroll_source(egui::scroll_area::ScrollSource::ALL).show(ui, |ui| {
+            let one = if let ShellSheet::Scripts(Some(i)) = &sheet { i + 1 } else { 0 };
+            egui::ScrollArea::vertical().id_salt(("rush_shell_sheet", title.len(), self.rush.shell.add_tab, one)).auto_shrink([false, false]).scroll_source(egui::scroll_area::ScrollSource::ALL).show(ui, |ui| {
                 ui.style_mut().spacing.scroll = egui::style::ScrollStyle::floating();
                 ui.add_space(4.0);
                 match &sheet {
-                    ShellSheet::Add => self.rush_sheet_add(ui, open),
+                    ShellSheet::Add => self.rush_sheet_add(ui, open, &mut next),
                     ShellSheet::More => self.rush_sheet_more(ui, open, &mut next),
                     ShellSheet::Rename(s, e) => self.rush_sheet_rename_open(ui, s, e.as_deref(), open, &mut next),
                     ShellSheet::Versions => self.rush_sheet_versions(ui, open),
                     ShellSheet::GettingReady => self.rush_sheet_getting_ready(ui, open),
+                    ShellSheet::Check(publish) => self.rush_sheet_check(ui, open, *publish),
+                    ShellSheet::Scripts(one) => self.rush_sheet_scripts(ui, *one, open, &mut next),
                 }
                 ui.add_space(crate::android_bridge::safe_insets_for(ui.ctx())[3] + 24.0);
             });
@@ -1113,7 +1136,7 @@ impl Editor {
 
     fn rush_add_tabs(&mut self, ui: &mut Ui) {
         let pro = self.rush.mode == EditorMode::Pro;
-        let names: &[&str] = if pro { &["Shapes", "Gameplay", "Fight", "Scenery", "Objects"] } else { &["Gameplay", "Fight", "Scenery", "Shapes"] };
+        let names: &[&str] = if pro { &["Shapes", "Game", "Fight", "People", "Scenery", "Objects"] } else { &["Gameplay", "Fight", "People", "Scenery", "Shapes"] };
         let w = ui.available_width();
         let sel = self.rush.shell.add_tab.min(names.len() - 1);
         if let Some(i) = kit::segmented(ui, Id::new("rush_add_tab"), names, sel, w, 42.0) {
@@ -1121,15 +1144,16 @@ impl Editor {
         }
     }
 
-    fn rush_sheet_add(&mut self, ui: &mut Ui, open: &mut bool) {
+    fn rush_sheet_add(&mut self, ui: &mut Ui, open: &mut bool, next: &mut Option<ShellSheet>) {
         let ctx = ui.ctx().clone();
         let pro = self.rush.mode == EditorMode::Pro;
         let tab = self.rush.shell.add_tab;
         let kind = match (pro, tab) {
-            (true, 0) | (false, 3) => 0,
+            (true, 0) | (false, 4) => 0,
             (true, 1) | (false, 0) => 1,
-            (true, 3) | (false, 2) => 2,
+            (true, 4) | (false, 3) => 2,
             (true, 2) | (false, 1) => 4,
+            (true, 3) | (false, 2) => 5,
             _ => 3,
         };
         let w = ui.available_width();
@@ -1181,12 +1205,21 @@ impl Editor {
                     self.rush_added(&ctx, name);
                 }
             }
-            1 | 2 | 4 => {
-                let group = [PieceGroup::Gameplay, PieceGroup::Scenery, PieceGroup::Fight][[0, 0, 1, 0, 2][kind]];
+            1 | 2 | 4 | 5 => {
+                let group = match kind {
+                    1 => PieceGroup::Gameplay,
+                    2 => PieceGroup::Scenery,
+                    4 => PieceGroup::Fight,
+                    _ => PieceGroup::People,
+                };
                 let list: Vec<_> = worlds::PIECES.iter().filter(|p| p.group == group).collect();
                 let items: Vec<_> = list.iter().map(|p| (p.id, p.name)).collect();
                 if kind != 2 {
-                    let words = if kind == 1 { "These already work. Drop one in and press Play." } else { "Drop in enemies and a weapon, and you have a fighting game. Tap one, then Behaviors, to change it." };
+                    let words = match kind {
+                        1 => "These already work. Drop one in and press Play.",
+                        4 => "Drop in enemies and a weapon, and you have a fighting game. Tap one, then Behaviors, to change it.",
+                        _ => "Characters talk and give quests, and pets follow whoever adopts them. Tap one, then Behaviors, to change what it says.",
+                    };
                     kit::label(ui, words, t::TYPE_BODY, W::Regular, t::text_dim());
                     ui.add_space(12.0);
                 }
@@ -1198,6 +1231,11 @@ impl Editor {
             }
             _ => {
                 let mut hit = None;
+                kit::group(ui, "", "", |ui| {
+                    if kit::row(ui, Some(("code", t::success())), "Ready-made scripts", "Double jump, rounds, teams, save scores and more", Trail::Chevron, true).clicked() {
+                        *next = Some(ShellSheet::Scripts(None));
+                    }
+                });
                 kit::group(ui, "", "Scripts and lights go inside whatever is selected.", |ui| {
                     for (i, (_, name, icon)) in OBJECTS.iter().enumerate() {
                         if kit::row(ui, Some((icon, t::accent())), name, "", Trail::None, i + 1 == OBJECTS.len()).clicked() {
@@ -1269,6 +1307,16 @@ impl Editor {
             kit::label(ui, self.rush.mode.blurb(), t::TYPE_LABEL, W::Regular, t::text_dim());
             ui.add_space(18.0);
         }
+        if !share_only {
+            ui.add_enabled_ui(!playing, |ui| {
+                kit::group(ui, "", "", |ui| {
+                    if kit::row(ui, Some(("device-mobile", t::success())), "Screens", "Menus, buttons, health bars and counters", Trail::Chevron, true).clicked() {
+                        *open = false;
+                        self.rush_open_screens();
+                    }
+                });
+            });
+        }
         kit::group(ui, "Project", "", |ui| {
             let dirty = self.game.doc.dirty() || self.game.doc.path.is_none();
             ui.add_enabled_ui(!playing, |ui| {
@@ -1289,8 +1337,17 @@ impl Editor {
                 *open = false;
                 self.rush_export_open(&ctx);
             }
+            if kit::row(ui, Some(("checklist", blue)), "Check your game", "Finds broken things before players do", Trail::Chevron, false).clicked() {
+                self.rush_check_now();
+                *next = Some(ShellSheet::Check(false));
+            }
             let signed = self.game.account.signed_in();
             if kit::row(ui, Some(("upload", blue)), "Publish to Roblox", if signed { "" } else { "Needs your Roblox sign-in" }, Trail::None, true).clicked() {
+                // Something broken comes up first. It never stops them.
+                if signed && !playing && self.rush_check_now() {
+                    *next = Some(ShellSheet::Check(true));
+                    return;
+                }
                 *open = false;
                 if signed {
                     self.ui_action(&ctx, "publish");
@@ -1493,6 +1550,9 @@ impl Editor {
 
     /// Android back inside the shell. Returns whether it did something.
     pub fn rush_shell_back(&mut self) -> bool {
+        if !self.rush.shell.settings && self.rush_screens_back() {
+            return true;
+        }
         if self.rush.shell.settings {
             if !self.rush.settings.back() {
                 self.rush.shell.settings = false;
@@ -1527,7 +1587,7 @@ mod tests {
         }
         // Every icon named at a call in the product screens.
         let calls = [r#"icon_button(ui, "#, r#"icon_button(&mut "#, r#"ti::paint("#, "Some((\"", "Some(\"", "kit::empty(ui, \"", "kit::tile("];
-        for src in [include_str!("shell.rs"), include_str!("settings.rs"), include_str!("behaviors_ui.rs"), include_str!("academy.rs"), include_str!("kit.rs"), include_str!("../start_page/rush_home.rs")] {
+        for src in [include_str!("shell.rs"), include_str!("settings.rs"), include_str!("behaviors_ui.rs"), include_str!("academy.rs"), include_str!("kit.rs"), include_str!("screens.rs"), include_str!("../start_page/rush_home.rs")] {
             let src = src.split("#[cfg(test)]").next().unwrap();
             for line in src.lines().filter(|l| calls.iter().any(|c| l.contains(c)) && !l.contains("Some(\"1") && !l.contains("Some(\"0")) {
                 // The first quoted word after the call is the icon.

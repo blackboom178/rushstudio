@@ -18,33 +18,6 @@ if sign and sign:FindFirstChild("Text") then
 	sign.Text.Text = kind .. "\n" .. math.floor(setting("Price", 25)) .. " " .. setting("Stat", "Coins")
 end
 
--- Hands the item over. False: the player has it already.
-local function hand(player, humanoid)
-	local amount = setting("Strength", 35)
-	if WEAPONS[kind] then
-		if not giveWeapon(player, kind, amount, RANGE[kind]) then
-			return false, "You have it already"
-		end
-		if setting("Keep", true) then
-			keepWeapon(player, kind, amount, RANGE[kind])
-		end
-	elseif kind == "Health potion" then
-		if humanoid.Health >= humanoid.MaxHealth then
-			return false, "You are healthy"
-		end
-		humanoid.Health = math.min(humanoid.Health + amount, humanoid.MaxHealth)
-	elseif kind == "Shield" then
-		humanoid.MaxHealth += amount
-		humanoid.Health = humanoid.MaxHealth
-	elseif kind == "Speed shoes" then
-		humanoid.WalkSpeed += amount / 5
-	else
-		humanoid.UseJumpPower = true
-		humanoid.JumpPower += amount
-	end
-	return true
-end
-
 local busy = false
 prompt.Triggered:Connect(function(player)
 	local character = player.Character
@@ -56,7 +29,7 @@ prompt.Triggered:Connect(function(player)
 	local wallet = leaderstat(player, setting("Stat", "Coins"), 0)
 	local ok, why = false, "You need " .. (price - wallet.Value) .. " more"
 	if wallet.Value >= price then
-		ok, why = hand(player, humanoid)
+		ok, why = handOver(player, humanoid, kind, setting("Strength", 35), setting("Keep", true))
 	end
 	busy = true
 	if ok then

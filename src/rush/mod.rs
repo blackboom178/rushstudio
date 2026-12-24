@@ -16,6 +16,7 @@
 pub mod academy;
 pub mod behaviors;
 pub mod behaviors_ui;
+pub mod check;
 pub mod contact;
 pub mod count;
 pub mod kit;
@@ -24,6 +25,8 @@ pub mod mode;
 pub mod motion;
 pub mod onboarding;
 pub mod orientation;
+pub mod screens;
+pub mod script_library;
 pub mod settings;
 pub mod shell;
 pub mod templates;
@@ -51,6 +54,7 @@ pub struct RushState {
     pub home: crate::start_page::HomeState,
     pub settings: settings::SettingsState,
     pub shell: shell::ShellState,
+    pub screens: screens::ScreensState,
     pub library: library::LibraryState,
     /// The project just deleted, while its Undo is on offer.
     pub undo_delete: Option<library::Deleted>,
@@ -74,6 +78,7 @@ impl Default for RushState {
             home: Default::default(),
             settings: Default::default(),
             shell: Default::default(),
+            screens: Default::default(),
             library: Default::default(),
             undo_delete: None,
             count_sheet: false,

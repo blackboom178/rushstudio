@@ -469,11 +469,14 @@ pub fn segmented_at(ui: &mut Ui, id: Id, r: Rect, resp: &Response, labels: &[&st
     let fill = if theme::is_dark() { Color32::from_rgb(76, 81, 92) } else { Color32::WHITE };
     p.add(egui::Shadow { offset: [0, 1], blur: 5, spread: 0, color: Color32::from_black_alpha(if theme::is_dark() { 80 } else { 36 }) }.as_shape(thumb, CornerRadius::same(radius.saturating_sub(2))));
     p.rect_filled(thumb, CornerRadius::same(radius.saturating_sub(2)), fill);
+    // On a narrow phone every word gets a little smaller before one is cut.
+    let widest = labels.iter().map(|l| galley(p, l, t::TYPE_LABEL + 0.5, W::Semibold, Color32::WHITE, 4000.0, 1).size().x).fold(1.0, f32::max);
+    let size = (t::TYPE_LABEL + 0.5) * ((seg - 6.0) / widest).clamp(0.82, 1.0);
     for (i, l) in labels.iter().enumerate() {
         let c = pos2(r.left() + 3.0 + (i as f32 + 0.5) * seg, r.center().y);
         let near = 1.0 - (x - i as f32).abs().clamp(0.0, 1.0);
         let col = if near > 0.5 { t::text() } else { t::text_dim() };
-        text_in(p, c, Align2::CENTER_CENTER, l, t::TYPE_LABEL + 0.5, if near > 0.5 { W::Semibold } else { W::Medium }, col, seg - 6.0);
+        text_in(p, c, Align2::CENTER_CENTER, l, size, if near > 0.5 { W::Semibold } else { W::Medium }, col, seg - 6.0);
     }
     let names = labels.join(", ");
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::RadioGroup, true, names.clone()));

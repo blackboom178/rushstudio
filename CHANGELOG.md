@@ -1,5 +1,36 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.7 (2026-12-24), Rushverse
+
+### Added
+- **Save Progress** (behavior and piece). Coins and other scores, bought
+  upgrades, weapons, quests, pets and the last checkpoint are still there when a
+  player comes back. A save that couldn't be loaded is never written over, and
+  two servers can't overwrite each other. Until a game is published its progress
+  stays on the phone, separately for every game; "Start over in Play" clears it.
+- **Screens** (More, "Screens"): a screen maker for main menus, shops, health
+  bars, coin counters, buttons, text and pictures. Things are dragged and
+  resized on a picture of a phone, a phone held upright, a tablet or a computer,
+  and keep to their edge on every size. Buttons open, close, start the game, buy
+  something, move the player or say something without code; the server decides
+  about prices. The new behavior Open a Screen shows one when a part is touched.
+- **Characters and pets**: Talking Character (answers to pick from, and a quest:
+  collect, defeat, reach a place or talk to someone) and Pet (follows its owner,
+  one at a time, free or for coins). A People tab in the Add sheet has Villager,
+  Quest giver, Dog, Cat, Dragon and Robot pet.
+- **Ready-made scripts** in Pro mode (Add, Objects): 24 scripts to search, read
+  and put in, from a leaderboard to double jump.
+- **Game check** (More, "Check your game", and before publishing): mistakes in
+  scripts with their line, targets that don't exist, no spawn point, loose
+  parts, loops that freeze the game, scripts where they can't run, code loaded
+  from strangers, and heavy games. Each with a way to fix it, some with one tap.
+  It never stops you from publishing.
+
+### Changed
+- A tap on a detail of a ready-made piece now leads to the piece's settings.
+- Weapons, the shop and upgrade pads remember what a player owns, so Save
+  Progress can bring it back.
+
 ## RushStudio 0.11.2-rush.6 (2026-12-24), Rushverse
 
 ### Added

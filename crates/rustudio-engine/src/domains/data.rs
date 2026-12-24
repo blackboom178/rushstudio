@@ -156,6 +156,31 @@ pub fn write_acts(_: &str, _: &str) -> bool {
 /// Universe of the place being played (0 for a local file), set by Play
 /// before its runtimes install this domain.
 pub static PLAY_UNIVERSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Set by Play for a place that was never published but asks for test saves:
+/// its DataStores then live in a file on this device instead of failing.
+pub static TEST_SAVES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The place file being played, so every game keeps its own test saves.
+pub static TEST_SAVES_PLACE: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+#[cfg(not(target_arch = "wasm32"))]
+fn local_datastore_dir() -> std::path::PathBuf {
+    std::env::var_os("RUSTUDIO_LOCAL_DATASTORE_DIR")
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| rustudio_core::paths::state().join("rustudio").join("datastores"))
+}
+fn local_file_name(place: &std::path::Path) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in place.to_string_lossy().as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("local-{h:016x}.json")
+}
+/// Where the test saves of an unpublished place file are kept.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn test_saves_file(place: &std::path::Path) -> std::path::PathBuf {
+    local_datastore_dir().join(local_file_name(place))
+}
 /// A scratch experience of your own where Play may write cloud data:
 /// `RUSTUDIO_SCRATCH_UNIVERSE=<universe id>` (unset or 0: none).
 pub fn scratch_universe() -> u64 {
@@ -175,6 +200,9 @@ pub fn scratch_universe() -> u64 {
 /// `RUSTUDIO_LOCAL_DATASTORE=1` (a test aid) always keeps everything in memory.
 pub fn local_mode_for(universe: u64) -> bool {
     if std::env::var("RUSTUDIO_LOCAL_DATASTORE").as_deref() == Ok("1") {
+        return true;
+    }
+    if universe == 0 && TEST_SAVES.load(std::sync::atomic::Ordering::Relaxed) {
         return true;
     }
     let api_allowed = rustudio_core::experience_security::studio_access_to_apis_allowed_for(universe);
@@ -200,10 +228,7 @@ fn local_datastore_file(lua: &Lua) -> Option<std::path::PathBuf> {
     #[cfg(test)]
     let base_dir = TEST_DATASTORE_DIR.with(|c| c.borrow().clone())?;
     #[cfg(not(test))]
-    let base_dir = std::env::var_os("RUSTUDIO_LOCAL_DATASTORE_DIR")
-        .filter(|v| !v.is_empty())
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| rustudio_core::paths::state().join("rustudio").join("datastores"));
+    let base_dir = local_datastore_dir();
 
     let universe = PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed);
     let (place_id, doc_path) = lua
@@ -219,17 +244,16 @@ fn local_datastore_file(lua: &Lua) -> Option<std::path::PathBuf> {
         })
         .unwrap_or((0, None));
 
+    let place = TEST_SAVES
+        .load(std::sync::atomic::Ordering::Relaxed)
+        .then(|| TEST_SAVES_PLACE.lock().ok().and_then(|p| p.clone()))
+        .flatten();
     let filename = if universe != 0 {
         format!("universe-{universe}.json")
     } else if place_id != 0 {
         format!("place-{place_id}.json")
-    } else if let Some(path) = doc_path {
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for b in path.to_string_lossy().as_bytes() {
-            h ^= u64::from(*b);
-            h = h.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        format!("local-{h:016x}.json")
+    } else if let Some(path) = doc_path.or(place) {
+        local_file_name(&path)
     } else {
         "scratch.json".to_string()
     };

@@ -79,6 +79,23 @@ matter for a public release.
   Roblox. Their settings live in the script's Attributes, which Roblox
   Studio also shows.
 
+## Save Progress, screens, characters and the game check
+
+- **None of it has been tried on Roblox itself**, only in RushStudio's Play,
+  which copies Roblox's DataStores, screens and prompts closely but not exactly.
+- Save Progress works on Roblox once the game is published. Testing it in
+  Roblox Studio also needs Game Settings, Security, "Enable Studio Access to API
+  Services".
+- It keeps scores in `leaderstats` and what the ready-made behaviors give. What
+  your own scripts keep elsewhere is not saved.
+- When a player's save can't be loaded, that player plays without saving until
+  they join again. That is on purpose: their old progress stays safe.
+- Screens are laid out for a phone held sideways and scaled for others. Look at
+  the Upright preview if your game can be held that way.
+- The game check reads a game, it doesn't play it. "Nothing is broken" means
+  that none of the mistakes it knows are there.
+- Pets and talking characters are built from blocks and don't walk around.
+
 ## Engine (inherited from Rustudio)
 
 - Not full Roblox parity. See `docs/ENGINE-GAPS.md` for measured gaps.

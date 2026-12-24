@@ -252,7 +252,7 @@ pub(super) fn workspace(dom: &WeakDom) -> rbx_dom_weak::types::Ref {
         .expect("template has a Workspace")
 }
 
-fn block(name: &str, pos: [f32; 3], size: [f32; 3], color: [u8; 3], material: u32) -> InstanceBuilder {
+pub(super) fn block(name: &str, pos: [f32; 3], size: [f32; 3], color: [u8; 3], material: u32) -> InstanceBuilder {
     doc::new_part(name, 1, Vec3::from(pos), Vec3::from(size), color).with_property("Material", Enum::from_u32(material))
 }
 
