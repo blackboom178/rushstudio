@@ -42,6 +42,24 @@ local words = make("TextLabel", box, {
 	TextYAlignment = Enum.TextYAlignment.Top,
 })
 
+-- The answers: side by side on a phone held sideways, so the box stays low.
+local answers = make("Frame", box, {
+	Name = "Answers", LayoutOrder = 3, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+})
+local flow = make("UIListLayout", answers, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+local function sideBySide(choices)
+	local camera = workspace.CurrentCamera
+	if not camera or camera.ViewportSize.Y > 560 or camera.ViewportSize.X < 560 then
+		return false
+	end
+	for _, choice in choices do
+		if (utf8.len(choice) or #choice) > 72 / #choices then
+			return false
+		end
+	end
+	return true
+end
+
 local character, turn = nil, 0
 local buttons = {}
 
@@ -60,9 +78,12 @@ local function say(from, name, text, choices)
 		button:Destroy()
 	end
 	buttons = {}
+	local row = sideBySide(choices)
+	flow.FillDirection = if row then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
 	for i, choice in choices do
-		local button = make("TextButton", box, {
-			Name = "Choice" .. i, LayoutOrder = 10 + i, Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = if i == 1 then BLUE else LINE,
+		local button = make("TextButton", answers, {
+			Name = "Choice" .. i, LayoutOrder = 10 + i,
+			Size = if row then UDim2.new(1 / #choices, -8 * (#choices - 1) / #choices, 0, 44) else UDim2.new(1, 0, 0, 40), BackgroundColor3 = if i == 1 then BLUE else LINE,
 			BorderSizePixel = 0, AutoButtonColor = true, Font = Enum.Font.GothamMedium, TextSize = 15, TextColor3 = INK, Text = choice, TextWrapped = true,
 		}, 12)
 		button.Activated:Connect(function()
