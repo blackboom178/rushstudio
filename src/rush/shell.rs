@@ -302,7 +302,7 @@ fn piece_jpg(id: &str) -> Option<&'static [u8]> {
             match id { $($f => Some(include_bytes!(concat!("../../assets/rush/pieces/", $f, ".jpg")).as_slice()),)* _ => None }
         };
     }
-    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
+    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "shop" "music" "slimes" "zombies" "robots" "ghosts" "boss" "waves" "sword" "hammer" "blaster" "health" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
 }
 
 fn piece_picture(ctx: &Context, id: &'static str) -> Option<egui::TextureId> {
@@ -1113,7 +1113,7 @@ impl Editor {
 
     fn rush_add_tabs(&mut self, ui: &mut Ui) {
         let pro = self.rush.mode == EditorMode::Pro;
-        let names: &[&str] = if pro { &["Shapes", "Gameplay", "Scenery", "Objects"] } else { &["Gameplay", "Scenery", "Shapes"] };
+        let names: &[&str] = if pro { &["Shapes", "Gameplay", "Fight", "Scenery", "Objects"] } else { &["Gameplay", "Fight", "Scenery", "Shapes"] };
         let w = ui.available_width();
         let sel = self.rush.shell.add_tab.min(names.len() - 1);
         if let Some(i) = kit::segmented(ui, Id::new("rush_add_tab"), names, sel, w, 42.0) {
@@ -1126,9 +1126,10 @@ impl Editor {
         let pro = self.rush.mode == EditorMode::Pro;
         let tab = self.rush.shell.add_tab;
         let kind = match (pro, tab) {
-            (true, 0) | (false, 2) => 0,
+            (true, 0) | (false, 3) => 0,
             (true, 1) | (false, 0) => 1,
-            (true, 2) | (false, 1) => 2,
+            (true, 3) | (false, 2) => 2,
+            (true, 2) | (false, 1) => 4,
             _ => 3,
         };
         let w = ui.available_width();
@@ -1180,12 +1181,13 @@ impl Editor {
                     self.rush_added(&ctx, name);
                 }
             }
-            1 | 2 => {
-                let group = if kind == 1 { PieceGroup::Gameplay } else { PieceGroup::Scenery };
+            1 | 2 | 4 => {
+                let group = [PieceGroup::Gameplay, PieceGroup::Scenery, PieceGroup::Fight][[0, 0, 1, 0, 2][kind]];
                 let list: Vec<_> = worlds::PIECES.iter().filter(|p| p.group == group).collect();
                 let items: Vec<_> = list.iter().map(|p| (p.id, p.name)).collect();
-                if kind == 1 {
-                    kit::label(ui, "These already work. Drop one in and press Play.", t::TYPE_BODY, W::Regular, t::text_dim());
+                if kind != 2 {
+                    let words = if kind == 1 { "These already work. Drop one in and press Play." } else { "Drop in enemies and a weapon, and you have a fighting game. Tap one, then Behaviors, to change it." };
+                    kit::label(ui, words, t::TYPE_BODY, W::Regular, t::text_dim());
                     ui.add_space(12.0);
                 }
                 if let Some(i) = picture_grid(ui, &items) {
@@ -1389,6 +1391,11 @@ impl Editor {
                 self.mobile_ui.open_drawer = None;
                 self.rush.shell.paint = false;
                 self.mobile_ui.hud_hidden = true;
+            }
+            if super::contact::problem_url().is_some() && kit::row(ui, Some(("message-report", t::text_dim())), "Report a problem", "", Trail::Chevron, false).clicked() {
+                *open = false;
+                self.rush.settings.show(super::settings::Cat::Help);
+                self.rush.shell.settings = true;
             }
             if kit::row(ui, Some(("settings", t::text_dim())), "Settings", "", Trail::Chevron, true).clicked() {
                 *open = false;

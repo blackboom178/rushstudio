@@ -907,6 +907,31 @@ pub fn text_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) -> egui::Re
         .inner
 }
 
+/// Room for a few sentences, with the same lit edge as [`text_field`].
+pub fn text_area(ui: &mut Ui, id: &str, hint: &str, s: &mut String, rows: usize, most: usize) -> egui::Response {
+    let w = ui.available_width();
+    let fid = Id::new(id);
+    let edge = motion::fade(ui.ctx(), fid, ui.ctx().memory(|m| m.has_focus(fid)));
+    egui::Frame::new()
+        .fill(t::surface())
+        .stroke(Stroke::new(1.5, if edge > 0.0 { t::accent_ink().gamma_multiply(edge) } else { Color32::TRANSPARENT }))
+        .corner_radius(t::radius(14))
+        .inner_margin(egui::Margin::symmetric(16, 12))
+        .show(ui, |ui| {
+            ui.add(
+                egui::TextEdit::multiline(s)
+                    .id(fid)
+                    .font(font(t::TYPE_BODY + 1.0, W::Regular))
+                    .hint_text(egui::RichText::new(hint).color(t::text_dim()))
+                    .frame(egui::Frame::NONE)
+                    .desired_width(w - 35.0)
+                    .desired_rows(rows)
+                    .char_limit(most),
+            )
+        })
+        .inner
+}
+
 /// What an empty place could hold, and how to fill it.
 pub fn empty(ui: &mut Ui, icon: &str, title: &str, body: &str) {
     let w = ui.available_width();

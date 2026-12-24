@@ -4526,8 +4526,9 @@ function prompt_ui_state.start_fallback()
         local progress = Instance.new("NumberValue")
         progress.Name = "Progress"
         progress.Parent = bar
-        progress.Changed:Connect(function(value)
-            local angle = math.clamp(value * 360, 0, 360)
+        -- (Changed also comes with a property's name, when the ring goes away)
+        progress.Changed:Connect(function()
+            local angle = math.clamp(progress.Value * 360, 0, 360)
             left_half.Visible = progress.Value > 0.5
             left_grad.Rotation = math.clamp(angle, 180, 360)
             right_half.Visible = progress.Value > PROGRESS_FUZZ

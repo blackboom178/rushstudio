@@ -33,11 +33,11 @@ on top of it. See [What RushStudio adds](#what-rushstudio-adds).
 | Design system | RushStudio Dark (default) and Light themes from centralized tokens (spacing, radii, type scale, 48dp touch targets) with contrast tests | `src/rush/tokens.rs`, `crates/rustudio-addons/builtins/rush-*` |
 | Home | New home: create, open, import and continue actions; offline template cards; Easy/Pro switch; Academy and YouTube links | `src/rush/home.rs` |
 | Templates | **Empty Baseplate, Classic Obby, Coin Simulator.** Real places with parts and working scripts, built offline | `src/rush/templates.rs` |
-| Rush Behaviors | 16 no-code gameplay blocks (Damage Block, Checkpoint, Teleporter, Moving / Disappearing Platform, Speed / Jump Boost, Collectible Coin, Rotating Object, Door, Button, Timer, Spawn Point, Score Counter, Win Zone, Upgrade Pad). Each one generates a readable Luau Script with its settings stored as Attributes. RushStudio won't overwrite edited code without asking | `src/rush/behaviors.rs`, `src/rush/behaviors_ui.rs` |
+| Rush Behaviors | 23 no-code gameplay blocks (Enemy, Enemy Waves, Weapon, Health Pack, Shop Item, Music, Sound Effect, Damage Block, Checkpoint, Teleporter, Moving / Disappearing Platform, Speed / Jump Boost, Collectible Coin, Rotating Object, Door, Button, Timer, Spawn Point, Score Counter, Win Zone, Upgrade Pad). Each one generates a readable Luau Script with its settings stored as Attributes. RushStudio won't overwrite edited code without asking | `src/rush/behaviors.rs`, `src/rush/behaviors_ui.rs` |
 | Easy / Pro Mode | Easy hides advanced panels and puts Behaviors up front. Pro shows everything. Switching never touches your project or saved layout | `src/rush/mode.rs` |
 | Onboarding | Four skippable cards, shown once; ends with a one-tap starter game | `src/rush/onboarding.rs` |
 | Rush Academy | 9 lessons. The "first game" lesson ticks its steps from live editor state, and a coach card follows you in the editor | `src/rush/academy.rs` |
-| Privacy & safety | Self-updater off (no upstream feed), raw-cookie sign-in hidden, `REQUEST_INSTALL_PACKAGES` permission removed | `src/update.rs`, `src/account_ui.rs`, `tools/android/AndroidManifest.xml` |
+| Privacy & safety | No self-installer: a newer version is only announced, and problem reports send only the text on the screen, raw-cookie sign-in hidden, `REQUEST_INSTALL_PACKAGES` permission removed | `src/update.rs`, `src/account_ui.rs`, `tools/android/AndroidManifest.xml` |
 
 Everything upstream Rustudio does still works: Explorer, Properties, the
 script editor with autocomplete, terrain, animation, plugins, the AI

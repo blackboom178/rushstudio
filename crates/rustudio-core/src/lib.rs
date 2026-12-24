@@ -30,6 +30,7 @@ pub mod sim_clock;
 pub mod heap;
 pub mod load_trace;
 pub mod log;
+pub mod stand_in_sounds;
 pub mod studio_content;
 pub mod studio_vfs;
 pub mod paths;

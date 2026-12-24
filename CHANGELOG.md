@@ -1,5 +1,37 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.5 (2026-12-24), Rushverse
+
+### Added
+- **Fighting games without code.** Seven behaviors: Enemy (slime, zombie, robot,
+  ghost), Enemy Waves (with a boss at the end), Weapon (sword, hammer, blaster),
+  Health Pack, Shop Item, Music and Sound Effect. Twelve ready-made pieces use
+  them: Slimes, Zombies, Robots, Ghosts, Boss, Enemy waves, Sword, Hammer,
+  Blaster, Health pack, Shop and Music, in a new Fight tab of the Add sheet.
+  The scripts are readable Luau; health, damage and prices are decided on the
+  server, so a player can't cheat them.
+- **Sound.** Coins, checkpoints, pads, doors, buttons, hits, weapons, purchases
+  and wins make a sound, and the template games have music (on the start pad).
+  The scripts name sounds Roblox has itself, so they need no upload. In the app,
+  our own recordings play until Roblox's are there
+  (`crates/rustudio-core/src/stand_in_sounds.rs`, `tools/rush/make_sounds.py`).
+- **Updates and problems** (Settings): a daily look for a newer version, which
+  opens a web page and never installs anything, and "Report a problem", which
+  sends only the text on the screen. Both talk to one small service
+  (`tools/rush/service`) that keeps the text and the time of a report and
+  nothing about who sent it. An empty address in
+  `crates/rustudio-core/src/branding.rs` takes a button out of the app.
+- A Contributors section in About.
+
+### Changed
+- Android builds can be signed with the permanent key
+  (`ANDROID_RELEASE_KEYS`, see BUILD_ANDROID.md). The key carries the old test
+  key's signed word that it follows it, so it installs over earlier builds and
+  keeps their projects.
+
+### Fixed
+- The ring of a "hold to use" prompt raised a script error when it went away.
+
 ## RushStudio 0.11.2-rush.4 (2026-12-23), Rushverse
 
 ### Added

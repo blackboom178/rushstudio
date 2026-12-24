@@ -31,7 +31,7 @@ desktop (software GPU). **Nothing has been run on a physical phone yet.**
 | 12 | Sensitivity settings | Upstream ✓ | Camera sensitivity in settings |
 | 13 | Easy Mode / Pro Mode | New ✓ | Two different editors over the same project; switching never changes the project (tested) |
 | 13 | Easy plain-language property actions | New ✓ | Stay in place / Solid / See-through in the Behaviors panel |
-| 14 | Rush Behaviors (all 16 listed) | New ✓ | All 16 compile with the real Luau compiler and were run in Play (TEST_REPORT.md) |
+| 14 | Rush Behaviors (the 16 listed, and 7 for fighting games and sound) | New ✓ | All 23 compile with the real Luau compiler and were run in Play (TEST_REPORT.md) |
 | 14 | Generated code visible and editable in Pro; no silent overwrite | New ✓ | Source hash and confirm-to-replace |
 | 15 | Explorer (touch) | Upstream ✓ | Search, multi-select, drag reparent, context menus |
 | 16 | Property inspector | Upstream ✓ | Upstream Properties panel with typed editors and undo |

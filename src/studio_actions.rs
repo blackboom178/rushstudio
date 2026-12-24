@@ -2095,6 +2095,18 @@ impl Editor {
                                 ui.label(RichText::new("Tabler Icons (MIT License)").small().color(theme::text()));
                                 ui.end_row();
 
+                                ui.label(RichText::new("Contributors").small().strong().color(theme::text_dim()));
+                                ui.vertical(|ui| {
+                                    for c in rustudio_core::branding::CONTRIBUTORS {
+                                        ui.label(RichText::new(c).small().color(theme::text()));
+                                    }
+                                });
+                                ui.end_row();
+
+                                ui.label(RichText::new("Sounds").small().strong().color(theme::text_dim()));
+                                ui.label(RichText::new("Played on FluidR3 GM by Frank Wen (MIT License)").small().color(theme::text()));
+                                ui.end_row();
+
                                 ui.label(RichText::new("Runtime").small().strong().color(theme::text_dim()));
                                 ui.label(RichText::new("Luau, wgpu, egui, rbx-dom").small().color(theme::text()));
                                 ui.end_row();

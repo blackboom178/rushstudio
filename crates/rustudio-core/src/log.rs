@@ -455,7 +455,15 @@ pub fn record_boot(version: &str, git_sha: Option<&str>, os: &str, arch: &str) {
     }
 }
 
+static GPU_NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// "Mali-G57 (Vulkan)": what draws, for a problem report the person reads first.
+pub fn gpu_name() -> String {
+    GPU_NAME.get().cloned().unwrap_or_else(|| "Unknown".into())
+}
+
 pub fn set_gpu_info(name: &str, backend: &str, driver: &str, driver_info: &str) {
+    let _ = GPU_NAME.set(format!("{name} ({backend})"));
     if let Ok(mut g) = ring().lock() {
         g.set_gpu(name, backend, driver, driver_info);
     }

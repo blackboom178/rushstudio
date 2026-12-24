@@ -51,6 +51,16 @@ pub const UPDATE_FEED: Option<&str> = None;
 /// Android beta manifest for in-app APK updates (same rule as [`UPDATE_FEED`]).
 pub const ANDROID_UPDATE_FEED: Option<&str> = None;
 
+/// Where RushStudio looks, once a day, for a newer version: an https address
+/// that answers `{"version": "0.12", "build": 30, "page": "https://…", "notes": "…"}`
+/// with `page` on the same site, or `null` while there is no download. The app
+/// only tells people and opens the page; it never installs anything. `None` =
+/// no update button anywhere. The service is `tools/rush/service`.
+pub const NEW_VERSION_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/version");
+/// Where "Report a problem" sends its text: an https address that takes a POST
+/// of `{"content": "…"}`. `None` = no such button anywhere.
+pub const PROBLEM_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/problem");
+
 /// Whether the UI offers pasting a raw `.ROBLOSECURITY` cookie. RushStudio
 /// keeps this off: it never asks users for their session cookie. Sign-in uses
 /// Roblox's own Quick Login (the user approves a code on roblox.com). See
@@ -65,6 +75,9 @@ It is not made, endorsed or supported by Roblox Corporation. \
 /// Required upstream attribution line (GPL-3.0 §5: prominent modification notice).
 pub const ATTRIBUTION: &str = "Based on Rustudio by the Rustudio contributors (GPL-3.0). \
 Modified by Rushverse.";
+
+/// The Contributors section of About, word for word as asked for.
+pub const CONTRIBUTORS: [&str; 1] = ["Alexander — Original Developer of Rustudio"];
 
 /// The window / task-switcher title for a document name.
 pub fn window_title(doc_name: Option<&str>) -> String {

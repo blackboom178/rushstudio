@@ -12,6 +12,11 @@ local stock = Instance.new("Folder")
 stock.Name = "TycoonStock"
 stock.Parent = ServerStorage
 
+local function setting(name, default)
+	local v = script:GetAttribute(name)
+	return if v == nil then default else v
+end
+--@sounds
 local function playerFrom(hit)
 	local model = hit:FindFirstAncestorOfClass("Model")
 	return model and Players:GetPlayerFromCharacter(model)
@@ -133,6 +138,7 @@ local function runPlot(plot)
 				return
 			end
 			cash.Value -= cost
+			playSound("Buy", pad)
 			bought[pad.Name] = true
 			local item = locked[pad:GetAttribute("Unlocks")]
 			if item then
@@ -148,6 +154,7 @@ local function runPlot(plot)
 		local player = playerFrom(hit)
 		if player and player == owner and bank > 0 then
 			player.leaderstats.Cash.Value += bank
+			playSound("Coin", pay)
 			bank = 0
 			setLabel(pay, "COLLECT\n$0")
 		end
@@ -157,6 +164,7 @@ local function runPlot(plot)
 		local player = playerFrom(hit)
 		if player and not owner and not player:GetAttribute("Plot") then
 			owner = player
+			playSound("Win", claim)
 			player:SetAttribute("Plot", plot.Name)
 			setLabel(claim, player.DisplayName .. "'s tycoon")
 			refreshPads()

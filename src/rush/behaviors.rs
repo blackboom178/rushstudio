@@ -21,7 +21,7 @@ use rbx_dom_weak::types::{Attributes, Variant};
 use rbx_dom_weak::InstanceBuilder;
 
 /// Bump when any template's code changes; older scripts are then offered a regenerate.
-pub const TEMPLATE_VERSION: i32 = 1;
+pub const TEMPLATE_VERSION: i32 = 2;
 
 pub const ATTR_KIND: &str = "RushBehavior";
 pub const ATTR_VERSION: &str = "RushBehaviorVersion";
@@ -84,23 +84,34 @@ pub type Values = BTreeMap<&'static str, Value>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
+    Combat,
     Hazards,
     Movement,
     Progress,
     Interaction,
     Economy,
+    Sound,
 }
 
 impl Category {
-    pub const ALL: [Category; 5] =
-        [Category::Hazards, Category::Movement, Category::Progress, Category::Interaction, Category::Economy];
+    pub const ALL: [Category; 7] = [
+        Category::Combat,
+        Category::Economy,
+        Category::Hazards,
+        Category::Movement,
+        Category::Progress,
+        Category::Interaction,
+        Category::Sound,
+    ];
     pub fn label(self) -> &'static str {
         match self {
+            Category::Combat => "Enemies and weapons",
+            Category::Sound => "Sound",
             Category::Hazards => "Hazards",
             Category::Movement => "Movement",
             Category::Progress => "Progress",
             Category::Interaction => "Interaction",
-            Category::Economy => "Economy",
+            Category::Economy => "Coins and shop",
         }
     }
 }
@@ -122,6 +133,8 @@ pub struct Behavior {
     pub category: Category,
     pub params: &'static [ParamSpec],
     pub part_tweaks: &'static [PartTweak],
+    /// Helpers only some behaviors need, put before the body.
+    lib: &'static [&'static str],
     body: &'static str,
 }
 
@@ -152,11 +165,12 @@ impl Behavior {
              \tend\n\
              \treturn v\n\
              end\n\
-             {prelude}\n\
+             {prelude}{lib}\n\
              {body}",
             name = self.name,
             summary = self.summary,
             prelude = PRELUDE,
+            lib = self.lib.concat(),
             body = self.body.trim_start(),
         )
     }
@@ -326,6 +340,17 @@ const fn choice(key: &'static str, label: &'static str, help: &'static str, opts
     ParamSpec { key, label, help, kind: ParamKind::Choice(opts), default: DefaultValue::Text(d) }
 }
 
+const SOUND_ON: ParamSpec = flag("Sound", "Play a sound", "These sounds are part of Roblox, so they play after you publish too.", true);
+pub(super) const SOUND: &str = include_str!("luau/lib_sound.luau");
+const ENEMY: &str = include_str!("luau/lib_enemy.luau");
+const WEAPON: &str = include_str!("luau/lib_weapon.luau");
+
+pub const ENEMIES: &[&str] = &["Slime", "Zombie", "Robot", "Ghost"];
+pub const WEAPONS: &[&str] = &["Sword", "Hammer", "Blaster"];
+pub const SHOP_ITEMS: &[&str] = &["Sword", "Hammer", "Blaster", "Health potion", "Shield", "Speed shoes", "Jump boots"];
+pub const TRACKS: &[&str] = &["Happy", "Upbeat", "Adventure", "Battle", "Relaxed", "Spooky"];
+pub const EFFECTS: &[&str] = &["Coin", "Win", "Hurt", "Jump", "Boost", "Checkpoint", "Click", "Buy", "Swing", "Smash", "Shoot", "Squish", "Heal"];
+
 const AXES: &[&str] = &["X", "Y", "Z"];
 
 static ALL: &[Behavior] = &[
@@ -339,8 +364,10 @@ static ALL: &[Behavior] = &[
             num("Damage", "Damage", "Health removed per touch.", 25.0, 1.0, 100.0, 1.0, "hp"),
             flag("InstantKill", "Instant elimination", "Knock the player out at once.", false),
             num("Cooldown", "Cooldown", "Seconds before the same player is hurt again.", 0.5, 0.0, 10.0, 0.1, "s"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local recent = {}
 
@@ -355,6 +382,7 @@ part.Touched:Connect(function(hit)
 		return
 	end
 	recent[key] = now
+	playSound("Hurt", hit)
 	if setting("InstantKill", false) then
 		humanoid.Health = 0
 	else
@@ -369,8 +397,9 @@ end)
         summary: "Saves progress: players respawn here after touching it.",
         icon: "flag",
         category: Category::Progress,
-        params: &[num("Stage", "Stage number", "Higher stages win: a player never goes back to an earlier one.", 1.0, 1.0, 999.0, 1.0, "")],
+        params: &[num("Stage", "Stage number", "Higher stages win: a player never goes back to an earlier one.", 1.0, 1.0, 999.0, 1.0, ""), SOUND_ON],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local function stage()
 	return math.floor(setting("Stage", 1))
@@ -385,6 +414,7 @@ part.Touched:Connect(function(hit)
 	if stage() > current then
 		player:SetAttribute("RushCheckpoint", stage())
 		leaderstat(player, "Stage", 0).Value = stage()
+		playSound("Checkpoint")
 	end
 end)
 
@@ -420,8 +450,10 @@ end
         params: &[
             text("Target", "Destination part name", "The name of a part in Workspace to arrive on.", "TeleportTarget"),
             num("Cooldown", "Cooldown", "Seconds before the same player can teleport again.", 1.0, 0.0, 10.0, 0.1, "s"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local recent = {}
 
@@ -444,6 +476,7 @@ part.Touched:Connect(function(hit)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root then
 		root.CFrame = target.CFrame + Vector3.new(0, target.Size.Y / 2 + 3, 0)
+		playSound("Boost", target)
 	end
 end)
 "#,
@@ -462,6 +495,7 @@ end)
             flag("PingPong", "Go back and forth", "Off: jump back to the start and repeat.", true),
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
         body: r#"
 local RunService = game:GetService("RunService")
 
@@ -502,6 +536,7 @@ end
             num("HiddenTime", "Time hidden", "Before it reappears.", 3.0, 0.5, 30.0, 0.5, "s"),
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
         body: r#"
 local busy = false
 local original = part.Transparency
@@ -534,8 +569,10 @@ end)
         params: &[
             num("WalkSpeed", "Walk speed", "Normal is 16.", 32.0, 1.0, 200.0, 1.0, ""),
             num("Duration", "Duration", "0 = keep until respawn.", 5.0, 0.0, 120.0, 1.0, "s"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local active = {}
 
@@ -547,6 +584,7 @@ part.Touched:Connect(function(hit)
 	active[humanoid] = true
 	local before = humanoid.WalkSpeed
 	humanoid.WalkSpeed = setting("WalkSpeed", 32)
+	playSound("Boost")
 	local duration = setting("Duration", 5)
 	if duration > 0 then
 		task.wait(duration)
@@ -567,8 +605,10 @@ end)
         params: &[
             num("JumpPower", "Jump power", "Normal is 50.", 100.0, 1.0, 400.0, 1.0, ""),
             num("Duration", "Duration", "0 = keep until respawn.", 5.0, 0.0, 120.0, 1.0, "s"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local active = {}
 
@@ -582,6 +622,7 @@ part.Touched:Connect(function(hit)
 	local before = humanoid.JumpPower
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = setting("JumpPower", 100)
+	playSound("Jump")
 	local duration = setting("Duration", 5)
 	if duration > 0 then
 		task.wait(duration)
@@ -605,8 +646,10 @@ end)
             num("Value", "Value", "Points per pickup.", 1.0, 1.0, 100000.0, 1.0, ""),
             num("RespawnTime", "Respawn time", "0 = collected once only.", 10.0, 0.0, 600.0, 1.0, "s"),
             flag("Spin", "Spin", "Slowly rotate so it stands out.", true),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true), PartTweak::CanCollide(false)],
+        lib: &[SOUND],
         body: r#"
 local collected = false
 local original = part.Transparency
@@ -623,6 +666,7 @@ part.Touched:Connect(function(hit)
 	local multiplier = player:GetAttribute("RushMultiplier") or 1
 	local stat = leaderstat(player, setting("Stat", "Coins"), 0)
 	stat.Value += math.floor(setting("Value", 1) * multiplier)
+	playSound("Coin", player.Character and player.Character:FindFirstChild("HumanoidRootPart"))
 	part.Transparency = 1
 	local respawn = setting("RespawnTime", 10)
 	if respawn <= 0 then
@@ -655,6 +699,7 @@ end)
             num("Speed", "Speed", "Degrees per second (negative spins the other way).", 90.0, -720.0, 720.0, 5.0, "°/s"),
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
         body: r#"
 local RunService = game:GetService("RunService")
 
@@ -682,8 +727,10 @@ end
             num("OpenTime", "Stay open for", "Seconds before it closes again.", 3.0, 0.5, 60.0, 0.5, "s"),
             num("Cost", "Cost", "Coins needed to open (0 = free). Paid every time.", 0.0, 0.0, 100000.0, 1.0, ""),
             text("Stat", "Paid with", "Leaderboard stat used for the cost.", "Coins"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local open = false
 local original = part.Transparency
@@ -705,6 +752,7 @@ part.Touched:Connect(function(hit)
 		stat.Value -= cost
 	end
 	open = true
+	playSound("Click")
 	part.CanCollide = false
 	part.Transparency = 0.7
 	task.wait(setting("OpenTime", 3))
@@ -724,8 +772,10 @@ end)
             text("Target", "Part to control", "Name of a part in Workspace.", "ButtonTarget"),
             choice("Effect", "Effect", "What pressing does to the target.", &["Hide", "Show"], "Hide"),
             num("ResetTime", "Reset after", "Seconds before the target goes back (0 = stays).", 5.0, 0.0, 120.0, 1.0, "s"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local pressed = false
 local clicker = Instance.new("ClickDetector")
@@ -746,6 +796,7 @@ local function press()
 		return
 	end
 	pressed = true
+	playSound("Click")
 	local show = setting("Effect", "Hide") == "Show"
 	apply(target, show)
 	local reset = setting("ResetTime", 5)
@@ -772,6 +823,7 @@ end)
         category: Category::Progress,
         params: &[flag("RestartOnTouch", "Restart when touched again", "Off: only the first touch counts.", true)],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
         body: r#"
 part.Touched:Connect(function(hit)
 	local player = playerFromHit(hit)
@@ -793,6 +845,7 @@ end)
         category: Category::Progress,
         params: &[],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
         body: r#"
 local function onCharacter(player, character)
 	if (player:GetAttribute("RushCheckpoint") or 0) > 0 then
@@ -832,6 +885,7 @@ end
             num("PerSecond", "Points per second", "0 = never grows by itself.", 0.0, 0.0, 10000.0, 1.0, ""),
         ],
         part_tweaks: &[],
+        lib: &[],
         body: r#"
 local function add(player)
 	leaderstat(player, setting("Stat", "Score"), setting("StartValue", 0))
@@ -864,8 +918,10 @@ end
             text("Stat", "Wins stat", "Leaderboard value that counts wins.", "Wins"),
             flag("SendToStart", "Send back to start", "Respawn the player after winning.", true),
             flag("ResetCheckpoint", "Reset checkpoints", "Start the course from stage 1 again.", true),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local recent = {}
 
@@ -876,6 +932,7 @@ part.Touched:Connect(function(hit)
 	end
 	recent[player] = true
 	leaderstat(player, setting("Stat", "Wins"), 0).Value += 1
+	playSound("Win")
 	local started = player:GetAttribute("RushTimerStart")
 	if started then
 		local seconds = os.clock() - started
@@ -907,8 +964,10 @@ end)
             num("Cost", "Cost", "Price per upgrade.", 10.0, 0.0, 1_000_000.0, 1.0, ""),
             num("Amount", "Amount", "How much each upgrade adds.", 1.0, 0.1, 1000.0, 0.1, ""),
             text("Stat", "Paid with", "Leaderboard stat used to pay.", "Coins"),
+            SOUND_ON,
         ],
         part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
         body: r#"
 local recent = {}
 
@@ -922,6 +981,7 @@ part.Touched:Connect(function(hit)
 	local cost = setting("Cost", 10)
 	if wallet.Value >= cost then
 		wallet.Value -= cost
+		playSound("Buy")
 		local kind = setting("Upgrade", "Multiplier")
 		local amount = setting("Amount", 1)
 		if kind == "WalkSpeed" then
@@ -939,6 +999,137 @@ part.Touched:Connect(function(hit)
 end)
 "#,
     },
+    Behavior {
+        id: "enemy",
+        name: "Enemy",
+        summary: "Enemies live around this part. They chase players and hit them.",
+        icon: "ghost-2",
+        category: Category::Combat,
+        params: &[
+            choice("Kind", "What it is", "", ENEMIES, "Slime"),
+            num("Count", "How many", "", 2.0, 1.0, 8.0, 1.0, ""),
+            num("Health", "Health", "A sword takes 25 per hit.", 60.0, 5.0, 5000.0, 5.0, "hp"),
+            num("Damage", "Damage", "Health a player loses per hit. Players have 100.", 10.0, 0.0, 100.0, 1.0, "hp"),
+            num("Speed", "Speed", "Players walk at 16.", 11.0, 2.0, 40.0, 1.0, ""),
+            num("Size", "Size", "2 or more makes a boss.", 1.0, 0.5, 4.0, 0.1, "x"),
+            num("Sight", "Sees players from", "It rests until someone is this close.", 45.0, 10.0, 300.0, 5.0, "studs"),
+            num("Area", "Spread out over", "How far from the part they appear.", 12.0, 0.0, 100.0, 1.0, "studs"),
+            num("RespawnTime", "Comes back after", "0 = defeated for good.", 8.0, 0.0, 300.0, 1.0, "s"),
+            num("Reward", "Reward", "Coins for whoever defeats it.", 5.0, 0.0, 100000.0, 1.0, ""),
+            text("Stat", "Paid in", "Leaderboard value for the reward.", "Coins"),
+            text("CountStat", "Counted in", "Leaderboard value that counts defeated enemies. Empty for none.", "Defeated"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, ENEMY],
+        body: include_str!("luau/enemy.luau"),
+    },
+    Behavior {
+        id: "enemy_waves",
+        name: "Enemy Waves",
+        summary: "Step on it to start a fight: waves of enemies, a boss at the end, then a win.",
+        icon: "swords",
+        category: Category::Combat,
+        params: &[
+            choice("Kind", "What comes", "", ENEMIES, "Zombie"),
+            num("Waves", "Waves", "", 3.0, 1.0, 20.0, 1.0, ""),
+            num("PerWave", "Enemies in the first wave", "One more joins in every wave.", 3.0, 1.0, 8.0, 1.0, ""),
+            flag("Boss", "Boss in the last wave", "Twice the size, five times the health.", true),
+            num("Health", "Health", "A sword takes 25 per hit.", 50.0, 5.0, 5000.0, 5.0, "hp"),
+            num("Damage", "Damage", "Health a player loses per hit. Players have 100.", 10.0, 0.0, 100.0, 1.0, "hp"),
+            num("Speed", "Speed", "Players walk at 16.", 11.0, 2.0, 40.0, 1.0, ""),
+            num("Area", "Spread out over", "How far from the part they appear.", 24.0, 5.0, 100.0, 1.0, "studs"),
+            num("Rest", "Break before a wave", "", 3.0, 0.0, 60.0, 1.0, "s"),
+            num("Reward", "Reward", "Coins for each enemy.", 5.0, 0.0, 100000.0, 1.0, ""),
+            text("Stat", "Paid in", "Leaderboard value for the reward.", "Coins"),
+            text("CountStat", "Counted in", "Leaderboard value that counts defeated enemies. Empty for none.", "Defeated"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, ENEMY],
+        body: include_str!("luau/waves.luau"),
+    },
+    Behavior {
+        id: "weapon",
+        name: "Weapon",
+        summary: "Touch it to pick up a sword, hammer or blaster. Tap the screen to use it.",
+        icon: "sword",
+        category: Category::Combat,
+        params: &[
+            choice("Weapon", "Weapon", "The sword is quick, the hammer hits everyone around you, the blaster aims by itself.", WEAPONS, "Sword"),
+            num("Damage", "Damage", "Health taken per hit.", 25.0, 1.0, 1000.0, 1.0, "hp"),
+            flag("Keep", "Keep it after losing", "Players still have it when they come back.", true),
+            flag("HitPlayers", "Players can hit each other", "Off: it only works on enemies.", false),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, WEAPON],
+        body: include_str!("luau/weapon.luau"),
+    },
+    Behavior {
+        id: "health_pack",
+        name: "Health Pack",
+        summary: "Heals the player who touches it, then comes back.",
+        icon: "heart-plus",
+        category: Category::Combat,
+        params: &[
+            num("Heal", "Heals", "Players have 100.", 40.0, 1.0, 1000.0, 1.0, "hp"),
+            num("RespawnTime", "Comes back after", "", 15.0, 1.0, 300.0, 1.0, "s"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true), PartTweak::CanCollide(false)],
+        lib: &[SOUND],
+        body: include_str!("luau/health_pack.luau"),
+    },
+    Behavior {
+        id: "shop_item",
+        name: "Shop Item",
+        summary: "Players buy something here with their coins.",
+        icon: "building-store",
+        category: Category::Economy,
+        params: &[
+            choice("Item", "For sale", "", SHOP_ITEMS, "Sword"),
+            num("Price", "Price", "0 = free.", 25.0, 0.0, 1_000_000.0, 1.0, ""),
+            text("Stat", "Paid with", "Leaderboard stat used to pay.", "Coins"),
+            num("Strength", "Strength", "Damage of a weapon, health from a potion or shield, or how much faster or higher.", 35.0, 1.0, 1000.0, 1.0, ""),
+            flag("Keep", "Keep weapons after losing", "Players still have them when they come back.", true),
+            flag("HitPlayers", "Players can hit each other", "Off: weapons only work on enemies.", false),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, WEAPON],
+        body: include_str!("luau/shop_item.luau"),
+    },
+    Behavior {
+        id: "music",
+        name: "Music",
+        summary: "Plays music for everyone in the game.",
+        icon: "music",
+        category: Category::Sound,
+        params: &[
+            choice("Track", "Track", "From Roblox's free music library. If you're not signed in, this app plays a tune in the same style instead.", TRACKS, "Happy"),
+            num("Volume", "Volume", "", 40.0, 0.0, 100.0, 5.0, "%"),
+            text("OwnId", "Your own music", "The number of a sound you uploaded to Roblox. Leave empty to use the track above.", ""),
+        ],
+        part_tweaks: &[],
+        lib: &[],
+        body: include_str!("luau/music.luau"),
+    },
+    Behavior {
+        id: "sound_effect",
+        name: "Sound Effect",
+        summary: "Plays a sound when a player touches it.",
+        icon: "volume",
+        category: Category::Sound,
+        params: &[
+            choice("Effect", "Sound", "", EFFECTS, "Coin"),
+            num("Cooldown", "Not again for", "", 1.0, 0.1, 60.0, 0.1, "s"),
+            text("OwnId", "Your own sound", "The number of a sound you uploaded to Roblox. Leave empty to use the sound above.", ""),
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
+        body: include_str!("luau/sound_effect.luau"),
+    },
 ];
 
 #[cfg(test)]
@@ -946,12 +1137,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn library_has_the_sixteen_spec_behaviors_with_unique_ids() {
-        assert_eq!(ALL.len(), 16);
+    fn behaviors_have_unique_ids() {
+        assert_eq!(ALL.len(), 23);
         let mut ids: Vec<_> = ALL.iter().map(|b| b.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 16);
+        assert_eq!(ids.len(), 23);
         for b in ALL {
             assert!(by_id(b.id).is_some());
             assert!(b.script_name().starts_with("Rush_"));

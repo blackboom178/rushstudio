@@ -54,25 +54,35 @@ impl Editor {
                 return Some(parent);
             }
         }
-        None
+        // A ready-made piece: straight to its one part with a job.
+        let mut jobs = self.rush_parts_inside().into_iter().filter(|p| p.2.is_some());
+        match (jobs.next(), jobs.next()) {
+            (Some(p), None) => Some(p.0),
+            _ => None,
+        }
     }
 
-    /// The parts of the selected group, nearest the top first.
-    fn rush_parts_inside(&self) -> Vec<(Ref, String)> {
+    /// The parts of the selected group and what each does: those with a job
+    /// first, then nearest the top.
+    fn rush_parts_inside(&self) -> Vec<(Ref, String, Option<&'static Behavior>)> {
         let doc = &self.game.doc;
         let [top] = doc.selection[..] else { return Vec::new() };
         let mut out = Vec::new();
         let mut queue = std::collections::VecDeque::from([top]);
         while let Some(r) = queue.pop_front() {
             let Some(inst) = doc.dom.get_by_ref(r) else { continue };
-            if rustudio_core::doc::is_a(&inst.class, "BasePart") {
-                out.push((r, inst.name.clone()));
-                if out.len() == 24 {
+            let part = rustudio_core::doc::is_a(&inst.class, "BasePart");
+            if part {
+                out.push((r, inst.name.clone(), self.rush_attached(r).first().map(|a| a.1)));
+                if out.len() == 60 {
                     break;
                 }
             }
-            queue.extend(inst.children().iter().copied());
+            // A figure standing on a part is only for show.
+            queue.extend(inst.children().iter().copied().filter(|&c| !part || doc.class_of(c).as_deref() != Some("Model")));
         }
+        out.sort_by_key(|p| p.2.is_none());
+        out.truncate(24);
         out
     }
 
@@ -126,8 +136,9 @@ impl Editor {
                 if !inside.is_empty() {
                     let n = inside.len();
                     kit::group(ui, "Which part?", "You picked a group. A behavior goes on one part of it.", |ui| {
-                        for (i, (r, name)) in inside.into_iter().enumerate() {
-                            if kit::row(ui, Some(("cube", t::accent())), &name, "", kit::Trail::Chevron, i + 1 == n).clicked() {
+                        for (i, (r, name, job)) in inside.into_iter().enumerate() {
+                            let (icon, sub) = job.map_or((("cube", t::accent()), ""), |b| ((b.icon, category_color(b.category)), b.name));
+                            if kit::row(ui, Some(icon), &name, sub, kit::Trail::Chevron, i + 1 == n).clicked() {
                                 cmds.push(Cmd::Select(r));
                             }
                         }
@@ -363,6 +374,8 @@ impl Editor {
 /// Category accent, used for icon tiles only.
 fn category_color(c: Category) -> egui::Color32 {
     match c {
+        Category::Combat => egui::Color32::from_rgb(214, 64, 92),
+        Category::Sound => egui::Color32::from_rgb(236, 92, 160),
         Category::Hazards => t::danger(),
         Category::Movement => egui::Color32::from_rgb(38, 160, 220),
         Category::Progress => t::success(),

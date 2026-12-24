@@ -24,3 +24,8 @@ checks/**/waxley-data/
 
 /compress.sh
 /apply-patch.sh
+
+# Signing keys never belong in here
+*.keystore
+*.jks
+*.lineage

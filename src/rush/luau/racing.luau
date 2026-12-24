@@ -9,6 +9,7 @@ local function setting(name, default)
 	local v = script:GetAttribute(name)
 	return if v == nil then default else v
 end
+--@sounds
 
 local track = workspace:WaitForChild("Track")
 local gates = {}
@@ -51,7 +52,7 @@ local function announce(player, text)
 	player:SetAttribute("RaceMessageAt", os.clock())
 end
 
-local function pass(player, order)
+local function pass(player, order, gate)
 	local run = runs[player]
 	if not run or order ~= run.next then
 		return
@@ -64,6 +65,7 @@ local function pass(player, order)
 				stat(player, "Best", "StringValue").Value = string.format("%.2f s", seconds)
 			end
 			announce(player, string.format("Finished in %.2f s", seconds))
+			playSound("Win", gate)
 			run.lap = 0
 		end
 		if run.lap == 0 then
@@ -73,6 +75,7 @@ local function pass(player, order)
 		stat(player, "Lap").Value = run.lap
 		announce(player, "Lap " .. run.lap .. " of " .. setting("Laps", 3))
 	end
+	playSound("Checkpoint", gate)
 	run.next = order % #gates + 1
 end
 
@@ -83,7 +86,7 @@ for order, gate in gates do
 		local character = if seat and seat.Occupant then seat.Occupant.Parent else kart
 		local player = character and Players:GetPlayerFromCharacter(character)
 		if player then
-			pass(player, order)
+			pass(player, order, gate)
 		end
 	end)
 end

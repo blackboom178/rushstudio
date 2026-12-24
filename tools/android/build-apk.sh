@@ -243,33 +243,51 @@ fi
 ALIGNED_APK="$STAGE/aligned.apk"
 "$BUILD_TOOLS/zipalign" -f -p 4 "$STAGE/unaligned.apk" "$ALIGNED_APK"
 
-KEYSTORE="${ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
-KS_PASS="${ANDROID_KEYSTORE_PASS:-android}"
-KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
-KEY_PASS="${ANDROID_KEY_PASS:-android}"
-
-if [ ! -f "$KEYSTORE" ]; then
-    mkdir -p "$(dirname "$KEYSTORE")"
-    echo "==> Generating debug keystore at $KEYSTORE"
-    keytool -genkeypair -v \
-        -keystore "$KEYSTORE" \
-        -storepass "$KS_PASS" \
-        -alias "$KEY_ALIAS" \
-        -keypass "$KEY_PASS" \
-        -keyalg RSA \
-        -keysize 2048 \
-        -validity 10000 \
-        -dname "CN=RushStudio Debug,O=Rushverse,C=IN" >/dev/null 2>&1
-fi
-
 FINAL_APK="$OUT/rushstudio-${VERSION}-${OUT_SUFFIX}.apk"
-"$BUILD_TOOLS/apksigner" sign \
-    --ks "$KEYSTORE" \
-    --ks-pass "pass:$KS_PASS" \
-    --ks-key-alias "$KEY_ALIAS" \
-    --key-pass "pass:$KEY_PASS" \
-    --out "$FINAL_APK" \
-    "$ALIGNED_APK"
+
+# A real build: ANDROID_RELEASE_KEYS names a folder outside this repository with
+# rushstudio-release.keystore, password.txt and rushstudio.lineage. The lineage
+# is the old test key's word that this key follows it, so the app installs over
+# builds signed with either one, and nothing signed with the test key installs
+# over it. (Android 9 and up read it, which is as far back as the app goes.)
+if [ -n "${ANDROID_RELEASE_KEYS:-}" ]; then
+    "$BUILD_TOOLS/apksigner" sign \
+        --ks "$ANDROID_RELEASE_KEYS/rushstudio-release.keystore" \
+        --ks-pass "file:$ANDROID_RELEASE_KEYS/password.txt" \
+        --ks-key-alias rushstudio \
+        --lineage "$ANDROID_RELEASE_KEYS/rushstudio.lineage" \
+        --rotation-min-sdk-version 28 \
+        --v1-signing-enabled false \
+        --v2-signing-enabled false \
+        --out "$FINAL_APK" \
+        "$ALIGNED_APK"
+else
+    KEYSTORE="${ANDROID_KEYSTORE:-$HOME/.android/debug.keystore}"
+    KS_PASS="${ANDROID_KEYSTORE_PASS:-android}"
+    KEY_ALIAS="${ANDROID_KEY_ALIAS:-androiddebugkey}"
+    KEY_PASS="${ANDROID_KEY_PASS:-android}"
+
+    if [ ! -f "$KEYSTORE" ]; then
+        mkdir -p "$(dirname "$KEYSTORE")"
+        echo "==> Generating debug keystore at $KEYSTORE"
+        keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$KS_PASS" \
+            -alias "$KEY_ALIAS" \
+            -keypass "$KEY_PASS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=RushStudio Debug,O=Rushverse,C=IN" >/dev/null 2>&1
+    fi
+    "$BUILD_TOOLS/apksigner" sign \
+        --ks "$KEYSTORE" \
+        --ks-pass "pass:$KS_PASS" \
+        --ks-key-alias "$KEY_ALIAS" \
+        --key-pass "pass:$KEY_PASS" \
+        --out "$FINAL_APK" \
+        "$ALIGNED_APK"
+fi
 
 "$BUILD_TOOLS/apksigner" verify "$FINAL_APK"
 

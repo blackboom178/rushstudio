@@ -3,6 +3,12 @@ local Players = game:GetService("Players")
 local tool = script.Parent
 local ready = true
 
+local function setting(name, default)
+	local v = tool:GetAttribute(name)
+	return if v == nil then default else v
+end
+--@sounds
+
 tool.Activated:Connect(function()
 	local character = tool.Parent
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -11,6 +17,7 @@ tool.Activated:Connect(function()
 		return
 	end
 	ready = false
+	playSound("Swing", root)
 	local slimes = workspace:FindFirstChild("Slimes")
 	for _, slime in if slimes then slimes:GetChildren() else {} do
 		local offset = slime.Position - root.Position

@@ -42,11 +42,40 @@ licensed GPL-3.0-only. Rustudio's own README is preserved at
 - **Fonts**: notices are shown in the app (About → Font licenses) and
   defined in `crates/rustudio-engine/src/fallback.rs`.
 
+- **Sounds and music** (`assets/rush/sounds/`): made for RushStudio with
+  `tools/rush/make_sounds.py`; the tunes are © 2026 Rushverse, GPL-3.0 with the
+  rest of the work. Every note is played on sampled instruments from
+  **FluidR3 GM**, © 2000-2002, 2008 Frank Wen, © 2008 Toby Smithe, MIT License:
+
+  > Permission is hereby granted, free of charge, to any person
+  > obtaining a copy of this software and associated documentation
+  > files (the "Software"), to deal in the Software without
+  > restriction, including without limitation the rights to use,
+  > copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the
+  > Software is furnished to do so, subject to the following
+  > conditions:
+  >
+  > The above copyright notice and this permission notice shall be
+  > included in all copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  > EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+  > OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  > NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+  > HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+  > WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  > FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+  > OTHER DEALINGS IN THE SOFTWARE.
+
 ## Content downloaded at run time (not redistributed)
 
 On first launch the app downloads Roblox Studio's built-in content (default
 character, player scripts, fonts, textures, sounds) from Roblox's CDN onto the
 user's device. None of it is in this repository or in RushStudio binaries.
+The ready-made pieces and templates name sounds that Roblox keeps itself
+(`rbxasset://sounds/…`, and tracks from its free music library by number);
+none of those recordings are included.
 See `CREDITS.md` for the file-by-file list.
 
 ## RushStudio artwork

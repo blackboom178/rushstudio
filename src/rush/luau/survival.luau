@@ -11,6 +11,7 @@ local function setting(name, default)
 	local v = script:GetAttribute(name)
 	return if v == nil then default else v
 end
+--@sounds
 
 local camp = workspace:WaitForChild("Camp")
 local flame = camp:WaitForChild("Flame")
@@ -59,6 +60,7 @@ for _, tree in trees:GetChildren() do
 	prompt.MaxActivationDistance = 9
 	prompt.Parent = trunk
 	prompt.Triggered:Connect(function(player)
+		playSound("Smash", trunk)
 		stat(player, "Wood").Value += setting("WoodPerTree", 3)
 		prompt.Enabled = false
 		local looks = {}
@@ -86,6 +88,7 @@ feed.Triggered:Connect(function(player)
 	local wood = stat(player, "Wood")
 	if wood.Value > 0 then
 		wood.Value -= 1
+		playSound("Boost", flame)
 		fuel = math.min(fuel + setting("FuelPerWood", 12), 180)
 	end
 end)
@@ -127,6 +130,11 @@ RunService.Heartbeat:Connect(function(dt)
 	clock += dt
 	for _, slime in slimes:GetChildren() do
 		if slime:GetAttribute("Health") <= 0 then
+			local at = Instance.new("Attachment")
+			at.Parent = workspace.Terrain
+			at.WorldPosition = slime.Position
+			game:GetService("Debris"):AddItem(at, 3)
+			playSound("Pop", at)
 			slime:Destroy()
 			continue
 		end
@@ -141,6 +149,7 @@ RunService.Heartbeat:Connect(function(dt)
 		slime.CFrame = CFrame.lookAlong(Vector3.new(at.X, 1.6 + hop * 2, at.Z), if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis)
 		if distance < 4.5 and clock - (slime:GetAttribute("Bit") or 0) > 1 then
 			slime:SetAttribute("Bit", clock)
+			playSound("Hurt", root)
 			humanoid:TakeDamage(setting("SlimeDamage", 12))
 		end
 	end

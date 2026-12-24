@@ -7,6 +7,11 @@ local Lighting = game:GetService("Lighting")
 local places = workspace:WaitForChild("Places")
 local relics = workspace:WaitForChild("Relics")
 
+local function setting(name, default)
+	local v = script:GetAttribute(name)
+	return if v == nil then default else v
+end
+--@sounds
 local function stat(player, name)
 	local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -48,6 +53,7 @@ for _, relic in relics:GetChildren() do
 			return
 		end
 		found[player][relic] = true
+		playSound("Win", hit)
 		stat(player, "Relics").Value += 1
 		say(player, "Relic found", stat(player, "Relics").Value .. " of " .. #relics:GetChildren())
 	end)
@@ -74,6 +80,7 @@ task.spawn(function()
 					local flat = Vector3.new(root.Position.X - place.Position.X, 0, root.Position.Z - place.Position.Z)
 					if not seen[place] and flat.Magnitude < (place:GetAttribute("Radius") or 40) then
 						seen[place] = true
+						playSound("Checkpoint", root)
 						stat(player, "Places").Value += 1
 						say(player, place.Name, "Discovered")
 					end

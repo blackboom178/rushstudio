@@ -8,6 +8,7 @@ local function setting(name, default)
 	local v = script:GetAttribute(name)
 	return if v == nil then default else v
 end
+--@sounds
 
 local zones = workspace:WaitForChild("Zones")
 local shop = workspace:WaitForChild("Shop")
@@ -55,6 +56,7 @@ for _, zone in zones:GetChildren() do
 				return
 			end
 			gem.Transparency = 1
+			playSound("Coin", gem)
 			s.count += 1
 			s.worth += value * s.power
 			show(player)
@@ -74,6 +76,7 @@ for _, zone in zones:GetChildren() do
 			if not s.keys[zone.Name] and s.cash >= cost then
 				s.cash -= cost
 				s.keys[zone.Name] = true
+				playSound("Win", gate)
 				show(player)
 			end
 			-- The gate opens for a moment for players who own the key.
@@ -97,7 +100,11 @@ local function pad(name, action)
 			return
 		end
 		s.busy[name] = true
+		local before = s.cash
 		action(s)
+		if s.cash ~= before then
+			playSound(if s.cash > before then "Coin" else "Buy", part)
+		end
 		show(player)
 		task.wait(0.8)
 		s.busy[name] = nil

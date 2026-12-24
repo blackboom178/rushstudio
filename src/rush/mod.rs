@@ -16,6 +16,7 @@
 pub mod academy;
 pub mod behaviors;
 pub mod behaviors_ui;
+pub mod contact;
 pub mod kit;
 pub mod library;
 pub mod mode;

@@ -26,14 +26,13 @@ matter for a public release.
 4. **App Store and GPL** (iOS): see BUILD_IOS.md. Get legal advice first.
 5. **Brand.** The logo, icon and palette were designed for this app and are
    not registered marks. `tools/rush/logo.py` draws the logo.
-6. **No update channel.** The self-updater is off. Users get updates only
-   through a store or by reinstalling, until Rushverse hosts a release feed
-   and sets `branding::UPDATE_FEED` / `ANDROID_UPDATE_FEED` (and re-adds
-   `REQUEST_INSTALL_PACKAGES` for in-app APK installs).
+6. **Updates are announced, not installed.** The app looks once a day for a
+   newer version number at `branding::NEW_VERSION_URL` and opens a web page. It
+   can't install packages by itself, on purpose. Upstream's own updater stays off.
 
 ## Spec items not implemented yet
 
-- Rushverse news, feedback and bug-report screens. The only official links
+- A Rushverse news screen. The only official links
   are YouTube and Instagram, both under Support Rushverse.
 - Plain-language wording across the whole Properties panel. Easy mode's own
   controls (Paint, Behaviors, the selection bar) use plain words; Pro's
@@ -52,10 +51,20 @@ matter for a public release.
 ## Projects
 
 - Projects live in the app's own storage. **Uninstalling the app deletes
-  them.** Export a copy first. An app signed with a different key (such as the
-  Dec 14 build) has to be uninstalled before this one can be installed.
+  them.** Export a copy first. The Dec 14 build had another key and has to
+  be uninstalled before this one can be installed; Dec 23 and later update in place.
 - Up to the last versions listed in Settings → Storage are kept per project.
   They are not a replacement for an exported copy.
+
+## Sound
+
+- The pieces and templates name sounds Roblox has itself, so nothing is uploaded.
+  That they play in a published game follows from Roblox's documentation; it
+  has **not been tried on Roblox**. The six music tracks were picked by name and
+  number from Roblox's library, unheard.
+- In the app, RushStudio's own recordings play while Roblox's can't be loaded
+  (no internet, or for music no sign-in), so a tune in the app can differ from
+  the one in the published game.
 
 ## Rush Behaviors: runtime caveats
 
@@ -89,9 +98,9 @@ iOS the data location follows the new app id anyway.
 
 ## Security: known and left as they are
 
-- Signed with a debug key. Fine for passing the app around by hand; a store
-  release needs its own release key, and changing the key later means
-  uninstalling (which deletes the projects on the phone).
+- The address that takes problem reports is in the app, so anyone can find it
+  and send text to it. It takes at most 5 reports from one sender in ten
+  minutes, 150 a day and 2,600 letters each, and can't be read from outside.
 - A game's own scripts can reach the internet, and the phone's own network,
   once the game switches on HttpEnabled. Roblox Studio works the same way.
   Only play games from people you trust.

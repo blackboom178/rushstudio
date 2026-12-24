@@ -237,7 +237,14 @@ fn s(v: &str) -> Variant {
 }
 
 fn code(class: &str, name: &str, source: &str, settings: &[(&str, Variant)]) -> InstanceBuilder {
-    attrs(InstanceBuilder::new(class).with_name(name).with_property("Source", source.to_string()), settings)
+    attrs(InstanceBuilder::new(class).with_name(name).with_property("Source", source.replace("--@sounds\n", super::behaviors::SOUND)), settings)
+}
+
+/// Background music, on the start pad: tap the pad to change the track.
+fn music(dom: &mut WeakDom, track: &str) {
+    if let Some(r) = find(dom, "SpawnLocation") {
+        dom.insert(r, with_behavior("music", &[("Track", Value::Text(track.into())), ("Volume", Value::Num(30.0))]));
+    }
 }
 
 /// A round-topped tree or a layered pine.
@@ -469,6 +476,7 @@ pub fn tower_obby(dom: &mut WeakDom) {
     let floors: [Rgb; 5] = [COBALT, MINT, SUN, CORAL, PLUM];
     floor(dom, [420.0, 420.0], [116, 196, 108], GRASS);
     spawn(dom, [0.0, 1.6, 46.0], 0.0, 10.0, Some(WHITE));
+    music(dom, "Upbeat");
     let mut t = folder("Tower")
         .with_child(pillar("Plinth", [0.0, 0.5, 0.0], 72.0, 1.0, [206, 212, 224], CONCRETE))
         .with_child(pillar("Core", [0.0, 68.0, 0.0], 22.0, 136.0, WHITE, SMOOTH))
@@ -551,6 +559,7 @@ pub fn tycoon(dom: &mut WeakDom) {
     let mut r = Dice(5);
     floor(dom, [420.0, 300.0], [122, 188, 112], GRASS);
     spawn(dom, [0.0, 0.7, 62.0], 0.0, 10.0, Some([214, 220, 232]));
+    music(dom, "Happy");
     let mut plots = InstanceBuilder::new("Folder").with_name("Plots");
     for (i, (ox, tint)) in [(-52.0f32, COBALT), (52.0, ORANGE)].into_iter().enumerate() {
         plots = plots.with_child(tycoon_plot(&format!("Plot{}", i + 1), ox, tint));
@@ -681,6 +690,7 @@ pub fn racing(dom: &mut WeakDom) {
     let mut r = Dice(12);
     floor(dom, [460.0, 340.0], [112, 184, 104], GRASS);
     spawn(dom, [-46.0, 0.8, 84.0], 0.0, 10.0, Some(WHITE));
+    music(dom, "Upbeat");
     const N: usize = 88;
     let mut road = folder("Road");
     for i in 0..N {
@@ -840,6 +850,7 @@ pub fn survival(dom: &mut WeakDom) {
     let mut r = Dice(31);
     floor(dom, [380.0, 380.0], [74, 122, 84], GRASS);
     spawn(dom, [0.0, 0.2, 20.0], 0.0, 8.0, None);
+    music(dom, "Adventure");
     let mut camp = folder("Camp")
         .with_child(pillar("Clearing", [0.0, 0.05, 0.0], 62.0, 0.3, [122, 102, 80], SMOOTH))
         .with_child(pillar("FireBase", [0.0, 0.5, 0.0], 6.0, 0.8, [84, 86, 94], SLATE))
@@ -961,6 +972,7 @@ pub fn parkour(dom: &mut WeakDom) {
     }
     let top = 60.0;
     spawn(dom, [0.0, top + 0.6, 6.0], 0.0, 8.0, Some(WHITE));
+    music(dom, "Upbeat");
     route = route
         .with_child(block("StartLine", [0.0, top + 0.75, -6.0], [16.0, 0.2, 1.6], WHITE, NEON).with_property("CanCollide", false).with_child(with_behavior("timer", &[])).with_child(label("GO", 5.0)))
         // Planks, walls to kick off, a zip pad and a crane to cross.
@@ -1038,6 +1050,7 @@ pub fn showcase(dom: &mut WeakDom) {
     let mut r = Dice(41);
     floor(dom, [420.0, 420.0], [96, 156, 92], GRASS);
     spawn(dom, [-26.0, 1.4, 46.0], 0.0, 8.0, None);
+    music(dom, "Relaxed");
     let stone: Rgb = [226, 222, 214];
     let wood: Rgb = [170, 118, 78];
     let glass: Rgb = [170, 214, 240];
@@ -1217,6 +1230,7 @@ pub fn open_world(dom: &mut WeakDom) {
     set(dom, terrain, &[("MaterialColors", Variant::MaterialColors(palette))]);
     let g = |x: f32, z: f32| island(x, z).max(0.0);
     spawn(dom, [14.0, g(14.0, 118.0) + 0.6, 118.0], 0.0, 8.0, None);
+    music(dom, "Adventure");
 
     // Village by the lake.
     let mut village = folder("Lake Village");
@@ -1320,6 +1334,7 @@ pub fn clicker(dom: &mut WeakDom) {
     let mut r = Dice(8);
     floor(dom, [360.0, 360.0], [38, 36, 66], SLATE);
     spawn(dom, [0.0, 1.6, 34.0], 0.0, 8.0, None);
+    music(dom, "Happy");
     let mut cave = folder("Cavern")
         .with_child(pillar("Dais", [0.0, 0.6, 0.0], 62.0, 1.2, [70, 66, 110], SLATE))
         .with_child(pillar("DaisStep", [0.0, 1.8, 0.0], 40.0, 1.2, [88, 82, 134], SLATE))
@@ -1420,6 +1435,7 @@ pub fn collect(dom: &mut WeakDom) {
     let mut r = Dice(3);
     floor(dom, [260.0, 420.0], [96, 168, 214], SMOOTH);
     spawn(dom, [0.0, 1.2, 52.0], 0.0, 8.0, Some(WHITE));
+    music(dom, "Happy");
     let mut zones = InstanceBuilder::new("Folder").with_name("Zones");
     let looks: [(&str, Rgb, u32, Rgb, f64, f64); 3] = [
         ("Meadow", [128, 206, 116], GRASS, [80, 200, 255], 1.0, 0.0),
@@ -1505,6 +1521,7 @@ pub fn grow(dom: &mut WeakDom) {
     let mut r = Dice(2024);
     floor(dom, [420.0, 420.0], [255, 206, 216], SMOOTH);
     spawn(dom, [0.0, 0.9, 26.0], 0.0, 8.0, None);
+    music(dom, "Happy");
     let mut land = folder("Candyland").with_child(pillar("Arena", [0.0, 0.2, 0.0], 250.0, 0.8, [255, 240, 224], SMOOTH)).with_child(pillar("Centre", [0.0, 0.55, 0.0], 40.0, 0.3, [255, 176, 196], SMOOTH));
     for i in 0..44 {
         let a = i as f32 / 44.0 * std::f32::consts::TAU;
@@ -1563,6 +1580,7 @@ pub fn dress_obby(dom: &mut WeakDom) {
     let mut r = Dice(41);
     floor(dom, [460.0, 460.0], [118, 198, 108], GRASS);
     spawn(dom, [0.0, 0.5, 0.0], 180.0, 9.0, Some(WHITE));
+    music(dom, "Happy");
     let lava = named(dom, "Lava");
     set(dom, lava, &[("Color", rbx_dom_weak::types::Color3uint8::new(255, 98, 36).into()), ("Size", Vector3::new(44.0, 1.0, 140.0).into())]);
     if let Some(l) = lava {
@@ -1607,6 +1625,7 @@ pub fn dress_simulator(dom: &mut WeakDom) {
     let mut r = Dice(58);
     floor(dom, [380.0, 380.0], [124, 204, 112], GRASS);
     spawn(dom, [0.0, 0.5, 2.0], 180.0, 9.0, Some(WHITE));
+    music(dom, "Happy");
     let shop = named(dom, "ShopFloor");
     set(dom, shop, &[("Color", rbx_dom_weak::types::Color3uint8::new(222, 226, 236).into()), ("Size", Vector3::new(52.0, 0.5, 20.0).into())]);
     let mut m = folder("Meadow")
@@ -1674,6 +1693,7 @@ pub struct Piece {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PieceGroup {
     Gameplay,
+    Fight,
     Scenery,
 }
 
@@ -1681,7 +1701,7 @@ const fn piece(id: &'static str, name: &'static str, group: PieceGroup, size: [f
     Piece { id, name, group, size }
 }
 
-pub static PIECES: [Piece; 20] = [
+pub static PIECES: [Piece; 32] = [
     piece("coin", "Coin", PieceGroup::Gameplay, [2.5, 3.0, 2.5]),
     piece("lava", "Lava", PieceGroup::Gameplay, [10.0, 1.0, 10.0]),
     piece("checkpoint", "Checkpoint", PieceGroup::Gameplay, [8.0, 8.0, 8.0]),
@@ -1694,6 +1714,18 @@ pub static PIECES: [Piece; 20] = [
     piece("teleporter", "Teleporters", PieceGroup::Gameplay, [26.0, 8.0, 7.0]),
     piece("door", "Door", PieceGroup::Gameplay, [10.0, 11.0, 2.0]),
     piece("upgrade", "Upgrade pad", PieceGroup::Gameplay, [8.0, 1.0, 8.0]),
+    piece("shop", "Shop", PieceGroup::Gameplay, [17.0, 10.0, 8.0]),
+    piece("music", "Music", PieceGroup::Gameplay, [6.0, 6.0, 4.0]),
+    piece("slimes", "Slimes", PieceGroup::Fight, [7.0, 5.0, 7.0]),
+    piece("zombies", "Zombies", PieceGroup::Fight, [7.0, 7.0, 7.0]),
+    piece("robots", "Robots", PieceGroup::Fight, [7.0, 7.0, 7.0]),
+    piece("ghosts", "Ghosts", PieceGroup::Fight, [7.0, 7.0, 7.0]),
+    piece("boss", "Boss", PieceGroup::Fight, [13.0, 13.0, 13.0]),
+    piece("waves", "Enemy waves", PieceGroup::Fight, [14.0, 9.0, 14.0]),
+    piece("sword", "Sword", PieceGroup::Fight, [5.0, 7.0, 5.0]),
+    piece("hammer", "Hammer", PieceGroup::Fight, [5.0, 7.0, 5.0]),
+    piece("blaster", "Blaster", PieceGroup::Fight, [5.0, 6.0, 5.0]),
+    piece("health", "Health pack", PieceGroup::Fight, [4.0, 4.0, 4.0]),
     piece("tree", "Tree", PieceGroup::Scenery, [9.0, 13.0, 9.0]),
     piece("pine", "Pine tree", PieceGroup::Scenery, [10.0, 14.0, 10.0]),
     piece("rock", "Rock", PieceGroup::Scenery, [7.0, 4.0, 6.0]),
@@ -1703,6 +1735,125 @@ pub static PIECES: [Piece; 20] = [
     piece("tent", "Tent", PieceGroup::Scenery, [10.0, 7.0, 11.0]),
     piece("cloud", "Cloud", PieceGroup::Scenery, [18.0, 6.0, 8.0]),
 ];
+
+/// What an enemy or a weapon looks like while you build: (size, offset, color, neon).
+/// The same shapes as in `luau/lib_enemy.luau` and `luau/lib_weapon.luau`.
+type Look = ([f32; 3], [f32; 3], Rgb, bool);
+
+const INK2: Rgb = [24, 26, 34];
+const RED2: Rgb = [255, 72, 72];
+
+fn enemy_look(kind: &str) -> (Vec<Look>, f32) {
+    let eyes = |x: f32, y: f32, z: f32, s: [f32; 3], c: Rgb, neon: bool| [(s, [-x, y, z], c, neon), (s, [x, y, z], c, neon)];
+    match kind {
+        "Slime" => {
+            let g = [94, 214, 120];
+            let mut v = vec![([3.6, 2.8, 3.6], [0.0, -0.1, 0.0], g, false), ([2.6, 0.7, 2.6], [0.0, 1.6, 0.0], g, false)];
+            v.extend(eyes(0.75, 0.45, -1.85, [0.7, 0.8, 0.2], WHITE, false));
+            v.extend(eyes(0.7, 0.4, -1.92, [0.35, 0.45, 0.2], INK2, false));
+            (v, 0.15)
+        }
+        "Zombie" => {
+            let (skin, legs) = ([122, 168, 96], [58, 50, 46]);
+            let mut v = vec![([2.0, 2.0, 1.0], [0.0, 0.5, 0.0], [70, 92, 140], false), ([1.2, 1.2, 1.2], [0.0, 2.1, 0.0], skin, false)];
+            v.extend(eyes(0.28, 2.2, -0.61, [0.25, 0.25, 0.1], RED2, true));
+            v.extend(eyes(1.45, 1.0, -0.9, [0.9, 0.9, 2.0], skin, false));
+            v.extend(eyes(0.5, -1.5, 0.0, [0.95, 2.0, 0.95], legs, false));
+            (v, 0.0)
+        }
+        "Robot" => {
+            let dark = [92, 100, 116];
+            let mut v = vec![
+                ([2.6, 2.2, 1.8], [0.0, 0.3, 0.0], [150, 160, 176], false),
+                ([1.7, 1.2, 1.4], [0.0, 2.1, 0.0], [196, 204, 218], false),
+                ([1.3, 0.35, 0.1], [0.0, 2.2, -0.72], RED2, true),
+                ([0.8, 0.8, 0.1], [0.0, 0.5, -0.92], [90, 200, 255], true),
+            ];
+            v.extend(eyes(1.7, 0.2, -0.1, [0.7, 2.0, 0.7], dark, false));
+            v.extend(eyes(0.7, -1.65, 0.0, [0.9, 1.7, 1.1], dark, false));
+            (v, 0.0)
+        }
+        _ => {
+            let mut v = vec![
+                ([2.4, 2.6, 1.8], [0.0, 0.3, 0.0], WHITE, false),
+                ([1.9, 1.0, 1.5], [0.0, 2.0, 0.0], WHITE, false),
+                ([1.5, 0.9, 1.2], [0.0, -1.4, 0.2], WHITE, false),
+                ([0.5, 0.4, 0.1], [0.0, 0.3, -0.92], INK2, false),
+            ];
+            v.extend(eyes(0.5, 1.1, -0.92, [0.45, 0.7, 0.1], INK2, false));
+            (v, 0.35)
+        }
+    }
+}
+
+fn weapon_look(kind: &str) -> Vec<Look> {
+    let (wood, gold, dark, blue) = ([110, 74, 46], [250, 204, 21], [46, 52, 66], [80, 190, 255]);
+    let handle = ([0.4, 1.3, 0.4], [0.0, 0.0, 0.0], wood, false);
+    match kind {
+        "Hammer" => vec![
+            ([0.35, 3.4, 0.35], [0.0, 1.6, 0.0], wood, false),
+            ([1.5, 1.4, 2.6], [0.0, 3.6, 0.0], [120, 128, 146], false),
+            ([1.6, 0.4, 0.6], [0.0, 3.6, 0.0], gold, false),
+        ],
+        "Blaster" => vec![
+            handle,
+            ([0.42, 0.55, 1.0], [0.0, -0.1, -0.1], wood, false),
+            ([0.6, 2.4, 0.7], [0.0, 0.9, 0.5], dark, false),
+            ([0.4, 0.4, 0.5], [0.0, 2.2, 0.5], blue, true),
+            ([0.7, 0.7, 0.3], [0.0, 0.6, 0.95], blue, true),
+        ],
+        "Shield" => vec![
+            ([2.2, 2.4, 0.4], [0.0, 1.6, 0.0], COBALT, false),
+            ([1.5, 0.8, 0.4], [0.0, 0.2, 0.0], COBALT, false),
+            ([0.5, 1.9, 0.5], [0.0, 1.5, -0.05], gold, false),
+        ],
+        "Potion" => vec![
+            ([1.5, 1.5, 1.5], [0.0, 0.8, 0.0], RED2, false),
+            ([0.7, 0.8, 0.7], [0.0, 1.9, 0.0], WHITE, false),
+            ([0.8, 0.4, 0.8], [0.0, 2.4, 0.0], wood, false),
+        ],
+        _ => vec![handle, ([1.5, 0.3, 0.5], [0.0, 0.8, 0.0], gold, false), ([0.5, 4.0, 0.16], [0.0, 2.9, 0.0], [214, 226, 240], false)],
+    }
+}
+
+/// The parts of a look, standing still at `at` and turned by `m`.
+fn statue(name: &str, looks: &[Look], at: Vec3, m: Mat3, k: f32, see_through: f32) -> InstanceBuilder {
+    looks.iter().fold(model(name), |b, (size, off, c, neon)| {
+        let t = if *c == INK2 { 0.0 } else { see_through };
+        b.with_child(ghost(clear(solid("Look", BLOCK, at + m * (Vec3::from(*off) * k), Vec3::from(*size) * k, m, *c, if *neon { NEON } else { SMOOTH }), t)))
+    })
+}
+
+/// A place enemies come from. The figure on it shows what lives there and is
+/// gone once the game starts.
+fn nest(name: &str, at: [f32; 3], kind: &str, k: f32, tint: Rgb, set: &[(&'static str, Value)]) -> InstanceBuilder {
+    let [x, y, z] = at;
+    let d = 6.4 * k.max(1.0).powf(0.8);
+    let (looks, clear) = enemy_look(kind);
+    let mut all = vec![("Kind", Value::Text(kind.into()))];
+    all.extend_from_slice(set);
+    // Everything in the figure hangs off the pad, so the script finds it.
+    let figure = statue("Preview", &looks, Vec3::new(x, y + 0.7 + 2.5 * k, z), rot(200.0, 0.0, 0.0), k, clear);
+    model(name)
+        .with_child(pillar("Rim", [x, y + 0.2, z], d + 0.9, 0.4, [54, 62, 82], SMOOTH))
+        .with_child(pillar("Nest", [x, y + 0.35, z], d, 0.7, tint, NEON).with_child(figure).with_child(with_behavior("enemy", &all)))
+}
+
+/// A pedestal with something to pick up.
+fn stand(at: [f32; 3], tint: Rgb, look: &str, k: f32) -> [InstanceBuilder; 2] {
+    let [x, y, z] = at;
+    [
+        pillar("Stand", [x, y + 0.5, z], 4.2, 1.0, [54, 62, 82], SMOOTH),
+        pillar("Pad", [x, y + 1.05, z], 3.4, 0.3, tint, NEON)
+            .with_child(if look == "Blaster" {
+                // It is held with +Y forward and +Z up.
+                let lying = Mat3::from_cols(Vec3::NEG_Z, Vec3::NEG_X, Vec3::Y);
+                statue("Preview", &weapon_look(look), Vec3::new(x + 1.2, y + 2.3, z), rot(24.0, 0.0, -10.0) * lying, k * 1.35, 0.0)
+            } else {
+                statue("Preview", &weapon_look(look), Vec3::new(x, y + 2.2, z), rot(30.0, 0.0, 14.0), k, 0.0)
+            }),
+    ]
+}
 
 /// Builds a piece standing on the ground at `at`.
 /// `tag` tells pairs apart (two teleporter pairs need four names).
@@ -1755,6 +1906,103 @@ pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> 
             .with_child(block("Top", [x, y + 10.6, z], [10.0, 1.6, 2.0], [150, 156, 172], CONCRETE))
             .with_child(block("Door", [x, y + 4.9, z], [6.0, 9.8, 0.7], [176, 116, 72], PLANKS).with_child(with_behavior("door", &[]))),
         "upgrade" => pillar("UpgradePad", [x, y + 0.3, z], 8.0, 0.6, COBALT, NEON).with_child(with_behavior("upgrade_pad", &[])).with_child(label("Upgrade\n10 Coins", 4.0)),
+        "slimes" => nest("Slimes", at, "Slime", 1.0, [60, 150, 84], &[]),
+        "zombies" => nest("Zombies", at, "Zombie", 1.0, [86, 110, 70], &[("Health", Value::Num(80.0)), ("Damage", Value::Num(15.0)), ("Speed", Value::Num(9.0))]),
+        "robots" => nest("Robots", at, "Robot", 1.0, [70, 110, 170], &[("Health", Value::Num(120.0)), ("Damage", Value::Num(20.0)), ("Count", Value::Num(1.0)), ("Reward", Value::Num(10.0))]),
+        "ghosts" => nest("Ghosts", at, "Ghost", 1.0, [126, 104, 190], &[("Health", Value::Num(40.0)), ("Speed", Value::Num(15.0)), ("Sight", Value::Num(60.0))]),
+        "boss" => nest(
+            "Boss",
+            at,
+            "Robot",
+            2.6,
+            CORAL,
+            &[
+                ("Count", Value::Num(1.0)),
+                ("Size", Value::Num(2.6)),
+                ("Health", Value::Num(600.0)),
+                ("Damage", Value::Num(30.0)),
+                ("Speed", Value::Num(9.0)),
+                ("Area", Value::Num(4.0)),
+                ("Reward", Value::Num(100.0)),
+                ("RespawnTime", Value::Num(60.0)),
+            ],
+        ),
+        "waves" => {
+            let mut m = model("EnemyWaves")
+                .with_child(pillar("Rim", [x, y + 0.2, z], 14.0, 0.4, [54, 62, 82], SMOOTH))
+                .with_child(pillar("Start", [x, y + 0.35, z], 12.4, 0.7, CORAL, NEON).with_child(with_behavior("enemy_waves", &[])))
+                .with_child(ghost(pillar("Middle", [x, y + 0.45, z], 8.0, 0.7, [54, 62, 82], SMOOTH)));
+            for i in 0..2 {
+                let a = 45.0 + i as f32 * 90.0;
+                m = m.with_child(ghost(solid("Cross", BLOCK, Vec3::new(x, y + 0.7, z), Vec3::new(6.6, 0.4, 1.1), rot(a, 0.0, 0.0), WHITE, NEON)));
+            }
+            for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                m = m
+                    .with_child(block("Post", [x + sx * 6.2, y + 2.6, z + sz * 6.2], [0.8, 5.2, 0.8], INK, SMOOTH))
+                    .with_child(ghost(ball("Torch", [x + sx * 6.2, y + 5.7, z + sz * 6.2], 1.3, SUN, NEON)));
+            }
+            m
+        }
+        "sword" | "hammer" | "blaster" => {
+            let (kind, tint, damage) = match id {
+                "sword" => ("Sword", COBALT, 25.0),
+                "hammer" => ("Hammer", ORANGE, 40.0),
+                _ => ("Blaster", SKY, 15.0),
+            };
+            let [base, pad] = stand(at, tint, kind, 1.0);
+            model(kind).with_child(base).with_child(pad.with_child(with_behavior("weapon", &[("Weapon", Value::Text(kind.into())), ("Damage", Value::Num(damage))])))
+        }
+        "health" => {
+            let cross = |name: &str, size: [f32; 3]| ghost(block(name, [x, y + 2.0, z], size, WHITE, NEON));
+            block("HealthPack", [x, y + 2.0, z], [2.6, 2.6, 2.6], [232, 64, 84], SMOOTH)
+                .with_property("CanCollide", false)
+                .with_child(cross("Cross1", [1.7, 0.55, 2.75]))
+                .with_child(cross("Cross2", [0.55, 1.7, 2.75]))
+                .with_child(cross("Cross3", [2.75, 0.55, 1.7]))
+                .with_child(cross("Cross4", [2.75, 1.7, 0.55]))
+                .with_child(with_behavior("health_pack", &[]))
+        }
+        "shop" => {
+            let mut m = model("Shop")
+                .with_child(block("Floor", [x, y + 0.2, z], [17.0, 0.4, 8.0], [92, 100, 122], SMOOTH))
+                .with_child(block("Back", [x, y + 4.0, z - 3.0], [16.0, 7.2, 0.6], [176, 124, 80], PLANKS));
+            for sx in [-1.0f32, 1.0] {
+                for sz in [-3.0f32, 3.0] {
+                    m = m.with_child(block("Post", [x + sx * 7.9, y + if sz > 0.0 { 4.4 } else { 4.8 }, z + sz - 0.4], [0.6, if sz > 0.0 { 8.4 } else { 9.2 }, 0.6], [122, 82, 52], PLANKS));
+                }
+            }
+            for i in 0..8 {
+                let c = if i % 2 == 0 { CORAL } else { WHITE };
+                m = m.with_child(solid("Awning", BLOCK, Vec3::new(x - 7.35 + i as f32 * 2.1, y + 9.1, z - 0.5), Vec3::new(2.1, 0.35, 7.4), rot(0.0, 8.0, 0.0), c, SMOOTH));
+            }
+            for (i, (item, look, k, price, power, tint)) in
+                [("Sword", "Sword", 0.72, 25.0, 35.0, COBALT), ("Shield", "Shield", 0.9, 40.0, 50.0, MINT), ("Health potion", "Potion", 0.8, 10.0, 60.0, CORAL)].into_iter().enumerate()
+            {
+                let sx = x - 5.2 + i as f32 * 5.2;
+                let at = Vec3::new(sx, y + 3.3, z + 2.1);
+                m = m.with_child(block("Counter", [sx, y + 1.4, z + 2.1], [3.6, 2.4, 2.6], [122, 82, 52], PLANKS)).with_child(
+                    block(&format!("{item} stand"), [sx, y + 2.75, z + 2.1], [3.2, 0.3, 2.2], tint, NEON)
+                        .with_child(statue("Goods", &weapon_look(look), at, rot(0.0, 0.0, if i == 0 { 24.0 } else { 0.0 }), k, 0.0))
+                        // The price board, on the front of the counter.
+                        .with_child(
+                            label(&format!("{item}\n{price} Coins"), 0.0)
+                                .with_property("Size", UDim2::new(UDim::new(4.6, 0), UDim::new(1.7, 0)))
+                                .with_property("StudsOffsetWorldSpace", Vector3::new(0.0, -1.25, 1.7)),
+                        )
+                        .with_child(with_behavior("shop_item", &[("Item", Value::Text(item.into())), ("Price", Value::Num(price)), ("Strength", Value::Num(power))])),
+                );
+            }
+            m
+        }
+        "music" => {
+            let mut m = model("Music").with_child(block("Speaker", [x, y + 2.8, z], [4.2, 5.6, 3.0], [62, 70, 92], SMOOTH).with_child(with_behavior("music", &[])));
+            for (h, d, c) in [(1.9, 2.9f32, PLUM), (4.4, 1.7, SKY)] {
+                m = m
+                    .with_child(ghost(solid("Ring", CYL, Vec3::new(x, y + h, z + 1.5), Vec3::new(0.3, d, d), rot(90.0, 0.0, 0.0), c, NEON)))
+                    .with_child(ghost(solid("Cone", CYL, Vec3::new(x, y + h, z + 1.55), Vec3::new(0.35, d * 0.72, d * 0.72), rot(90.0, 0.0, 0.0), [54, 62, 82], SMOOTH)));
+            }
+            m
+        }
         "tree" => tree(&mut r, at, 1.0, false),
         "pine" => tree(&mut r, at, 1.1, true),
         "rock" => model("Rocks")
@@ -1791,9 +2039,12 @@ mod tests {
             let dom = WeakDom::new(InstanceBuilder::new("Folder").with_child(b));
             assert!(dom.descendants().any(|i| doc::is_a(i.class.as_str(), "BasePart")), "{}", p.id);
             let works = dom.descendants().any(|i| i.class == "Script");
-            assert_eq!(works, p.group == PieceGroup::Gameplay, "{}", p.id);
+            assert_eq!(works, p.group != PieceGroup::Scenery, "{}", p.id);
         }
         assert!(build_piece("nothing", [0.0; 3], 1).is_none());
+        for b in super::super::behaviors::all() {
+            assert!(rustudio_engine::ti::has(b.icon), "{}: no icon {}", b.id, b.icon);
+        }
         // RUSH_TEMPLATE_OUT also gets each piece alone on a baseplate, for its picture.
         if let Some(dir) = std::env::var_os("RUSH_TEMPLATE_OUT").map(std::path::PathBuf::from) {
             use rustudio_render::render::MeshKind;
@@ -1813,7 +2064,7 @@ mod tests {
             let pad = |t: f32, h: f32, c: Rgb| block("Spawn", [0.0, h, 0.0], [t, 0.8, t], c, SMOOTH);
             all.push(("shape-spawn".into(), model("Spawn").with_child(pad(8.0, 0.4, WHITE)).with_child(pad(5.0, 0.5, COBALT)).with_child(pad(3.4, 0.55, WHITE)), [8.0, 1.0, 8.0], [226, 230, 240]));
             for p in &PIECES {
-                let ground = if p.id == "cloud" { [104, 178, 240] } else if p.group == PieceGroup::Gameplay { [52, 62, 98] } else { [134, 206, 120] };
+                let ground = if p.id == "cloud" { [104, 178, 240] } else if p.group != PieceGroup::Scenery { [52, 62, 98] } else { [134, 206, 120] };
                 all.push((p.id.to_string(), build_piece(p.id, [0.0, 0.0, 0.0], 1).unwrap(), p.size, ground));
             }
             for (id, b, size, ground) in all {
@@ -1833,13 +2084,29 @@ mod tests {
             let mut dom = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
             floor(&mut dom, [2048.0, 2048.0], [134, 206, 120], SMOOTH);
             spawn(&mut dom, [0.0, 0.2, 60.0], 0.0, 4.0, None);
-            for (i, p) in PIECES.iter().filter(|p| p.group == PieceGroup::Gameplay).enumerate() {
+            for (i, p) in PIECES.iter().filter(|p| p.group != PieceGroup::Scenery).enumerate() {
                 put(&mut dom, folder(&format!("P_{}", p.id)).with_child(build_piece(p.id, [i as f32 * 40.0, 0.0, 0.0], 7).unwrap()));
             }
             put(&mut dom, block("Button", [0.0, 0.5, -60.0], [4.0, 1.0, 4.0], CORAL, NEON).with_child(with_behavior("button", &[("ResetTime", Value::Num(2.0))])));
             put(&mut dom, block("ButtonTarget", [20.0, 5.0, -60.0], [4.0, 10.0, 4.0], COBALT, SMOOTH));
             put(&mut dom, block("SpawnPoint", [60.0, 0.5, -60.0], [6.0, 1.0, 6.0], WHITE, SMOOTH).with_child(with_behavior("spawn_point", &[])));
             let d = rustudio_core::doc::Document::from_template_dom(dom, "pieces".into());
+            // A fighting game made of nothing but pieces.
+            let mut f = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
+            floor(&mut f, [2048.0, 2048.0], [134, 206, 120], SMOOTH);
+            spawn(&mut f, [0.0, 0.2, 46.0], 0.0, 6.0, None);
+            let game: [(&str, [f32; 3]); 16] = [
+                ("waves", [0.0, 0.0, 0.0]), ("shop", [0.0, 0.0, 30.0]), ("sword", [-14.0, 0.0, 34.0]), ("blaster", [14.0, 0.0, 34.0]), ("hammer", [20.0, 0.0, 34.0]),
+                ("slimes", [-40.0, 0.0, 6.0]), ("ghosts", [40.0, 0.0, 6.0]), ("robots", [44.0, 0.0, -30.0]), ("zombies", [-44.0, 0.0, -30.0]), ("boss", [0.0, 0.0, -60.0]),
+                ("health", [-12.0, 0.0, 14.0]), ("music", [-22.0, 0.0, 34.0]), ("tree", [-30.0, 0.0, 26.0]), ("pine", [30.0, 0.0, 24.0]), ("house", [-34.0, 0.0, 48.0]), ("rock", [22.0, 0.0, -14.0]),
+            ];
+            for (i, (id, at)) in game.into_iter().enumerate() {
+                put(&mut f, folder(&format!("F_{id}")).with_child(build_piece(id, at, i as u32).unwrap()));
+            }
+            mood(&mut f, DAY);
+            camera(&mut f, [26.0, 24.0, 58.0], [-2.0, 0.0, 4.0]);
+            let f = rustudio_core::doc::Document::from_template_dom(f, "fight".into());
+            std::fs::write(dir.join("fight.rbxl"), f.encode_all(false).unwrap()).unwrap();
             std::fs::write(dir.join("pieces.rbxl"), d.encode_all(false).unwrap()).unwrap();
         }
     }

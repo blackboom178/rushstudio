@@ -10,7 +10,7 @@ use rustudio_engine::ti;
 
 use super::kit::{self, Kind, Trail, W};
 use super::motion::{self, MotionPref, Spring};
-use super::{library, tokens as t, EditorMode};
+use super::{contact, library, tokens as t, EditorMode};
 use crate::android_bridge::{self, haptic, HapticKind};
 use crate::app::Editor;
 
@@ -24,11 +24,13 @@ pub enum Cat {
     Account,
     Storage,
     Support,
+    /// Newer versions and problem reports: only there while one has an address.
+    Help,
     About,
 }
 
 impl Cat {
-    pub const ALL: [Cat; 9] = [Cat::General, Cat::Appearance, Cat::Editor, Cat::Touch, Cat::Graphics, Cat::Account, Cat::Storage, Cat::Support, Cat::About];
+    pub const ALL: [Cat; 10] = [Cat::General, Cat::Appearance, Cat::Editor, Cat::Touch, Cat::Graphics, Cat::Account, Cat::Storage, Cat::Support, Cat::Help, Cat::About];
 
     fn label(self) -> &'static str {
         match self {
@@ -40,6 +42,7 @@ impl Cat {
             Self::Account => "Account",
             Self::Storage => "Storage",
             Self::Support => "Support Rushverse",
+            Self::Help => "Updates and problems",
             Self::About => "About",
         }
     }
@@ -54,6 +57,7 @@ impl Cat {
             Self::Account => "Roblox sign-in",
             Self::Storage => "Projects, versions, downloads",
             Self::Support => "YouTube and Instagram",
+            Self::Help => "New versions, report a problem",
             Self::About => "Version, credits, licences",
         }
     }
@@ -68,12 +72,17 @@ impl Cat {
             Self::Account => ("user", Color32::from_rgb(196, 56, 92)),
             Self::Storage => ("database", Color32::from_rgb(140, 102, 24)),
             Self::Support => ("heart-filled", Color32::from_rgb(214, 52, 78)),
+            Self::Help => ("message-report", Color32::from_rgb(22, 128, 158)),
             Self::About => ("info-circle", Color32::from_rgb(98, 108, 126)),
         }
     }
 
+    fn shown(self) -> bool {
+        self != Self::Help || contact::any()
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|c| c.label().to_lowercase().starts_with(&s.to_lowercase()))
+        Self::ALL.into_iter().find(|c| c.shown() && c.label().to_lowercase().starts_with(&s.to_lowercase()))
     }
 }
 
@@ -85,6 +94,7 @@ pub struct SettingsState {
     expanded: Option<&'static str>,
     confirm: Option<&'static str>,
     sizes: Option<Sizes>,
+    problem: contact::Problem,
 }
 
 #[derive(Clone, Copy)]
@@ -98,7 +108,7 @@ struct Sizes {
 impl Default for SettingsState {
     fn default() -> Self {
         let cat = std::env::var("RUSH_SETTINGS").ok().and_then(|s| Cat::parse(&s));
-        Self { cat, open: cat.is_some(), expanded: None, confirm: None, sizes: None }
+        Self { cat, open: cat.is_some(), expanded: None, confirm: None, sizes: None, problem: Default::default() }
     }
 }
 
@@ -192,6 +202,7 @@ impl Editor {
         kit::page(ui, "settings", "Settings", pad, top, bottom, |_, _| {}, |ui| {
             let compact = sel.is_some();
             for chunk in [&Cat::ALL[..2], &Cat::ALL[2..5], &Cat::ALL[5..]] {
+                let chunk: Vec<Cat> = chunk.iter().copied().filter(|c| c.shown()).collect();
                 kit::group(ui, "", "", |ui| {
                     for (i, c) in chunk.iter().enumerate() {
                         let (icon, col) = c.icon();
@@ -240,6 +251,7 @@ impl Editor {
                 Cat::Account => self.rush_set_account(ui),
                 Cat::Storage => self.rush_set_storage(ui),
                 Cat::Support => rush_set_support(ui),
+                Cat::Help => self.rush_set_help(ui),
                 Cat::About => self.rush_set_about(ui),
             },
         );
@@ -567,6 +579,102 @@ impl Editor {
         done
     }
 
+    fn rush_set_help(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
+        let w = ui.available_width();
+        if contact::version_url().is_some() {
+            contact::check(&ctx, false);
+            let have = format!("Version {} (build {})", env!("CARGO_PKG_VERSION"), contact::build_number());
+            let auto = contact::auto();
+            let newer = contact::newer(true);
+            let foot = if newer.as_ref().is_some_and(|r| r.page.is_empty()) {
+                "The download isn't out yet. It will show up here."
+            } else {
+                "A new version opens in your browser. RushStudio never installs anything by itself."
+            };
+            kit::group(ui, "New versions", foot, |ui| {
+                if let Some(r) = newer {
+                    let sub = if r.notes.is_empty() { have.as_str() } else { r.notes.as_str() };
+                    if r.page.is_empty() {
+                        kit::row(ui, Some(("sparkles", t::accent())), &format!("Version {} is coming", r.name()), sub, Trail::None, false);
+                    } else if kit::row(ui, Some(("download", t::accent())), &format!("Get version {}", r.name()), sub, Trail::Chevron, false).clicked() {
+                        open_place(ui, &r.page);
+                    }
+                } else {
+                    let look = contact::look();
+                    let (title, icon) = match look {
+                        contact::Look::Asking => ("Looking...", "refresh"),
+                        contact::Look::Failed => ("Couldn't look just now", "wifi-off"),
+                        contact::Look::Known(_) => ("You have the newest version", "circle-check"),
+                        contact::Look::Idle => ("Look for a newer version", "refresh"),
+                    };
+                    if kit::row(ui, Some((icon, t::accent())), title, &have, Trail::Value(if look == contact::Look::Asking { "" } else { "Look now" }), false).clicked() {
+                        haptic(HapticKind::Tick);
+                        contact::check(&ctx, true);
+                    }
+                }
+                if kit::row(ui, None, "Look once a day", "", Trail::Switch(auto), true).clicked() {
+                    contact::set_auto(!auto);
+                }
+            });
+        }
+        if contact::problem_url().is_none() {
+            return;
+        }
+        let graphics = rustudio_core::log::gpu_name();
+        let facts = contact::phone_facts(&graphics);
+        let p = &mut self.rush.settings.problem;
+        ui.horizontal(|ui| {
+            ui.add_space(16.0);
+            kit::label(ui, "Report a problem", t::TYPE_LABEL, W::Semibold, t::text_dim());
+        });
+        ui.add_space(4.0);
+        if p.state() == contact::Sending::Sent {
+            kit::group(ui, "", "", |ui| {
+                kit::row(ui, Some(("circle-check", t::success().gamma_multiply(0.8))), "Sent. Thank you!", "It helps make RushStudio better.", Trail::None, true);
+            });
+            if kit::button(ui, w, None, "Report something else", Kind::Quiet).clicked() {
+                *p = Default::default();
+            }
+            return;
+        }
+        let going = p.state() == contact::Sending::Going;
+        ui.add_enabled_ui(!going, |ui| {
+            kit::text_area(ui, "rush_problem", "What happened, and what were you doing?", &mut p.words, 5, contact::LONGEST);
+        });
+        ui.add_space(16.0);
+        kit::group(ui, "Goes with it", "Only what you see here is sent. Not your name, your account or your games.", |ui| {
+            let with = !p.without_phone;
+            if kit::row(ui, None, "Say which phone this is", "", Trail::Switch(with), true).clicked() {
+                p.without_phone = with;
+            }
+            if with {
+                let all = facts.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n");
+                ui.horizontal_top(|ui| {
+                    ui.add_space(16.0);
+                    ui.vertical(|ui| {
+                        ui.set_width(w - 32.0);
+                        kit::label(ui, &all, t::TYPE_LABEL + 1.0, W::Regular, t::text_dim());
+                    });
+                });
+                ui.add_space(14.0);
+            }
+        });
+        if p.state() == contact::Sending::Failed {
+            kit::label(ui, "That didn't send. Check your internet and try again. Your words are still here.", t::TYPE_LABEL, W::Medium, t::danger());
+            ui.add_space(12.0);
+        } else if p.state() == contact::Sending::TooMany {
+            kit::label(ui, "That's enough reports for now. Try again a bit later. Your words are still here.", t::TYPE_LABEL, W::Medium, t::danger());
+            ui.add_space(12.0);
+        }
+        ui.add_enabled_ui(!going && !p.words.trim().is_empty(), |ui| {
+            if kit::button(ui, w, Some("send"), if going { "Sending..." } else { "Send" }, Kind::Primary).clicked() {
+                haptic(HapticKind::Click);
+                p.send(&ctx, &facts);
+            }
+        });
+    }
+
     fn rush_set_about(&mut self, ui: &mut Ui) {
         use rustudio_core::branding as b;
         let w = ui.available_width();
@@ -581,6 +689,11 @@ impl Editor {
             }
             if kit::row(ui, None, "Credits and font licences", "", Trail::Chevron, true).clicked() {
                 self.ui.about = true;
+            }
+        });
+        kit::group(ui, "Contributors", "", |ui| {
+            for (i, c) in b::CONTRIBUTORS.iter().enumerate() {
+                kit::row(ui, None, c, "", Trail::None, i + 1 == b::CONTRIBUTORS.len());
             }
         });
         kit::label(ui, b::ATTRIBUTION, t::TYPE_CAPTION, W::Regular, t::text_dim());
@@ -657,7 +770,7 @@ mod tests {
         for c in Cat::ALL {
             assert!(!c.label().is_empty() && !c.sub().is_empty());
             assert!(ti::has(c.icon().0), "{} icon", c.label());
-            assert_eq!(Cat::parse(c.label()), Some(c));
+            assert_eq!(Cat::parse(c.label()), c.shown().then_some(c));
             // White on the icon tile stays readable.
             assert!(t::contrast_ratio(Color32::WHITE, c.icon().1) >= 3.0, "{}", c.label());
         }
@@ -665,7 +778,7 @@ mod tests {
 
     #[test]
     fn back_leaves_a_category_once() {
-        let mut s = SettingsState { cat: None, open: false, expanded: None, confirm: None, sizes: None };
+        let mut s = SettingsState { cat: None, open: false, expanded: None, confirm: None, sizes: None, problem: Default::default() };
         assert!(!s.back());
         s.show(Cat::Graphics);
         assert!(s.back() && !s.back());

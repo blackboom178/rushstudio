@@ -3818,6 +3818,11 @@ impl AssetStore {
         let key=format!("rbxassetid://{}{}",a.id,a.version.map(|v|format!("?version={v}")).unwrap_or_default());
         content_track(&key,1);
         let result=self.fetch_inner(a);
+        let result = match result {
+            Fetch::Pending => crate::stand_in_sounds::while_loading(a.id).map_or(Fetch::Pending, Fetch::Ready),
+            Fetch::Unavailable(why) => crate::stand_in_sounds::instead_of(a.id).map_or(Fetch::Unavailable(why), Fetch::Ready),
+            ready => ready,
+        };
         if !matches!(&result,Fetch::Pending){track_fetch(&key,&result);}
         result
     }

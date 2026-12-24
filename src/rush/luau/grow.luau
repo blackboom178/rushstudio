@@ -10,6 +10,7 @@ local function setting(name, default)
 	local v = script:GetAttribute(name)
 	return if v == nil then default else v
 end
+--@sounds
 
 local function sizeOf(player)
 	return player:GetAttribute("Size") or 1
@@ -46,6 +47,7 @@ local function onCharacter(player, character)
 		local prey = other and other ~= player and other.Character:FindFirstChildOfClass("Humanoid")
 		if prey and prey.Health > 0 and sizeOf(player) > sizeOf(other) * 1.25 then
 			prey.Health = 0
+			playSound("Squish", root)
 			player.leaderstats.Eaten.Value += 1
 			grow(player, sizeOf(other) * 0.4)
 		end
@@ -81,6 +83,7 @@ for _, food in foods:GetChildren() do
 			return
 		end
 		food.Transparency = 1
+		playSound("Pop", hit)
 		grow(player, food:GetAttribute("Feeds") or 0.05)
 		task.wait(setting("FoodRespawn", 5))
 		local angle, far = math.random() * math.pi * 2, math.sqrt(math.random()) * arena

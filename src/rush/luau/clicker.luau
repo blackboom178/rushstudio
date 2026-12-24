@@ -11,6 +11,7 @@ local function setting(name, default)
 	local v = script:GetAttribute(name)
 	return if v == nil then default else v
 end
+--@sounds
 
 local data = {}
 
@@ -67,6 +68,10 @@ local function click(player)
 		return
 	end
 	d.last = os.clock()
+	if d.last - (d.heard or 0) > 0.12 then
+		d.heard = d.last
+		playSound("Click", crystal)
+	end
 	d.gems += d.power * (d.rebirths + 1)
 	send(player)
 end
@@ -82,6 +87,7 @@ remotes.Buy.OnServerEvent:Connect(function(player, kind)
 	if not d then
 		return
 	end
+	local before = d.gems
 	if kind == "Power" and d.gems >= price("Power", d.power - 1) then
 		d.gems -= price("Power", d.power - 1)
 		d.power += 1
@@ -90,6 +96,10 @@ remotes.Buy.OnServerEvent:Connect(function(player, kind)
 		d.auto += 1
 	elseif kind == "Rebirth" and d.gems >= rebirthPrice(d) then
 		data[player] = { gems = 0, power = 1, auto = 0, rebirths = d.rebirths + 1, last = 0 }
+		playSound("Win", crystal)
+	end
+	if data[player] == d and d.gems < before then
+		playSound("Buy", crystal)
 	end
 	send(player)
 end)

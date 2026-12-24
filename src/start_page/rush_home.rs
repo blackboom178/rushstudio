@@ -481,6 +481,21 @@ impl Editor {
     /// Problems and unsaved work, only when there are any.
     fn rush_messages(&mut self, ui: &mut Ui) {
         self.mobile_error_banner(ui);
+        crate::rush::contact::check(ui.ctx(), false);
+        if let Some(r) = crate::rush::contact::newer(false) {
+            kit::group(ui, "", "", |ui| {
+                let ready = !r.page.is_empty();
+                let sub = if !r.notes.is_empty() { r.notes.as_str() } else if ready { "Opens in your browser" } else { "The download isn't out yet" };
+                let title = format!("Version {} is {}", r.name(), if ready { "out" } else { "coming" });
+                if kit::row(ui, Some((if ready { "download" } else { "sparkles" }, t::accent())), &title, sub, if ready { Trail::Value("Get it") } else { Trail::None }, false).clicked() && ready {
+                    crate::rush::settings::open_place(ui, &r.page);
+                }
+                if kit::row(ui, None, if ready { "Not now" } else { "Got it" }, "", Trail::None, true).clicked() {
+                    haptic(HapticKind::Tick);
+                    crate::rush::contact::skip(&r);
+                }
+            });
+        }
         if !self.autosave.pending_recoveries.is_empty() {
             let n = self.autosave.pending_recoveries.len();
             let words = if n == 1 { "1 project has unsaved work".to_string() } else { format!("{n} projects have unsaved work") };

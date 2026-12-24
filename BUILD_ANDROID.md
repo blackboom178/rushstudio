@@ -55,22 +55,26 @@ adb logcat -s RushStudioActivity Rustudio   # logs (the native log tag kept its 
 
 ## Signing
 
-With no keystore configured, the script creates and uses a **debug
-keystore** (`~/.android/debug.keystore`). That's fine for testing, not for
-release. For a release:
+With no key configured, the script creates and uses a **test key**
+(`~/.android/debug.keystore`). Never hand out an app signed with it: it doesn't
+install over the real one.
+
+The real key was made on 2026-12-24 and lives outside this repository, in a
+folder with `rushstudio-release.keystore`, `password.txt` and
+`rushstudio.lineage`:
 
 ```sh
-keytool -genkeypair -v -keystore rushverse-release.jks -alias rushstudio \
-        -keyalg RSA -keysize 4096 -validity 10000
-export ANDROID_KEYSTORE=/secure/path/rushverse-release.jks
-export ANDROID_KEY_ALIAS=rushstudio
-export ANDROID_KEYSTORE_PASS=...   # from your secret store; never commit
-export ANDROID_KEY_PASS=...
+export ANDROID_RELEASE_KEYS=/secure/path/signing/release
 tools/android/build-apk.sh --arm64
 ```
 
-Keep the release keystore and passwords out of the repository. Losing the
-key means you can never update the app under the same package name.
+- Everyone who holds that folder can make updates that phones accept as
+  RushStudio. Keep it private and keep a second copy: without it, the app can
+  never be updated again under this name.
+- Builds up to rush.4 were signed with a test key. `rushstudio.lineage` is that
+  key's signed statement that the new one follows it (`apksigner rotate`), so
+  the app installs over those builds and keeps their projects. The test key can
+  no longer update an app that has the new signature.
 
 ## Google Play (AAB)
 
