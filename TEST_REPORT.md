@@ -1,6 +1,6 @@
 # Test report
 
-Date: 2026-12-24 · RushStudio 0.11.2-rush.5 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-24 · RushStudio 0.11.2-rush.6 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 emulator without hardware acceleration.
 
@@ -11,8 +11,8 @@ Everything below ran, and the results are copied from the tools' output.
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1038 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **66 passed**, 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1043 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| of these, `rush::` (the RushStudio layer) | ✅ **71 passed**, 0 failed |
 | `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **401** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
 | whole-app tests in `tests/` (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
@@ -68,11 +68,26 @@ them yet, and nothing was tried on Roblox.**
 
 Against the real service: a report typed in the app arrives word for word and
 with nothing else; one that is too long, empty or not a report is refused; the
-sixth within ten minutes is refused; nothing can be read from outside (404);
+sixth within ten minutes is refused; no report can be read from outside;
 the same build shows "You have the newest version", a newer one shows the card
 on Home; with no internet the app says so and keeps the words. The test
-reports and the test version were deleted. `tools/rush/service/test.mjs` has 5
-tests, all pass.
+reports and the test version were deleted.
+
+### User count and the private page (new in rush.6)
+
+| Check | Result |
+|---|---|
+| Nothing is sent before the person has read what is counted and answered | ✅ desktop build against a local copy of the service |
+| OK: one count, marked as new. A second start on the same day: nothing. The next day: one count, not new | ✅ |
+| "Don't count me", or the switch in Settings: nothing is ever sent | ✅ |
+| No internet: no message, no wait; the same count is sent on the next start and counted once | ✅ |
+| The finished app on the emulator, updated from dec24b: asks on Home, one count arrives at the real service, no second one after a restart | ✅ |
+| The service: a repeated count counts once, junk is refused, one sender and one day have a limit, a used link opens nothing, other browsers see only "This page is private" | ✅ `tools/rush/service/test.mjs`, 8 tests, and by hand on the real one |
+| dec24b phones: `/version` and `/problem` answer as before | ✅ |
+| The numbers page with 30 days of made-up numbers, dark and light | ✅ looked at; the made-up numbers never went into the real database except for one check, and were deleted |
+
+Not checked: how close the count is with many real phones, and the limit per
+sender against real phone networks (it is tested, but not from many places).
 
 ## 3. Speed (rush.4 compared with the Dec 23 app, rush.3)
 
@@ -111,21 +126,21 @@ The x86_64 build on the emulator (Android 11):
 
 | Check | Result |
 |---|---|
-| The app with the permanent key installs over the Dec 24 app (test key); the saved game is byte for byte the same | ✅ |
-| Afterwards, an app with the old test key | refused by Android (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) |
-| The final app over that one | installs in place; `Racing.rbxl` still byte for byte the same; it opens and plays |
-| Settings, "Updates and problems" | asked the real service and said "You have the newest version"; without internet it says it couldn't look |
+| rush.6 installs over dec24b, the version people have; both saved games are byte for byte the same | ✅ |
+| It starts, asks about the count on Home, and opens Tower Obby and plays it | ✅ |
+| Settings, "Updates and problems" | "You have the newest version", with the new "Count me" switch |
+| Earlier today, with rush.5: over the Dec 24 app (test key) | installs, games kept; afterwards Android refuses an app with the old test key |
 | Report a problem | typed on the phone's keyboard, sent, and arrived word for word; the test report was deleted |
 | A new Tower Obby in Play | runs; Android shows one open sound output with music going through it (not silent) |
-| Crashes in the system log | none |
+| Crashes in the system log | none. Once, while a game opened, one frame took over five seconds and Android closed the app as "not responding"; the emulator draws everything with the processor, at about 1 frame a second, and its own system apps did the same. It opened the same game on the next try |
 | The 3D picture | purple on this emulator, as in rush.4 (see KNOWN_LIMITATIONS.md) |
 
 Injecting 29 letters in the same instant (`adb shell input text`) lost the last
 12. Typing on the on-screen keyboard and words sent one at a time lost nothing.
 
-The arm64 file for phones: 43,106,823 bytes, versionCode 1102021, needs Android 9
+The arm64 file for phones: 43,115,015 bytes, versionCode 1102022, needs Android 9
 or newer, signed with the permanent key (signature scheme v3, with the old test
-key in its history), the same six permissions as rush.4. No key, password or
+key in its history), the same six permissions as rush.5. No key, password or
 test switch is inside. It has not been started on anything here.
 
 ## 6. Security check
@@ -138,21 +153,22 @@ outside penetration test.
 
 ## 7. Not tested
 
-- **A real phone.** Touch feel, speed, heat, battery and the look of the
-  blurred bars on a phone's own graphics chip. The arm64 app cannot run on
-  this machine.
+- **This version on a real phone.** The arm64 app cannot run on this machine.
+  rush.5 does run on real phones: a recording shows the 3D view, the
+  Roblox sign-in and publishing working.
 - **Any sound on Roblox**, and by ear in the app (see 2).
 - **Play with Roblox's character, camera and joystick.** They are downloaded
   from Roblox on the first start, and this machine isn't allowed to reach
   Roblox. The game logic above ran with the engine's stand-in character.
 - For the same reason: material textures, sky, avatars, the online templates
-  and Toolbox, signing in and publishing.
+  and Toolbox.
 - Drawing with Vulkan on Android (the emulator can't).
 - iOS: not built (needs a Mac).
 
 Checklist for a phone:
 
-- [ ] Install over the Dec 24 app; the games are still there and open
+- [ ] Install over the app you have; the games are still there and open
+- [ ] "Counting users" comes up once; then look at your numbers page
 - [ ] Add, Fight: drop in Slimes and a Sword, press Play, fight; listen to the sounds and the music
 - [ ] Settings, Updates and problems: send a report
 - [ ] Wait for the download, press Play, walk and jump, Stop
