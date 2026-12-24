@@ -17,6 +17,7 @@ pub mod academy;
 pub mod behaviors;
 pub mod behaviors_ui;
 pub mod contact;
+pub mod count;
 pub mod kit;
 pub mod library;
 pub mod mode;
@@ -55,6 +56,8 @@ pub struct RushState {
     pub undo_delete: Option<library::Deleted>,
     /// A short message on the home screens, and when it came up.
     pub note: Option<(String, rustudio_core::time::Instant)>,
+    /// The sheet that says people are counted, while it is up.
+    pub count_sheet: bool,
 }
 
 impl Default for RushState {
@@ -73,6 +76,7 @@ impl Default for RushState {
             shell: Default::default(),
             library: Default::default(),
             undo_delete: None,
+            count_sheet: false,
             note: None,
         }
     }
@@ -151,6 +155,41 @@ impl Editor {
         self.rush.academy.note_project_created();
     }
 
+    /// Counts this phone once a day, and says so first: on Home, once.
+    fn rush_count_ui(&mut self, ctx: &egui::Context) {
+        use kit::{Kind, Trail, W};
+        count::tick(ctx);
+        let mut open = self.rush.count_sheet || (self.start.visible && !self.rush.onboarding.visible && !self.rush.home.sheet_open && count::must_tell());
+        self.rush.count_sheet = open;
+        kit::sheet(ctx, kit::Sheet { id: "count", title: "Counting users", tall: (430.0 / ctx.content_rect().height()).clamp(0.4, 0.92) }, &mut open, |ui, open| {
+            egui::ScrollArea::vertical().id_salt("rush_count_body").auto_shrink([false, false]).scroll_source(egui::scroll_area::ScrollSource::ALL).show(ui, |ui| {
+                ui.style_mut().spacing.scroll = egui::style::ScrollStyle::floating();
+                ui.add_space(4.0);
+                kit::label(ui, count::WORDS, tokens::TYPE_BODY, W::Regular, tokens::text_dim());
+                ui.add_space(16.0);
+                kit::group(ui, "", "", |ui| {
+                    kit::row(ui, Some(("adjustments", tokens::accent())), "You can turn it off any time", "Settings, Updates and problems", Trail::None, true);
+                });
+                let w = ui.available_width();
+                let ok = kit::button(ui, w, None, "OK", Kind::Primary).clicked();
+                ui.add_space(10.0);
+                let no = kit::button(ui, w, None, "Don't count me", Kind::Quiet).clicked();
+                if no {
+                    count::set_on(false);
+                }
+                if ok || no {
+                    crate::android_bridge::haptic(crate::android_bridge::HapticKind::Click);
+                    *open = false;
+                }
+                ui.add_space(crate::android_bridge::safe_insets_for(ui.ctx())[3] + 24.0);
+            });
+        });
+        if self.rush.count_sheet && !open {
+            self.rush.count_sheet = false;
+            count::told();
+        }
+    }
+
     /// Per-frame RushStudio overlays (onboarding, Academy, tutorial coach).
     /// Call once per frame after the main UI.
     pub fn rush_overlays(&mut self, ctx: &egui::Context) {
@@ -169,6 +208,7 @@ impl Editor {
             return;
         }
         self.rush_onboarding_ui(ctx);
+        self.rush_count_ui(ctx);
         self.rush_academy_ui(ctx);
         self.rush_coach_ui(ctx);
         if self.rush.behaviors_window && !self.start.visible {

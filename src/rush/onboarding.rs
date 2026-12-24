@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::kit::{self, W};
 use super::motion::{self, Spring};
 use super::tokens as t;
-use super::{EditorMode, RushTemplate};
+use super::{count, EditorMode, RushTemplate};
 use crate::app::Editor;
 
 const DONE_KEY: &str = "rush_onboarding_done";
@@ -118,6 +118,8 @@ impl Editor {
             }
 
             let foot = if wide { 60.0 } else { 112.0 };
+            // Said here, before anything is counted.
+            let tell = count::must_tell();
             for page in 0..PAGES {
                 let dx = (page as f32 - x) * w;
                 if dx.abs() > w - 1.0 {
@@ -134,7 +136,7 @@ impl Editor {
                     let m = area.left() + area.width() * 0.52;
                     (Rect::from_min_max(area.min + vec2(24.0, 6.0), pos2(m, area.bottom() - 6.0)), Rect::from_min_max(pos2(m + 28.0, area.top()), pos2(area.right() - 28.0, area.bottom())))
                 } else {
-                    let h = if area.width() < 390.0 { 124.0 } else { 112.0 };
+                    let h = if area.width() < 390.0 { 124.0 } else { 112.0 } + if tell && page + 1 == PAGES { 34.0 } else { 0.0 };
                     (Rect::from_min_max(area.min + vec2(20.0, 4.0), pos2(area.right() - 20.0, area.bottom() - h)), Rect::from_min_max(pos2(area.left() + 28.0, area.bottom() - h), pos2(area.right() - 28.0, area.bottom())))
                 };
                 let art = Rect::from_center_size(art.center(), vec2(art.width().min(460.0), art.height().min(if wide { 420.0 } else { 520.0 })));
@@ -158,11 +160,15 @@ impl Editor {
                 let lay = if wide { kit::galley } else { kit::galley_centred };
                 let tg = lay(p, title, size, W::Bold, t::text(), words.width(), 2);
                 let bg = lay(p, body, t::TYPE_BODY + 1.0, W::Regular, t::text_dim(), words.width().min(380.0), 4);
-                let total = tg.size().y + 8.0 + bg.size().y;
+                let note = (tell && page + 1 == PAGES).then(|| lay(p, count::SHORT, t::TYPE_CAPTION, W::Regular, t::text_dim(), words.width().min(340.0), 3));
+                let total = tg.size().y + 8.0 + bg.size().y + note.as_ref().map_or(0.0, |n| n.size().y + 12.0);
                 let top = if wide { words.center().y - total * 0.5 } else { words.top() + 16.0 };
-                let ty = tg.size().y;
+                let (ty, by) = (tg.size().y, bg.size().y);
                 for (g, y, c) in [(tg, top, t::text()), (bg, top + ty + 8.0, t::text_dim())] {
                     p.galley(pos2(ax, y), g, c);
+                }
+                if let Some(n) = note {
+                    p.galley(pos2(ax, top + ty + by + 20.0), n, t::text_dim());
                 }
             }
 
@@ -197,6 +203,9 @@ impl Editor {
             }
         });
 
+        if (start.is_some() || close) && self.rush.onboarding.page + 1 == PAGES && count::must_tell() {
+            count::told();
+        }
         if let Some(tpl) = start {
             self.rush.onboarding.visible = false;
             mark_done();

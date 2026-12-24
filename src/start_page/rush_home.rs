@@ -1275,6 +1275,11 @@ impl Editor {
         if self.rush.onboarding.visible {
             return false;
         }
+        if self.rush.count_sheet {
+            self.rush.count_sheet = false;
+            crate::rush::count::told();
+            return true;
+        }
         if self.rush.home.sheet_open {
             self.rush.home.sheet_open = false;
             return true;

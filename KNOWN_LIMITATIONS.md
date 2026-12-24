@@ -101,6 +101,10 @@ iOS the data location follows the new app id anyway.
 - The address that takes problem reports is in the app, so anyone can find it
   and send text to it. It takes at most 5 reports from one sender in ten
   minutes, 150 a day and 2,600 letters each, and can't be read from outside.
+- The address that counts users is public in the same way, so counts can be
+  made up. One sender gets 40 in ten minutes and a day takes 15,000. The numbers
+  are close, not exact: phones that are offline or switched it off are missing,
+  and installing the app again counts as a new person.
 - A game's own scripts can reach the internet, and the phone's own network,
   once the game switches on HttpEnabled. Roblox Studio works the same way.
   Only play games from people you trust.

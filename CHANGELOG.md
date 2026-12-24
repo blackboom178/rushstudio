@@ -1,5 +1,22 @@
 # Changelog
 
+## RushStudio 0.11.2-rush.6 (2026-12-24), Rushverse
+
+### Added
+- **User count.** Once a day a phone says "one person used RushStudio", and
+  whether it was the first time (`src/rush/count.rs`). No name, account, game,
+  device number or app version is sent, and two days of one phone can't be
+  linked. People are told before the first count, at the end of the
+  introduction or on Home after an update, and can switch it off in Settings,
+  "Updates and problems". The numbers are on a private page of the same service.
+- A download page on the service (`/get`). Where its button goes can be changed
+  in the database, without a new app.
+
+### Fixed
+- A look for a newer version that got no answer (no internet) used up the day.
+  It now tries again after ten minutes, and an app left open for days looks
+  again too.
+
 ## RushStudio 0.11.2-rush.5 (2026-12-24), Rushverse
 
 ### Added

@@ -37,7 +37,7 @@ on top of it. See [What RushStudio adds](#what-rushstudio-adds).
 | Easy / Pro Mode | Easy hides advanced panels and puts Behaviors up front. Pro shows everything. Switching never touches your project or saved layout | `src/rush/mode.rs` |
 | Onboarding | Four skippable cards, shown once; ends with a one-tap starter game | `src/rush/onboarding.rs` |
 | Rush Academy | 9 lessons. The "first game" lesson ticks its steps from live editor state, and a coach card follows you in the editor | `src/rush/academy.rs` |
-| Privacy & safety | No self-installer: a newer version is only announced, and problem reports send only the text on the screen, raw-cookie sign-in hidden, `REQUEST_INSTALL_PACKAGES` permission removed | `src/update.rs`, `src/account_ui.rs`, `tools/android/AndroidManifest.xml` |
+| Privacy & safety | No self-installer: a newer version is only announced, and problem reports send only the text on the screen, the daily user count says nothing about who or which phone and has a switch, raw-cookie sign-in hidden, `REQUEST_INSTALL_PACKAGES` permission removed | `src/update.rs`, `src/account_ui.rs`, `tools/android/AndroidManifest.xml` |
 
 Everything upstream Rustudio does still works: Explorer, Properties, the
 script editor with autocomplete, terrain, animation, plugins, the AI

@@ -1,5 +1,5 @@
-//! The two things RushStudio asks its makers' server for: "is there a newer
-//! version?", and "here is a problem". Both need an address
+//! Two of the three things RushStudio says to its makers' server: "is there a
+//! newer version?", and "here is a problem" (the third is in `count`). Both need an address
 //! ([`branding::NEW_VERSION_URL`], [`branding::PROBLEM_URL`]); while one is
 //! empty its button does not exist anywhere in the app and nothing is sent.
 //!
@@ -10,6 +10,7 @@
 //!   account, no project, no log, nothing in the background.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -19,6 +20,8 @@ use serde_json::{json, Value};
 
 /// How long an answer about versions is good for.
 const DAY: u64 = 24 * 3600;
+/// How long to wait after a look that got no answer (no internet, usually).
+const AGAIN: u64 = 10 * 60;
 const ASKED: &str = "rush_version_asked";
 const ANSWER: &str = "rush_version_answer";
 const SKIPPED: &str = "rush_version_skipped";
@@ -44,12 +47,12 @@ pub fn problem_url() -> Option<String> {
 }
 /// Is there anything to show at all?
 pub fn any() -> bool {
-    version_url().is_some() || problem_url().is_some()
+    version_url().is_some() || problem_url().is_some() || super::count::url().is_some()
 }
 
 /// The host of a web address this app will talk to: https, or this same
 /// computer when a tester runs a server on it.
-fn host(url: &str) -> Option<&str> {
+pub(super) fn host(url: &str) -> Option<&str> {
     let (rest, local) = match url.strip_prefix("https://") {
         Some(r) => (r, false),
         None => (url.strip_prefix("http://")?, true),
@@ -61,7 +64,7 @@ fn host(url: &str) -> Option<&str> {
     Some(h)
 }
 
-fn agent(url: &str) -> ureq::Agent {
+pub(super) fn agent(url: &str) -> ureq::Agent {
     rustudio_account::http::agent_with_config(
         ureq::Agent::config_builder()
             .http_status_as_error(false)
@@ -124,8 +127,12 @@ pub enum Look {
 }
 
 static LOOK: Mutex<Look> = Mutex::new(Look::Idle);
+/// A look is on its way.
+static ASKING: AtomicBool = AtomicBool::new(false);
+/// Nothing to do by itself before this second (Home asks on every frame).
+static NOT_BEFORE: AtomicU64 = AtomicU64::new(0);
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 fn saved_u64(k: &str) -> u64 {
@@ -136,30 +143,63 @@ pub fn auto() -> bool {
 }
 pub fn set_auto(on: bool) {
     rs::set(AUTO, Some(Value::Bool(on)));
+    NOT_BEFORE.store(0, Relaxed);
 }
 
 pub fn look() -> Look {
     LOOK.lock().map(|l| l.clone()).unwrap_or_default()
 }
 
+/// What to do without being asked, `t` seconds into history.
+#[derive(Debug, PartialEq)]
+enum Now {
+    /// The last answer is less than a day old: use it, and look again then.
+    Use(Release, u64),
+    Ask,
+}
+fn by_itself(t: u64, asked: u64, answer: Option<Release>) -> Now {
+    match answer {
+        // (A clock that was set back must not stop the looking for ever.)
+        Some(r) if t.abs_diff(asked) < DAY => Now::Use(r, asked.min(t) + DAY),
+        _ => Now::Ask,
+    }
+}
+
 /// Asks once a day (or now, when `asked`) and wakes the screen when it knows.
+/// A look without an answer doesn't use up the day.
 pub fn check(ctx: &egui::Context, asked: bool) {
     if cfg!(test) {
         return; // tests never call home
     }
+    let t = now();
+    if !asked && t < NOT_BEFORE.load(Relaxed) {
+        return;
+    }
     let Some(url) = version_url() else { return };
-    let Ok(mut l) = LOOK.lock() else { return };
-    if *l == Look::Asking || (!asked && (*l != Look::Idle || !auto())) {
+    if ASKING.load(Relaxed) {
         return;
     }
-    if !asked && now().saturating_sub(saved_u64(ASKED)) < DAY {
-        // Yesterday's answer still stands.
-        *l = rs::saved_value(ANSWER).and_then(|v| release(v.as_str()?, &url)).map_or(Look::Failed, Look::Known);
-        return;
+    if !asked {
+        NOT_BEFORE.store(t + AGAIN, Relaxed);
+        if !auto() {
+            return;
+        }
+        let answer = rs::saved_value(ANSWER).and_then(|v| release(v.as_str()?, &url));
+        if let Now::Use(r, until) = by_itself(t, saved_u64(ASKED), answer) {
+            NOT_BEFORE.store(until, Relaxed);
+            if let Ok(mut l) = LOOK.lock() {
+                *l = Look::Known(r);
+            }
+            return;
+        }
     }
-    *l = Look::Asking;
-    drop(l);
-    rs::set(ASKED, Some(json!(now())));
+    // News already on the screen stays there while we look again.
+    if let Ok(mut l) = LOOK.lock() {
+        if asked || !matches!(*l, Look::Known(_)) {
+            *l = Look::Asking;
+        }
+    }
+    ASKING.store(true, Relaxed);
     let ctx = ctx.clone();
     std::thread::spawn(move || {
         let body = (|| {
@@ -174,10 +214,15 @@ pub fn check(ctx: &egui::Context, asked: bool) {
         let known = body.as_deref().and_then(|b| release(b, &url));
         if known.is_some() {
             rs::set(ANSWER, body.map(Value::String));
+            rs::set(ASKED, Some(json!(now())));
+            NOT_BEFORE.store(now() + DAY, Relaxed);
         }
         if let Ok(mut l) = LOOK.lock() {
-            *l = known.map_or(Look::Failed, Look::Known);
+            if known.is_some() || !matches!(*l, Look::Known(_)) {
+                *l = known.map_or(Look::Failed, Look::Known);
+            }
         }
+        ASKING.store(false, Relaxed);
         ctx.request_repaint();
     });
 }
@@ -318,6 +363,18 @@ mod tests {
         ] {
             assert_eq!(release(bad, from), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn one_look_a_day_unless_it_got_no_answer() {
+        let r = release(r#"{"version":"0.12","build":30,"page":null}"#, "https://rush.example/v").unwrap();
+        let t = 1_800_000_000;
+        assert_eq!(by_itself(t, t - 100, Some(r.clone())), Now::Use(r.clone(), t - 100 + DAY));
+        assert_eq!(by_itself(t, t - DAY, Some(r.clone())), Now::Ask);
+        // Asked, but nothing came back (an older build noted the time anyway).
+        assert_eq!(by_itself(t, t - 100, None), Now::Ask);
+        // The clock was years ahead when it last asked.
+        assert_eq!(by_itself(t, t + 400 * DAY, Some(r)), Now::Ask);
     }
 
     #[test]

@@ -10,7 +10,7 @@ use rustudio_engine::ti;
 
 use super::kit::{self, Kind, Trail, W};
 use super::motion::{self, MotionPref, Spring};
-use super::{contact, library, tokens as t, EditorMode};
+use super::{contact, count, library, tokens as t, EditorMode};
 use crate::android_bridge::{self, haptic, HapticKind};
 use crate::app::Editor;
 
@@ -57,7 +57,7 @@ impl Cat {
             Self::Account => "Roblox sign-in",
             Self::Storage => "Projects, versions, downloads",
             Self::Support => "YouTube and Instagram",
-            Self::Help => "New versions, report a problem",
+            Self::Help => "New versions, user count, reports",
             Self::About => "Version, credits, licences",
         }
     }
@@ -615,6 +615,14 @@ impl Editor {
                 }
                 if kit::row(ui, None, "Look once a day", "", Trail::Switch(auto), true).clicked() {
                     contact::set_auto(!auto);
+                }
+            });
+        }
+        if count::url().is_some() {
+            kit::group(ui, "User count", count::WORDS, |ui| {
+                let on = count::on();
+                if kit::row(ui, None, "Count me", "", Trail::Switch(on), true).clicked() {
+                    count::set_on(!on);
                 }
             });
         }

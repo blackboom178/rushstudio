@@ -60,6 +60,11 @@ pub const NEW_VERSION_URL: Option<&str> = Some("https://rushstudio-app.pages.dev
 /// Where "Report a problem" sends its text: an https address that takes a POST
 /// of `{"content": "…"}`. `None` = no such button anywhere.
 pub const PROBLEM_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/problem");
+/// Where a phone says, once a day, "one person used RushStudio": an https
+/// address that takes a POST of `{"new": true, "once": "…"}`. What that holds
+/// and what it never holds is in `src/rush/count.rs`. `None` = nobody is
+/// counted and Settings has no switch for it.
+pub const COUNT_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/count");
 
 /// Whether the UI offers pasting a raw `.ROBLOSECURITY` cookie. RushStudio
 /// keeps this off: it never asks users for their session cookie. Sign-in uses
