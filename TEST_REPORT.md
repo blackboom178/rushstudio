@@ -151,7 +151,21 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
 
 ## 5. Android
 
-The x86_64 build on the emulator (Android 11):
+rush.7, x86_64 build on the emulator (Android 11):
+
+| Check | Result |
+|---|---|
+| Installs over dec24c (rush.6); both saved games are byte for byte the same and on Home; Tower Obby opened | ✅ |
+| By finger: More, "Check your game", "Screens", a main menu added, its button dragged, seen in Play, pressed, and gone | ✅ |
+| MCP Server: off at first, the switch turns it on, no key is refused, off again | ✅ |
+| Installs over dec24b (rush.5), the version people have; a Tycoon made in it is byte for byte the same and on Home, and the question about the user count comes up | ✅ |
+
+Taps and drags were sent to the touch screen by a tool. The emulator draws about
+one frame a second, and Android itself restarted several times while it started up.
+After these checks one line was changed (a menu no longer covers the world while
+building). That was checked on the desktop build and is in the arm64 file.
+
+rush.6 and before, the same way:
 
 | Check | Result |
 |---|---|
@@ -167,9 +181,9 @@ The x86_64 build on the emulator (Android 11):
 Injecting 29 letters in the same instant (`adb shell input text`) lost the last
 12. Typing on the on-screen keyboard and words sent one at a time lost nothing.
 
-The arm64 file for phones: 43,115,015 bytes, versionCode 1102022, needs Android 9
+The arm64 file for phones: 43,336,199 bytes, versionCode 1102023, needs Android 9
 or newer, signed with the permanent key (signature scheme v3, with the old test
-key in its history), the same six permissions as rush.5. No key, password or
+key in its history), the same six permissions as rush.6. No key, password or
 test switch is inside. It has not been started on anything here.
 
 ## 6. Security check
