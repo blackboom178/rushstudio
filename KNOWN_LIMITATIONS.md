@@ -94,7 +94,7 @@ matter for a public release.
   the Upright preview if your game can be held that way.
 - The game check reads a game, it doesn't play it. "Nothing is broken" means
   that none of the mistakes it knows are there.
-- Pets and talking characters are built from blocks and don't walk around.
+- Talking characters are built from blocks and stand where you put them.
 
 ## Engine (inherited from Rustudio)
 
