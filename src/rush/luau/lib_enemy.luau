@@ -70,6 +70,15 @@ local function healthBar(root, humanoid, height)
 	end)
 end
 
+-- Enemies walk through each other, so a crowd never piles up on itself.
+local PhysicsService = game:GetService("PhysicsService")
+pcall(function()
+	PhysicsService:RegisterCollisionGroup("RushEnemies")
+end)
+pcall(function()
+	PhysicsService:CollisionGroupSetCollidable("RushEnemies", "RushEnemies", false)
+end)
+
 -- Builds one enemy standing at `position`.
 local function makeEnemy(kind, position, scale, health, speed)
 	local model = Instance.new("Model")
@@ -78,6 +87,7 @@ local function makeEnemy(kind, position, scale, health, speed)
 	root.Name = "HumanoidRootPart"
 	root.Size = Vector3.new(2, 2, 1) * scale
 	root.Transparency = 1
+	root.CollisionGroup = "RushEnemies"
 	root.CFrame = CFrame.new(position + Vector3.new(0, 3.2 * scale, 0))
 	root.Parent = model
 	model.PrimaryPart = root
@@ -199,6 +209,9 @@ local function runEnemy(kind, position, stats, onDefeated)
 
 	task.spawn(function()
 		local step, nextHit, lastSpot = 0, 0, root.Position
+		-- Everyone comes from their own side.
+		local angle = math.random() * math.pi * 2
+		local side = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (1 + 1.5 * scale)
 		while not over do
 			-- Fell out of the world, or its folder was cleared.
 			if not root.Parent or root.Position.Y < position.Y - 60 then
@@ -208,7 +221,7 @@ local function runEnemy(kind, position, stats, onDefeated)
 			local target, targetRoot, distance = nearestPlayer(root.Position, stats.Sight)
 			if target then
 				local reach = 2.2 + 1.6 * scale
-				humanoid:MoveTo(targetRoot.Position)
+				humanoid:MoveTo(targetRoot.Position + side)
 				if distance < reach + 1.5 and math.abs(targetRoot.Position.Y - root.Position.Y) < 4 * scale and os.clock() > nextHit then
 					nextHit = os.clock() + stats.Cooldown
 					target:TakeDamage(stats.Damage)
