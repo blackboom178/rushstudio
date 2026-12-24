@@ -476,6 +476,12 @@ fn screen(name: &str, open: bool, hold: bool, items: &[Made]) -> InstanceBuilder
 /// Puts one of [`STARTS`] into the game, with the scripts it needs.
 pub(super) fn add_start(d: &mut Document, start: &str) -> Option<Ref> {
     let gui = service(d, "StarterGui")?;
+    // A menu would lie over the world while building. The screen maker shows it;
+    // Play and Roblox don't look at this switch. Somebody's own screens stay.
+    let first = !d.dom.get_by_ref(gui).is_some_and(|g| g.children().iter().any(|&c| d.class_of(c).as_deref() == Some("ScreenGui")));
+    if first {
+        d.set_props("Hide screens while building", vec![(gui, ustr("ShowDevelopmentGui"), Variant::Bool(false))], None);
+    }
     keep_scripts(d);
     let want = if start == "Empty screen" { "Screen" } else { start };
     let name = free_name(d, gui, want, None);
@@ -1525,6 +1531,20 @@ pub(super) mod tests {
             let back = l.rect(size);
             assert!((back.min - r.min).length() < 1.1 && (back.max - r.max).length() < 1.1, "{r:?} {back:?}");
         }
+    }
+
+    #[test]
+    fn a_menu_does_not_cover_the_world_while_building() {
+        let mut d = place_();
+        add_start(&mut d, "Main menu").unwrap();
+        let gui = service(&d, "StarterGui").unwrap();
+        assert!(matches!(d.prop(gui, "ShowDevelopmentGui"), Some(Variant::Bool(false))));
+        // Someone who made their own screens sees them as before.
+        let mut d = place_();
+        let gui = service(&d, "StarterGui").unwrap();
+        d.insert(gui, InstanceBuilder::new("ScreenGui"));
+        add_start(&mut d, "Shop").unwrap();
+        assert!(!matches!(d.prop(gui, "ShowDevelopmentGui"), Some(Variant::Bool(false))));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Test report
 
-Date: 2026-12-24 · RushStudio 0.11.2-rush.6 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-24 · RushStudio 0.11.2-rush.7 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 emulator without hardware acceleration.
 
@@ -11,8 +11,8 @@ Everything below ran, and the results are copied from the tools' output.
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1043 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **71 passed**, 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1064 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| of these, `rush::` (the RushStudio layer) | ✅ **92 passed**, 0 failed |
 | `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **401** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
 | whole-app tests in `tests/` (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
@@ -38,7 +38,7 @@ what the game does, with the final code.
 | Coin Simulator | coins, upgrade |
 | Baseplate | builds, opens, saves (nothing to play) |
 
-All 23 behaviors ran in Play inside these games and in two test places for the
+All 27 behaviors ran in Play inside these games and in the test places for the
 ready-made pieces (teleporter, speed and jump pads, spinner, mover, door,
 button, spawn point, vanishing platform).
 
@@ -73,7 +73,33 @@ the same build shows "You have the newest version", a newer one shows the card
 on Home; with no internet the app says so and keeps the words. The test
 reports and the test version were deleted.
 
-### User count and the private page (new in rush.6)
+### Saved progress, characters, screens, scripts and the game check (new in rush.7)
+
+Played in RushStudio's own engine, with taps and keys on the screen where a
+player would tap. **None of it was tried on Roblox.**
+
+| Check | Result |
+|---|---|
+| A village: talk, pick answers, take a quest, collect 10 coins, get the reward, the quest closes | ✅ |
+| Adopt a dog, it follows and keeps up; swap it for a dragon; only one pet at a time; too few coins buys nothing | ✅ |
+| Leave and come back: coins, the finished quest, a bought speed upgrade, the weapon, the pet and the checkpoint are back | ✅ |
+| A data store that fails, is locked by another server or holds damaged numbers: the old progress is never written over | ✅ tested with a stand-in store |
+| Two unpublished games on one phone keep separate progress; renaming, deleting and bringing back a game takes it along; "Start over in Play" clears it | ✅ |
+| While building, a new menu doesn't cover the world (it did on the emulator; fixed) | ✅ |
+| Screens: the main menu holds players until Play; the health bar and coin counter follow; the Shop button and a pad open the shop; buying takes the coins on the server; made-up requests do nothing; Close closes; chat and item bar step aside | ✅ |
+| The screen maker: pick, drag with snapping, resize, edit, undo, four device previews, portrait and landscape | ✅ |
+| All 24 ready-made scripts together in one game, each checked for what it says it does; Sprint and Dash also with their phone buttons | ✅ |
+| The game check: every template is clean; a game with a script mistake, a missing target, no spawn point, loose parts and a script in the wrong place lists each one, and the one-tap fixes fix them and can be undone | ✅ |
+| 9,000 parts are checked in under 1.5 seconds on this machine | ✅ |
+
+### MCP Server (from Rustudio)
+
+Off until switched on. On the desktop build and on the emulator: the page opens,
+the switch works, and the server on the device refuses a client without the key
+(401). On the desktop build it lists its tools to a client with the key. The way in from outside the phone goes through Rustudio's own
+relay, web.rustudio.org, which couldn't be reached from here: **not tried**.
+
+### User count and the private page (rush.6)
 
 | Check | Result |
 |---|---|
@@ -103,6 +129,9 @@ phone's numbers will differ; the ratios are what matter.
 | A game at the same quality, script and physics work | 1 to 1.7 ms a frame | the same |
 | New effects in the template games | | about 3% at quality 5, nothing at 1 |
 | Memory | | the same; 150 MB on Home and 186 MB in the editor on the emulator |
+
+rush.7, same way: the editor untouched uses as much as rush.5 (22% and 23% on this
+busy machine, and the same memory), the screen maker 3%.
 
 "Automatic" switched to lighter graphics by itself in a deliberately slow run.
 
