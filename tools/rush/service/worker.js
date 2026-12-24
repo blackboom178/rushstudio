@@ -264,7 +264,7 @@ details{margin-top:16px}summary{cursor:pointer;padding:10px 0;font-weight:600}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:9px 0;border-top:1px solid var(--line);text-align:right;font-weight:400}
 th{color:var(--dim);font-size:14px;border:0}th:first-child,td:first-child{text-align:left}
-form{display:contents}
+form{display:contents}[hidden]{display:none!important}
 .btn{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:14px;border-radius:16px;font-weight:650;cursor:pointer;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
 .btn.main{background:var(--press);border-color:transparent;color:#fff}
 .btn:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
