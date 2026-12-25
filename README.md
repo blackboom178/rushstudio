@@ -62,8 +62,15 @@ nothing gets in without your yes.
 newest version for phones with Android 9 or newer, with its size and checksum.
 Android asks once whether your browser may install apps.
 
-The [tags](../../tags) in this repository hold the source of each version that
-was handed out.
+The exact source of each version that was handed out:
+
+| App file | Version | Source | SHA-256 of the file |
+|---|---|---|---|
+| RushStudio-dec25.apk | 0.11.2-rush.8 | [`8ae30fa`](../../tree/8ae30fa0db41cb2590f93ddbb718bbdf04206758) | `d90a99bc…47b4541` |
+| RushStudio-dec24d.apk | 0.11.2-rush.7 | [`0906e49`](../../tree/0906e49a11e004b3eefa9d30b4c9b3a20bdcf73c) | `3024d454…ec9a74f` |
+| RushStudio-dec24b.apk | 0.11.2-rush.5 | [`a27bb08`](../../tree/a27bb085fd9c834ae3ccfdb1c01cf3000a11f1a0) | `f34fc188…fe80d6e` |
+
+What each one brought is in the [changelog](CHANGELOG.md).
 
 ## Build it yourself
 
