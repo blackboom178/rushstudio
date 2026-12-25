@@ -68,9 +68,15 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
    Users don't see them. Renaming them would make every upstream merge
    conflict and would orphan saved data. Only user-visible strings and
    platform identifiers were rebranded.
-5. **The updater is off** until Rushverse runs a release feed: a fork must
-   not offer upstream builds.
-6. **No raw-cookie sign-in UI.** Quick Login (approve a code on roblox.com)
+5. **Upstream's updater is off**: a fork must not offer upstream builds.
+   RushStudio has its own (`src/rush/update.rs`). It takes a file only from its
+   own site, in parts, and gives it to Android only when the size and SHA-256
+   are the announced ones and the package, version and signing key are right.
+6. **A version can be required, but a mistake can't lock anyone out.** The lock
+   shows only after the service answered in this run, never over an open game,
+   and gives way ("Carry on for now") as soon as the update itself can't be had.
+   The service refuses to require a version whose file isn't complete.
+7. **No raw-cookie sign-in UI.** Quick Login (approve a code on roblox.com)
    is the only sign-in offered.
 
 ## Design layer
@@ -96,7 +102,7 @@ indices per lesson).
 
 - Roblox: its own content, assets, sign-in and publishing, as upstream does.
 - `rushstudio-app.pages.dev` (`tools/rush/service`): is there a newer version,
-  a problem report when someone sends one, and the daily user count for those
+  its file when someone taps Update, a problem report when someone sends one, and the daily user count for those
   who left it on. It says nothing about who or which phone.
 - `rushstudio-mcp.pages.dev` (`tools/rush/mcp`): only while MCP is switched on,
   so that AI apps on other devices can reach the app.

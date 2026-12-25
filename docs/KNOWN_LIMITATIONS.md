@@ -23,9 +23,15 @@ matter for a public release.
 4. **App Store and GPL** (iOS): see BUILD_IOS.md. Get legal advice first.
 5. **Brand.** The logo, icon and palette were designed for this app and are
    not registered marks. `tools/rush/logo.py` draws the logo.
-6. **Updates are announced, not installed.** The app looks once a day for a
-   newer version number at `branding::NEW_VERSION_URL` and opens a web page. It
-   can't install packages by itself, on purpose. Upstream's own updater stays off.
+6. **Updates start with a tap.** The app looks once a day for a newer version,
+   and downloads and installs it only after someone taps Update. Android asks
+   once whether RushStudio may install apps, and may ask to confirm each time.
+   Upstream's own updater stays off.
+7. **Google's developer verification.** Google is starting to require that apps
+   installed outside its store come from a registered developer, country by
+   country from 2027. An app that isn't registered then can't be installed or
+   updated on certified phones without extra steps, whoever delivers the file.
+   The person who publishes RushStudio has to register it.
 
 ## Spec items not implemented yet
 

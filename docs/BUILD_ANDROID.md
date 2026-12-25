@@ -75,6 +75,12 @@ tools/android/build-apk.sh --arm64
   the app installs over those builds and keeps their projects. The test key can
   no longer update an app that has the new signature.
 
+## Trying updates
+
+`RUSH_TEST_SITE=http://10.0.2.2:8787 tools/android/build-apk.sh --x86_64` makes
+an app that asks a service on your own computer instead of the real one. Its
+file name ends in `-TEST`. Never give such a build to anyone.
+
 ## Google Play (AAB)
 
 Google Play requires an Android App Bundle (`.aab`). The Gradle-free script
@@ -90,7 +96,10 @@ Note the GPL-3.0 source obligation for Play releases too.
   Activity `RushStudioActivity`. JNI exports renamed to match
   (`Java_com_rushverse_rushstudio_RushStudioActivity_*`).
 - Label "RushStudio"; launcher icons at the proper densities.
-- `REQUEST_INSTALL_PACKAGES` removed (the in-app updater is disabled).
+- Updates come from RushStudio's own site through Android's package installer
+  (`REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`,
+  `UpdateReceiver`). Upstream's updater is disabled. A Google Play build has to
+  leave both permissions out.
 - Keep-alive notification channel and text rebranded.
 
 ## Result in this environment

@@ -99,6 +99,7 @@ There is no account with us and no advertising. The app talks to Roblox, and to
 two small services whose code is here:
 
 - [`tools/rush/service`](tools/rush/service): is there a newer version, the
+  app file itself for an update you tapped, the
   problem reports you choose to send, and a count of how many people used the app
   today. The count says nothing about you or your phone, the app asks first, and
   Settings has a switch for it.

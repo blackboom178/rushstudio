@@ -46,8 +46,9 @@ pub const ANDROID_UPDATE_FEED: Option<&str> = None;
 
 /// Where RushStudio looks, once a day, for a newer version: an https address
 /// that answers `{"version": "0.12", "build": 30, "page": "https://…", "notes": "…"}`
-/// with `page` on the same site, or `null` while there is no download. The app
-/// only tells people and opens the page; it never installs anything. `None` =
+/// with `page` on the same site, or `null` while there is no download. With a
+/// `file` the app can fetch and install it after a tap, and `oldest` is the
+/// first build that may still be used (`src/rush/update.rs`). `None` =
 /// no update button anywhere. The service is `tools/rush/service`.
 pub const NEW_VERSION_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/version");
 /// Where "Report a problem" sends its text: an https address that takes a POST

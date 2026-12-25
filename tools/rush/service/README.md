@@ -1,12 +1,14 @@
 # The service behind RushStudio
 
-One Cloudflare Pages project (`rushstudio-app`) and one D1 database
-(`rushstudio-app`). `worker.js` is all of it.
+One Cloudflare Pages project (`rushstudio-app`), one D1 database
+(`rushstudio-app`) and one KV store for the app file. `worker.js` is all of it.
 
 | Address | What it does |
 |---|---|
 | `GET /version` | the newest announced version, as the app reads it |
-| `GET /get` | its download page: name, size, SHA-256 and a button to `link` |
+| `GET /get` | its download page: name, size, SHA-256 and a button |
+| `GET /RushStudio.apk` | the newest version as one file, for a browser |
+| `GET /part/<sha256>/<n>` | one part of it, for the app |
 | `POST /problem` | keeps one report: its text and the time |
 | `POST /count` | adds one to today's counters: `{"new": bool, "once": "32 hex letters"}` |
 | `GET /numbers` | the private page with the user count |
@@ -17,11 +19,24 @@ the service has no way to read one from outside. Delete the ones you're done
 with: at 3,000 it takes no more. A day takes at most 150, one sender at most 5
 in ten minutes, one report at most 2,600 letters.
 
-**Announce a version:** in the same place, add a row to `release`: `build`
-(`tools/android/.build-number`), `version`, `notes` (a few words), `link` (the
-https address of the file), `bytes` and `sha256` of the file. While `link` is
-empty the app says the version is coming and shows no button. The link can be
-changed at any time. Leave `page` empty. Apps see it within a day.
+**Announce a version:** on the private page, under **The app file**, choose the
+finished APK. The page reads its version, refuses another app or another signing
+key, and sends it up in parts. Nobody sees it until **Show it to everyone**.
+Phones then see it within a day.
+
+**Require a version:** **Older versions must update** on the same card. Builds
+from 25 on then show "Time to update" until they have it, and can carry on if the
+download itself fails. Older builds don't know about this and keep working.
+**Let older versions work again** takes it back at once.
+
+**Take a version back:** **Take it back** removes the row and the file.
+
+**A download somewhere else:** a row in `release` with `link` (an https address)
+and without `part` still works as before: the app opens the page in a browser.
+
+**What it can carry:** the free KV plan gives 1 GB and 100,000 reads a day. A
+download is about eleven reads, so roughly 9,000 downloads a day. When that runs
+out the app says the download isn't answering and nobody is locked out.
 
 **The numbers:** `days` holds one row a day: `people` who used the app and how
 many were `fresh` (counted for the first time). Days are Indian. `once` holds
@@ -38,5 +53,7 @@ in D1 run
 
 `DELETE FROM doors` signs every device out.
 
-**Test:** `node --test tools/rush/service/test.mjs`. `worker.js` goes up as the
-project's `_worker.js`, with the database bound as `DB`.
+**Test:** `node --test tools/rush/service/test.mjs` and `files.test.mjs` (it wants
+`miniflare`; set `APK` to a finished app to read a real one). `worker.js` goes up
+as the project's `_worker.js`, with the database bound as `DB` and the KV store as
+`FILES`.
