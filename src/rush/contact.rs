@@ -182,6 +182,12 @@ fn by_itself(t: u64, asked: u64, answer: Option<Release>) -> Now {
     }
 }
 
+/// The last answer turned out to be out of date: ask again right away.
+pub fn look_again() {
+    rs::set(ASKED, None);
+    NOT_BEFORE.store(0, Relaxed);
+}
+
 /// Asks once a day (or now, when `asked`) and wakes the screen when it knows.
 /// A look without an answer doesn't use up the day.
 pub fn check(ctx: &egui::Context, asked: bool) {

@@ -96,9 +96,9 @@ impl Why {
         match self {
             Why::Internet => ("The download stopped", "Check your internet. It carries on where it was.".into()),
             Why::Server => ("The download isn't answering", "Try again in a little while.".into()),
-            Why::Full => ("Not enough space", format!("Free up about {} on this phone, then try again.", mb(space_needed(p)))),
+            Why::Full => ("Not enough space", format!("It needs {} free on this phone while it installs.", mb(space_needed(p)))),
             Why::Damaged => ("The file came in damaged", "Nothing was installed. Try again.".into()),
-            Why::NotOurs => ("That isn't the real RushStudio", "Nothing was installed. Please report this to us.".into()),
+            Why::NotOurs => ("That file isn't ours", "Nothing was installed. Please report this to us.".into()),
             Why::Cancelled => ("Not installed yet", "Tap Install when you're ready.".into()),
             Why::Refused => ("Android didn't install it", "Your games are fine. You can try again, or get it in your browser.".into()),
         }
@@ -124,7 +124,8 @@ pub enum Step {
 
 #[derive(Default)]
 struct Job {
-    build: u64,
+    /// Which file this is about.
+    of: String,
     step: Step,
     /// Goes up whenever what is running should stop.
     run: u64,
@@ -133,7 +134,7 @@ struct Job {
     done: Option<Instant>,
 }
 
-static JOB: Mutex<Job> = Mutex::new(Job { build: 0, step: Step::Idle, run: 0, moved: None, done: None });
+static JOB: Mutex<Job> = Mutex::new(Job { of: String::new(), step: Step::Idle, run: 0, moved: None, done: None });
 /// "Carry on for now", until the app starts again.
 static LET_IN: AtomicBool = AtomicBool::new(false);
 
@@ -149,8 +150,9 @@ pub fn can() -> bool {
 /// What about this version right now? Also notices a connection that died.
 fn step(r: &Release) -> Step {
     job(|j| {
-        if j.build != r.build {
-            *j = Job { build: r.build, run: j.run + 1, ..Default::default() };
+        let of = r.file.as_ref().map_or("", |p| &p.sha256);
+        if j.of != of {
+            *j = Job { of: of.into(), run: j.run + 1, ..Default::default() };
         }
         if matches!(j.step, Step::Getting(_)) && j.moved.is_some_and(|m| m.elapsed() > STALLED) {
             j.run += 1;
@@ -236,11 +238,15 @@ fn start(ctx: &egui::Context, r: &Release) {
         }));
         ours(&mut |j| {
             j.done = result.is_ok().then(Instant::now);
-            j.step = match result {
+            j.step = match &result {
                 Ok(()) => Step::Ready,
-                Err(w) => Step::Stopped(w),
+                Err(w) => Step::Stopped(*w),
             };
         });
+        // Perhaps it was taken back, or replaced by a newer one.
+        if result == Err(Why::Server) {
+            contact::look_again();
+        }
         ctx.request_repaint();
     });
 }
