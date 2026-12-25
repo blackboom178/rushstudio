@@ -188,6 +188,12 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
 
 ## 5. Android
 
+rush.9: see "Updates inside the app" above, on Android 14 and 11. The arm64 file for
+phones: 43,401,735 bytes, versionCode 1102025, signed with the same key as rush.8,
+and two more permissions (`REQUEST_INSTALL_PACKAGES`,
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`). It has not been started on anything here.
+After those checks one sentence on the screen was changed.
+
 rush.8, x86_64 build on the emulator (Android 11): installs over dec24d (rush.7),
 the version people have; a saved Tycoon is byte for byte the same, opens, and
 runs in Play; no crash in the system log. The arm64 file for phones: 43,373,063
