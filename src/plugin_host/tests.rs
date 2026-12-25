@@ -2364,13 +2364,13 @@ fn bundled_vide_suite_plugins_load_act_and_unmount_cleanly() {
     let cg = doc.find_child(doc.dom.root_ref(), "CoreGui").expect("CoreGui");
     host.trigger(super::Trigger::Fire(fv_btn, "Click"));
     frames(&mut host, &mut doc, 4);
-    let fv_hud = doc.find_named(cg, "RustudioForceVisualization").expect("ForceVisualization CoreGui HUD");
+    let fv_hud = doc.find_named(cg, "RushStudioForceVisualization").expect("ForceVisualization CoreGui HUD");
     let net_btn = doc.find_named(fv_hud, "Toggle_DrawTotalNetForce").expect("Toggle_DrawTotalNetForce");
     host.trigger(super::Trigger::Fire(net_btn, "Activated"));
     frames(&mut host, &mut doc, 2);
     host.trigger(super::Trigger::Fire(fv_btn, "Click"));
     frames(&mut host, &mut doc, 2);
-    assert!(doc.find_named(cg, "RustudioForceVisualization").is_none(), "ForceVisualization HUD should unmount cleanly");
+    assert!(doc.find_named(cg, "RushStudioForceVisualization").is_none(), "ForceVisualization HUD should unmount cleanly");
 
     // Verify every bundled Vide plugin's placement matches STUDIO-PANELS.md.
     use crate::panels::{placement, Spot};

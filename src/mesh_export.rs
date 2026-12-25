@@ -1668,7 +1668,7 @@ impl GltfWriter {
         notes.extend(self.material_notes);
         let mut buffer=json!({"byteLength":self.bin.len()});
         if embedded{buffer["uri"]=json!(format!("data:application/octet-stream;base64,{}",base64_data(&self.bin)));}
-        let mut out=json!({"asset":{"version":"2.0","generator":"RusTudio"},"scene":0,"scenes":[{"nodes":self.roots}],"nodes":self.nodes,"meshes":self.meshes,"materials":self.materials,"accessors":self.accessors,"bufferViews":self.views,"buffers":[buffer],"extras":{"skippedObjects":warnings,"notes":notes}});
+        let mut out=json!({"asset":{"version":"2.0","generator":"RushStudio"},"scene":0,"scenes":[{"nodes":self.roots}],"nodes":self.nodes,"meshes":self.meshes,"materials":self.materials,"accessors":self.accessors,"bufferViews":self.views,"buffers":[buffer],"extras":{"skippedObjects":warnings,"notes":notes}});
         if !self.skins.is_empty(){out["skins"]=json!(self.skins);}
         if !self.images.is_empty(){out["images"]=json!(self.images);out["textures"]=json!(self.textures);}
         if self.emissive_strength{out["extensionsUsed"]=json!(["KHR_materials_emissive_strength"]);}

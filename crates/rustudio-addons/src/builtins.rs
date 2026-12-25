@@ -675,7 +675,7 @@ mod tests {
         assert_eq!(addon.manifest.id, "rustudio.enhanced-forcefield");
         assert_eq!(addon.manifest.name, "Enhanced ForceField");
         assert_eq!(addon.manifest.version, "1.0.0");
-        assert_eq!(addon.manifest.author, "RusTudio");
+        assert_eq!(addon.manifest.author, "");
         assert!(!addon.default_enabled, "Enhanced ForceField must be disabled by default");
         assert!(addon.manifest.contributes.has_any());
         assert_eq!(
@@ -699,7 +699,7 @@ mod tests {
         assert_eq!(addon.manifest.id, "rustudio.modern-color-picker");
         assert_eq!(addon.manifest.name, "Modern Color Picker");
         assert_eq!(addon.manifest.version, "1.0.0");
-        assert_eq!(addon.manifest.author, "RusTudio");
+        assert_eq!(addon.manifest.author, "");
         assert!(
             !addon.default_enabled,
             "Modern Color Picker must be disabled by default"
