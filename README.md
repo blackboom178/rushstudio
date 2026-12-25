@@ -53,7 +53,7 @@ can look at the open game and change it. It is off until you turn it on, and
 nothing gets in without your yes.
 
 <p align="center">
-  <img src="docs/images/features.jpg" alt="A fight against slimes, the shop screen, a character with a quest, and the screen maker">
+  <img src="docs/images/features.jpg" alt="A character with a quest, a wave of zombies, the pieces to add, the screen maker, ready-made scripts and the game check">
 </p>
 
 ## Get the app
