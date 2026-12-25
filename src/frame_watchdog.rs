@@ -93,7 +93,7 @@ impl Watchdog {
                             "frame stall"
                         };
                         let msg = format!(
-                            "rustudio {kind}: {elapsed_s:.1}s (cpu_spin={cpu_spin_secs}s); last completed stage={stage}; pending={pending}"
+                            "RushStudio {kind}: {elapsed_s:.1}s (cpu_spin={cpu_spin_secs}s); last completed stage={stage}; pending={pending}"
                         );
                         eprintln!("{msg}");
                         log::error!("{msg}");
@@ -101,7 +101,7 @@ impl Watchdog {
                         #[cfg(all(target_os = "linux", target_env = "gnu"))]
                         if in_frame || cpu_spinning {
                             if let Some(path) = linux_stack::sample_main_thread(main_thread) {
-                                let note = format!("rustudio stall backtrace written to {path}");
+                                let note = format!("RushStudio stall backtrace written to {path}");
                                 eprintln!("{note}");
                                 log::error!("{note}");
                             }
@@ -168,7 +168,7 @@ fn dump_waits() {
             .and_then(|(_, rest)| rest.split_whitespace().next())
             .unwrap_or("?");
         let line = format!(
-            "rustudio thread: tid={} name={} state={} wchan={}",
+            "RushStudio thread: tid={} name={} state={} wchan={}",
             task.file_name().to_string_lossy(),
             name.trim(),
             state,
@@ -270,7 +270,7 @@ mod linux_stack {
                 0o644,
             );
             if fd >= 0 {
-                let hdr = b"=== rustudio main-thread stall backtrace ===\n";
+                let hdr = b"=== RushStudio main-thread stall backtrace ===\n";
                 let _ = libc::write(fd, hdr.as_ptr().cast(), hdr.len());
                 if n > 0 {
                     backtrace_symbols_fd(frames.as_ptr(), n, fd);
@@ -372,7 +372,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn parses_proc_stat_cpu_ticks() {
-        let sample = "1675174 (rustudio) R 1 1675174 1675174 0 -1 4194304 123 0 0 0 3579 42 0 0 20 0";
+        let sample = "1675174 (RushStudio) R 1 1675174 1675174 0 -1 4194304 123 0 0 0 3579 42 0 0 20 0";
         assert_eq!(linux_cpu::parse_stat_cpu_ticks(sample), Some(3621));
     }
 }

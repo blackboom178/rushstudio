@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     fn publish_url_and_purchase_body() {
-        let r = PublishRequest { overwrite: None, name: "rustudio publish test".into(), description: "a & b".into(), group_id: None };
+        let r = PublishRequest { overwrite: None, name: "RushStudio publish test".into(), description: "a & b".into(), group_id: None };
         assert_eq!(r.target(), ("POST", USER_AUTH_ASSETS_URL.to_string()));
         let j = r.request_json(7);
         assert_eq!(j["assetType"], "Plugin");

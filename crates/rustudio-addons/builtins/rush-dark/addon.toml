@@ -4,7 +4,7 @@ name = "RushStudio Dark"
 version = "1.0.0"
 author = "Rushverse"
 description = "RushStudio's default theme: deep navy surfaces, violet accent, high-contrast text. Provisional Rushverse palette (replace with official brand colors when supplied)."
-min_rustudio = "0.8.0"
+min_rushstudio = "0.8.0"
 platforms = ["desktop", "web"]
 
 [contributes]

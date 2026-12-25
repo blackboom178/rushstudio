@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn corrupt_settings_file_is_not_wiped_by_set() {
         let dir = std::env::temp_dir().join(format!(
-            "rustudio-settings-corrupt-{}-{}",
+            "rushstudio-settings-corrupt-{}-{}",
             std::process::id(),
             TMP_SEQ.fetch_add(1, Ordering::Relaxed)
         ));
@@ -440,7 +440,7 @@ mod tests {
     #[test]
     fn concurrent_set_preserves_all_keys() {
         let dir = std::env::temp_dir().join(format!(
-            "rustudio-settings-concurrent-{}-{}",
+            "rushstudio-settings-concurrent-{}-{}",
             std::process::id(),
             TMP_SEQ.fetch_add(1, Ordering::Relaxed)
         ));

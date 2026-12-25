@@ -1580,7 +1580,7 @@ impl Editor {
                         let storage_note = if cfg!(target_arch = "wasm32") {
                             "Stored locally in your browser (localStorage). Requests go directly to the provider API."
                         } else {
-                            "Stored locally in ~/.config/rustudio/assistant_byok.json (0600 permissions)."
+                            "Kept only on this device, in the app's own folder."
                         };
                         ui.label(RichText::new(storage_note).size(10.5).color(text_faint()));
                     });

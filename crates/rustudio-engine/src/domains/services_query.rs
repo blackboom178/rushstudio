@@ -1008,7 +1008,7 @@ pub(super) fn query_descendants(lua: &Lua, this: Ref, args: &MultiValue) -> mlua
         Ok(s) => s,
         Err(msg) => {
             let shown = String::from_utf8_lossy(&sel_bytes);
-            eprintln!("rustudio: QueryDescendants({shown:?}): {msg}");
+            eprintln!("RushStudio: QueryDescendants({shown:?}): {msg}");
             return Err(rt_err(msg));
         }
     };

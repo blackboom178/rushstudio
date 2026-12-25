@@ -90,9 +90,9 @@ Expect conflicts only where RushStudio edits upstream files. They're listed
 in ARCHITECTURE.md ("Where RushStudio hooks in") and CHANGELOG.md. Those edits
 are kept small on purpose. After a merge:
 
-1. Rebrand any new user-visible "Rustudio" strings upstream added
-   (`grep -rn '"[^"]*\bRustudio\b' src crates/*/src`). `tools/rush/rebrand.py`
-   does this automatically, skipping identifiers and data keys.
+1. Upstream's new texts say "Rustudio". `python3 tools/rush/names.py .` lists
+   every text in the Rust code that holds the name. Change what a person can
+   see; leave ids, file names, environment variables and data keys.
 2. If upstream renamed the Android activity or added JNI callbacks, rename the new
    `Java_io_github_rippelz_rustudio_RustudioActivity_*` symbols to
    `Java_com_rushverse_rushstudio_RushStudioActivity_*`.

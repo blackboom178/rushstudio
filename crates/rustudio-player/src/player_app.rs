@@ -63,7 +63,7 @@ impl PlayerApp {
         rustudio_engine::mouse_lock::note_window(wayland);
         let mut game = Game::new(rs);
         game.info(format!(
-            "rustudio {} ready. Reflection database has {} classes.",
+            "RushStudio {} ready. Reflection database has {} classes.",
             env!("CARGO_PKG_VERSION"),
             rustudio_core::doc::db().classes.len()
         ));
@@ -667,7 +667,7 @@ fn drain_render_thread() {
     let _ = std::panic::catch_unwind(rustudio_render::render_thread::wait);
     let limit = std::time::Duration::from_secs_f32(rustudio_core::mech::GPU_WORKER_EXIT_WAIT_S);
     if !rustudio_render::render_thread::quiesce(limit) {
-        eprintln!("rustudio: a GPU worker was still busy at exit");
+        eprintln!("RushStudio: a GPU worker was still busy at exit");
     }
 }
 

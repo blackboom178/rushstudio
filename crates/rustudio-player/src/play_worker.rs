@@ -22,7 +22,7 @@ impl PlayWorker {
     ) -> io::Result<Self> {
         let (jobs, queue) = mpsc::channel::<Job>();
         let thread = thread::Builder::new()
-            .name("rustudio-gameplay".into())
+            .name("rushstudio-gameplay".into())
             .stack_size(8 * 1024 * 1024)
             .spawn(move || {
             let mut game = Game::new(None);

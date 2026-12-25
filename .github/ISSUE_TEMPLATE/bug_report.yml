@@ -1,0 +1,43 @@
+name: Something doesn't work
+description: A crash, a wrong result, or a button that does nothing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for telling us. Please don't post your Roblox cookie, an MCP token or anything else that signs you in.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open the Coin Simulator template
+        2. Tap Play
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: Settings, About
+      placeholder: 0.11.2, build 24
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone or tablet, and Android version
+      placeholder: Redmi Note 12, Android 14
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures, a recording, or the debug report
+      description: The debug report is in the editor's menu. Read it before you post it.

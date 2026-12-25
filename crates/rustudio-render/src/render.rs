@@ -871,7 +871,7 @@ pub mod gpu_check {
             ..Default::default()
         };
         let (device, queue) = crate::gpu_caps::block_on(adapter.request_device(&desc))
-            .unwrap_or_else(|e| panic!("{} ({:?}) refused rustudio's limits: {e}", info.name, info.backend));
+            .unwrap_or_else(|e| panic!("{} ({:?}) refused RushStudio's limits: {e}", info.name, info.backend));
         let caps = crate::gpu_caps::GpuCaps::of_adapter(adapter, &device);
         let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut r = Renderer::with_caps(&device, &queue, &caps);
@@ -5059,7 +5059,7 @@ impl ViewportPipelines {
                     map.insert(mask, None);
                     let (device, src, cache) = (device.clone(), self.plain_src.clone(), self.plain_spec.clone());
                     std::thread::Builder::new()
-                        .name("rustudio-pipeline".into())
+                        .name("rushstudio-pipeline".into())
                         .stack_size(crate::SHADER_STACK_SIZE)
                         .spawn(move || {
                             // (GPU objects drop before the hold: render_thread::quiesce)
@@ -5491,7 +5491,7 @@ impl Renderer {
         let texture_vram_budget = caps.texture_vram_budget();
         let caps = caps.clone();
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("rustudio viewport"),
+            label: Some("RushStudio viewport"),
             source: wgpu::ShaderSource::Wgsl(
                 crate::gpu_caps::shader_for(device, &shader_source(reduced, tight, storage_lights, full_mat)).into(),
             ),
@@ -6468,7 +6468,7 @@ impl Renderer {
                 );
                 let (tx, rx) = std::sync::mpsc::channel();
                 let spawned = std::thread::Builder::new()
-                    .name("rustudio-pipelines".into())
+                    .name("rushstudio-pipelines".into())
                     .stack_size(crate::SHADER_STACK_SIZE)
                     .spawn(move || {
                     let Some(_gpu) = crate::render_thread::gpu_work() else { return };
@@ -7912,7 +7912,7 @@ impl Renderer {
                     let (tx, rx) = std::sync::mpsc::channel();
                     let job_raw = base_raw.clone();
                     let spawned = std::thread::Builder::new()
-                        .name("rustudio-sky-env".into())
+                        .name("rushstudio-sky-env".into())
                         .spawn(move || {
                             let mips = prefilter_env_mips(&job_raw, pre, atmos.as_ref());
                             let _ = tx.send((sky_gen, base, desired_key, mips));

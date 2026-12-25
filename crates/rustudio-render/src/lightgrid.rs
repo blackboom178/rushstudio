@@ -1789,7 +1789,7 @@ mod tests {
         for k in 0..3 {
             so.planes[k].copy_from_slice(&socc[k * n..(k + 1) * n]);
         }
-        for (name, occ) in [("studio occupancy", &so), ("rustudio occupancy", &o)] {
+        for (name, occ) in [("studio occupancy", &so), ("RushStudio occupancy", &o)] {
             let t = rustudio_core::time::Instant::now();
             let mut g = skylight(occ);
             let el = t.elapsed();
@@ -1806,7 +1806,7 @@ mod tests {
                     _ => 4,
                 }] += 1;
             }
-            if let (Ok(out), true) = (std::env::var("RS_LG_SKY_OUT"), name == "rustudio occupancy") {
+            if let (Ok(out), true) = (std::env::var("RS_LG_SKY_OUT"), name == "RushStudio occupancy") {
                 if let Ok(sun) = std::env::var("RS_LG_SUN") {
                     let v: Vec<f32> = sun.split(',').map(|s| s.parse().unwrap()).collect();
                     sunlight(occ, &mut g, Vec3::new(v[0], v[1], v[2]));

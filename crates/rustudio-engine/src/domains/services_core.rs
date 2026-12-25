@@ -96,7 +96,7 @@ pub(super) fn install(lua: &Lua, rs: &Table) -> mlua::Result<()> {
         "third_party_teleport_allowed",
         lua.create_function(|_, ()| Ok(rustudio_core::experience_security::third_party_teleports_allowed()))?,
     )?;
-    let m: Table = lua.load(include_str!("services_core.luau")).set_name("=rustudio.services.core").call(rs.clone())?;
+    let m: Table = lua.load(include_str!("services_core.luau")).set_name("=rushstudio.services.core").call(rs.clone())?;
     lua.set_named_registry_value("svc_core_impl", m)
 }
 

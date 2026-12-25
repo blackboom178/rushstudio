@@ -686,7 +686,7 @@ fn suite_row(ui: &mut egui::Ui, item: &SuiteItem, alt: bool, actions: &mut Vec<S
         });
         if item.overridden_by_roblox {
             ui.label(
-                RichText::new("Using Roblox's built-in plugin (change in Studio Settings > rustudio)")
+                RichText::new("Using Roblox's built-in plugin (change in Studio Settings > RushStudio)")
                     .small()
                     .color(theme::warn()),
             );
@@ -1183,7 +1183,7 @@ fn import_window(ctx: &egui::Context, m: &mut PluginManager) {
         .collapsible(false)
         .default_width(win_w)
         .show(ctx, |ui| {
-        ui.label("Copies the local and installed plugins (and their settings) of a Roblox Studio install into rustudio. Studio's files are only read.");
+        ui.label("Copies the local and installed plugins (and their settings) of a Roblox Studio install into RushStudio. Studio's files are only read.");
         ui.separator();
         let found = super::import::detect();
         if found.is_empty() {

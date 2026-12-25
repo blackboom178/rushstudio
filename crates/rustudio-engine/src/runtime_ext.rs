@@ -6195,9 +6195,9 @@ pub fn dress_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Result<
                     Some(Variant::Attributes(a)) => a.clone(),
                     _ => rbx_dom_weak::types::Attributes::new(),
                 };
-                attrs.insert("RustudioAssetId".into(), Variant::Float64(a.asset_id as f64));
+                attrs.insert("RushStudioAssetId".into(), Variant::Float64(a.asset_id as f64));
                 if a.layered {
-                    attrs.insert("RustudioLayered".into(), Variant::Bool(true));
+                    attrs.insert("RushStudioLayered".into(), Variant::Bool(true));
                 }
                 i.properties.insert(ustr("Attributes"), Variant::Attributes(attrs));
             }
@@ -6348,7 +6348,7 @@ fn dress_clothing_from_description(lua: &Lua, model: Ref, desc: Ref) -> mlua::Re
 
 /// An FBX upload, imported the way Roblox imports FBX models (see fbx.rs):
 /// a Model of MeshParts (empty nodes become Models), each re-centred on its
-/// own bounds. Meshes and embedded textures get `rbxtemp://rustudio/fbx/…`
+/// own bounds. Meshes and embedded textures get `rbxtemp://rushstudio/fbx/…`
 /// ids, so every copy of the parts (clones, the client's) draws them.
 pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
     use rbx_dom_weak::types::{CFrame, Color3, Matrix3};
@@ -6369,13 +6369,13 @@ pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
                 for (i, node) in n.iter().enumerate() {
                     if let Some(g) = &node.mesh {
                         rustudio_core::assets::register_generated(
-                            &format!("rbxtemp://rustudio/fbx/{id}/{i}"),
+                            &format!("rbxtemp://rushstudio/fbx/{id}/{i}"),
                             rustudio_core::fbx::mesh_v2(g),
                         );
                     }
                     if let Some((_, tex)) = &node.texture {
                         rustudio_core::assets::register_generated(
-                            &format!("rbxtemp://rustudio/fbx/{id}/{i}.tex"),
+                            &format!("rbxtemp://rushstudio/fbx/{id}/{i}.tex"),
                             tex.clone(),
                         );
                     }
@@ -6410,7 +6410,7 @@ pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
                     .with_name(n.name.clone())
                     .with_property(
                         "MeshId",
-                        Variant::ContentId(format!("rbxtemp://rustudio/fbx/{id}/{i}").into()),
+                        Variant::ContentId(format!("rbxtemp://rushstudio/fbx/{id}/{i}").into()),
                     )
                     .with_property("Size", Vector3::new(size.x, size.y, size.z))
                     .with_property("InitialSize", Vector3::new(size.x, size.y, size.z))
@@ -6427,7 +6427,7 @@ pub fn load_fbx(lua: &Lua, id: u64, bytes: &[u8]) -> mlua::Result<Ref> {
                 if n.texture.is_some() {
                     b = b.with_property(
                         "TextureID",
-                        Variant::ContentId(format!("rbxtemp://rustudio/fbx/{id}/{i}.tex").into()),
+                        Variant::ContentId(format!("rbxtemp://rushstudio/fbx/{id}/{i}.tex").into()),
                     );
                 }
                 dom.insert(parent, b)

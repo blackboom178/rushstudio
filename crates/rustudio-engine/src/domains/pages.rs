@@ -220,7 +220,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
         store_finished(lua, this.0, finished)
     })?;
     lua.load(SOURCE)
-        .set_name("=rustudio.pages")
+        .set_name("=rushstudio.pages")
         .call::<()>((register, current, begin, commit))
 }
 

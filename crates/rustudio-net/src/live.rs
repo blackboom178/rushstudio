@@ -282,7 +282,7 @@ impl LiveSession {
         let transport_closed = Arc::new(AtomicBool::new(false));
         let worker_closed = transport_closed.clone();
         std::thread::Builder::new()
-            .name("rustudio-team-create".into())
+            .name("rushstudio-team-create".into())
             .spawn(move || {
                 log::info!("Team Create join started (place={place}, universe={universe})");
                 let result = prepare_and_run(
@@ -588,7 +588,7 @@ fn spawn_initial_builder(
 ) -> mpsc::Sender<BuilderMsg> {
     let (btx, brx) = mpsc::channel::<BuilderMsg>();
     let _ = std::thread::Builder::new()
-        .name("rustudio-tc-builder".into())
+        .name("rushstudio-tc-builder".into())
         .spawn(move || {
             let mut model = crate::model::LiveModel::new();
             let mut terrain: Vec<(u64, Vec<crate::replicator::TerrainChunk>)> = Vec::new();
@@ -1038,7 +1038,7 @@ async fn receive_lane(
                 &tx,
                 &cancel,
                 LiveEvent::Notice(format!(
-                    "skipped a live update rustudio can't read yet (item {}); the session continues, but a change from a collaborator may be missing",
+                    "skipped a live update RushStudio can't read yet (item {}); the session continues, but a change from a collaborator may be missing",
                     kinds.join(", ")
                 )),
             )

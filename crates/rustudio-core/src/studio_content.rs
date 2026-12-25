@@ -205,11 +205,11 @@ pub fn spawn_background_install_if_missing() {
         });
         match result {
             Ok(v) => post(false, format!(
-                "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart rustudio to use Studio's fonts everywhere.",
+                "Studio content {v} installed in {}. Play now uses Roblox's default character and player scripts; restart RushStudio to use Studio's fonts everywhere.",
                 install_dir().display()
             )),
             Err(e) => post(true, format!(
-                "Couldn't download Studio's built-in content: {e}. Will retry automatically on resume or Play, or run `rustudio --install-studio-content`."
+                "Couldn't download Studio's built-in content: {e}. Will retry automatically on resume or Play."
             )),
         }
         BG_INSTALL_IN_FLIGHT.store(false, Ordering::Release);
@@ -232,7 +232,7 @@ fn agent() -> ureq::Agent {
         .timeout_per_read(Some(Duration::from_secs(60)))
         .timeout_per_write(Some(Duration::from_secs(30)))
         .timeout_recv_body(Some(Duration::from_secs(1800)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RushStudio/", env!("CARGO_PKG_VERSION")))
         .build();
     rustudio_account::http::agent_with_config(config)
 }

@@ -10792,11 +10792,11 @@ mod tests {
     #[test]
     fn mesh_part_collides_by_its_decomposition() {
         use rbx_dom_weak::types::{ContentId, Enum};
-        let id = "rbxtemp://rustudio/test/physics-l.obj";
+        let id = "rbxtemp://rushstudio/test/physics-l.obj";
         rustudio_core::assets::register_generated(id, crate::collision::l_prism_obj().into_bytes());
         std::env::set_var(
             "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-physics-mesh-test"),
+            std::env::temp_dir().join("rushstudio-physics-mesh-test"),
         );
         let _ = crate::collision::wait_ready(
             id,
@@ -10838,7 +10838,7 @@ mod tests {
     #[test]
     fn anchored_mesh_part_uses_stored_physical_config_data_even_when_mesh_loaded() {
         use rbx_dom_weak::types::ContentId;
-        let id = "rbxtemp://rustudio/test/physics-anchored-pcd-l.obj";
+        let id = "rbxtemp://rushstudio/test/physics-anchored-pcd-l.obj";
         let obj = crate::collision::l_prism_obj();
         rustudio_core::assets::register_generated(id, obj.clone().into_bytes());
         let (positions, _, _, _, _) = rustudio_core::assets::load_mesh(obj.as_bytes()).unwrap();
@@ -10925,7 +10925,7 @@ mod tests {
                     "CFrame",
                     CFrame::new(Vector3::new(20.0, 10.0, 0.0), CFrame::identity().orientation),
                 )
-                .with_property("MeshId", ContentId::from("rbxtemp://rustudio/test/thin-sheet"))
+                .with_property("MeshId", ContentId::from("rbxtemp://rushstudio/test/thin-sheet"))
                 .with_property("PhysicalConfigData", Variant::SharedString(SharedString::new(blob))),
         );
         let box_part = floating(&mut doc, Vec3::new(20.0, 13.0, 0.0));

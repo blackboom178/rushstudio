@@ -45,8 +45,9 @@ pub struct AddonManifest {
     pub author: String,
     #[serde(default)]
     pub description: String,
-    #[serde(default)]
-    pub min_rustudio: Option<String>,
+    /// `min_rustudio` is how upstream's addons spell it.
+    #[serde(default, alias = "min_rustudio")]
+    pub min_rushstudio: Option<String>,
     #[serde(default = "default_platforms")]
     pub platforms: Vec<Platform>,
     #[serde(default)]
@@ -286,7 +287,7 @@ impl Capability {
                 "Register commands in the Command Palette and attach optional keyboard shortcuts."
             }
             Capability::Ui => {
-                "Create and render custom dockable panels inside the RusTudio workspace."
+                "Create and render custom dockable panels inside the RushStudio workspace."
             }
             Capability::Storage => {
                 "Save and load small per-addon persistent settings and state on this device."

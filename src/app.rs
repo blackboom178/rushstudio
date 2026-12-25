@@ -3744,12 +3744,12 @@ impl Editor {
             && self.terrain_ed.tool.is_some_and(crate::terrain_editor::Tool::is_region)
         {
             if self.terrain_ed.clipboard.is_some() && self.harness.selftest.is_none() {
-                ctx.copy_text("rustudio: terrain region copied".to_string());
+                ctx.copy_text("RushStudio: terrain region copied".to_string());
             }
             return;
         }
         if !self.clipboard_in_os && self.clipboard.is_some() && self.harness.selftest.is_none() {
-            ctx.copy_text(format!("rustudio: {} object(s) copied", self.game.doc.selection.len()));
+            ctx.copy_text(format!("RushStudio: {} object(s) copied", self.game.doc.selection.len()));
         }
     }
 
@@ -4960,7 +4960,7 @@ impl RustudioApp {
                 }
                 Err(_) => {
                     w.fails += 1;
-                    eprintln!("rustudio: panel window {} could not be shown ({} frames)", w.key, w.fails);
+                    eprintln!("RushStudio: panel window {} could not be shown ({} frames)", w.key, w.fails);
                     ctx.request_repaint();
                     w.fails >= rustudio_core::mech::PANEL_WINDOW_MAX_FAILS
                 }
@@ -7974,7 +7974,7 @@ mod insert_gui_tests {
                 .with_property("Source", "print('keep me')".to_string()),
         );
         let tmp = std::env::temp_dir().join(format!(
-            "rustudio-play-save-guard-{}.rbxl",
+            "rushstudio-play-save-guard-{}.rbxl",
             std::process::id()
         ));
         ed.save_to(tmp.clone());

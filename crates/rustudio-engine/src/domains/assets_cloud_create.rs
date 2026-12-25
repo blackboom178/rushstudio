@@ -523,7 +523,7 @@ M.CreateAssetVersionAsync = function(self, object, assetType, assetId, requestPa
 end
 "#,
     )
-    .set_name("=rustudio.assets_cloud.create")
+    .set_name("=rushstudio.assets_cloud.create")
     .exec()
 }
 

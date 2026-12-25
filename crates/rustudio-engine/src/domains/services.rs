@@ -4161,7 +4161,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     rs.set(
         "diag",
         lua.create_function(|_, text: String| {
-            eprintln!("rustudio: {text}");
+            eprintln!("RushStudio: {text}");
             Ok(())
         })?,
     )?;
@@ -4243,7 +4243,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     rs.set("http_debug", std::env::var_os("RUSTUDIO_HTTP_DEBUG").is_some())?;
     let m: Table = lua
         .load(include_str!("services.luau"))
-        .set_name("=rustudio.services")
+        .set_name("=rushstudio.services")
         .call(rs.clone())?;
     lua.set_named_registry_value("svc_impl", m)?;
     if let Ok(lm) = lua.globals().get::<Table>("__rs_lua_methods") {
@@ -4291,11 +4291,11 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     }
     core_members::install(lua, &rs)?;
     lua.load(HTTP_LUA)
-        .set_name("=rustudio.services.http")
+        .set_name("=rushstudio.services.http")
         .call::<()>((start, poll, internal_start))?;
     let ser = lua.create_function(serialize)?;
     let deser = lua.create_function(deserialize)?;
-    lua.load(SER_LUA).set_name("=rustudio.services.serialization").call::<()>((ser, deser))?;
+    lua.load(SER_LUA).set_name("=rushstudio.services.serialization").call::<()>((ser, deser))?;
     hydrate_persisted_ugs(lua)?;
     Ok(())
 }
@@ -4424,7 +4424,7 @@ pub fn wrap_post_bind(lua: &Lua) -> mlua::Result<()> {
                 return orig_ic(self, player, ...)
             end
         "#)
-        .set_name("=rustudio.services.remotes_post")
+        .set_name("=rushstudio.services.remotes_post")
         .call::<()>((lm, validate_invoke, orig_is, orig_ic))?;
     }
     Ok(())
@@ -5198,7 +5198,7 @@ mod offline_data_model_tests {
 
     /// Studio 0.750 (measured in Play): a game Script or LocalScript gets nil
     /// from GetService / FindService("CoreGui") and game.CoreGui, while the
-    /// command bar gets CoreGui. rustudio's own Luau (`=rustudio.*`) is
+    /// command bar gets CoreGui. rustudio's own Luau (`=rushstudio.*`) is
     /// privileged the same way, so on a playing client it still reaches CoreGui.
     #[test]
     fn core_gui_is_hidden_from_game_scripts_but_not_from_internal_luau() {
@@ -5223,7 +5223,7 @@ mod offline_data_model_tests {
             "return game:FindFirstChildOfClass('CoreGui')",
             "return game.CoreGui",
         ] {
-            assert!(finds("=rustudio.test", code), "internal Luau got nil from `{code}`");
+            assert!(finds("=rushstudio.test", code), "internal Luau got nil from `{code}`");
             assert!(!finds("=Workspace.Script", code), "a game script got CoreGui from `{code}`");
         }
         // With enough root children `game.X` goes through the shared child
@@ -5232,11 +5232,11 @@ mod offline_data_model_tests {
         runtime
             .lua
             .load("for i = 1, 128 do local f = Instance.new('Folder') f.Name = 'F'..i f.Parent = game end")
-            .set_name("=rustudio.test")
+            .set_name("=rushstudio.test")
             .exec()
             .unwrap();
         assert!(!finds("=Workspace.Script", "return game:FindFirstChild('CoreGui')"));
-        assert!(finds("=rustudio.test", "return game.CoreGui"), "the game lookup evicted CoreGui from the index");
+        assert!(finds("=rushstudio.test", "return game.CoreGui"), "the game lookup evicted CoreGui from the index");
         runtime.leave();
     }
 }

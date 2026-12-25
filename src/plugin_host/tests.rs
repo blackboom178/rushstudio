@@ -17,7 +17,7 @@ pub(crate) fn temp_data() {
     rustudio_engine::globals_parity::show_internals(true);
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let dir = std::env::temp_dir().join(format!("rustudio-plugin-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-plugin-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::env::set_var("RUSTUDIO_PLUGIN_DATA", &dir);
     });
@@ -653,7 +653,7 @@ fn opening_a_place_starts_eager_builtins_once() {
     // second start hits "Cannot create more than one button" (SimulationStep,
     // UIEditor on every place open).
     temp_data();
-    let dir = std::env::temp_dir().join(format!("rustudio-builtin-once-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-builtin-once-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -716,7 +716,7 @@ fn play_copies_run_with_play_values() {
 
 #[test]
 fn plugins_folder_order() {
-    let dir = std::env::temp_dir().join(format!("rustudio-plugin-order-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-plugin-order-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Sub/Deeper")).unwrap();
     for f in ["Zz.lua", "Aa.lua", "b.LUA", "Ab.rbxmx", "Zy.rbxmx", "M.rbxm", "skip.luau", "x.txt", "Sub/In.lua", "Sub/Deeper/D.lua", "Sub/no.rbxmx"] {
@@ -806,7 +806,7 @@ fn command_identity_gets_plugin_manager_interface() {
 #[test]
 fn builtin_plugin_runs_at_identity_6_with_roblox_script_capabilities() {
     temp_data();
-    let dir = std::env::temp_dir().join(format!("rustudio-builtin-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-builtin-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // Write a minimal valid binary .rbxm with a Script whose Source is Luau bytecode or plain string.
@@ -856,7 +856,7 @@ fn builtin_plugin_runs_at_identity_6_with_roblox_script_capabilities() {
 #[test]
 fn builtin_plugin_round2_apis_and_security_gates() {
     temp_data();
-    let dir = std::env::temp_dir().join(format!("rustudio-builtin-r2-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-builtin-r2-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -1059,7 +1059,7 @@ fn builtin_plugin_round2_apis_and_security_gates() {
 #[test]
 fn deferred_builtin_plugins_load_on_first_use() {
     temp_data();
-    let dir = std::env::temp_dir().join(format!("rustudio-lazy-builtin-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-lazy-builtin-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -1196,7 +1196,7 @@ fn builtin_tool_selector_registers_one_of_each_and_never_materializes_unchosen()
     use rustudio_core::rustudio_settings::{BuiltinTool, BuiltinToolChoices, ToolImpl};
 
     temp_data();
-    let dir = std::env::temp_dir().join(format!("rustudio-tool-selector-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-tool-selector-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
@@ -2089,15 +2089,15 @@ fn bundled_vide_suite_plugins_load_act_and_unmount_cleanly() {
     // 2) WindControl: open (mounts CoreGui ScreenGui overlay!), verify GlobalWind HUD & unmount cleanly.
     let wind_btn = btn_of("rustudio_WindControl");
     let core_gui = doc.find_child(doc.dom.root_ref(), "CoreGui").expect("CoreGui");
-    assert!(doc.find_named(core_gui, "RustudioWindControlGui").is_none());
+    assert!(doc.find_named(core_gui, "RushStudioWindControlGui").is_none());
     host.trigger(super::Trigger::Fire(wind_btn, "Click"));
     frames(&mut host, &mut doc, 4);
-    let wind_gui = doc.find_named(core_gui, "RustudioWindControlGui").expect("CoreGui WindControl HUD");
+    let wind_gui = doc.find_named(core_gui, "RushStudioWindControlGui").expect("CoreGui WindControl HUD");
     let val_disp = doc.find_named(wind_gui, "ValueDisplay").expect("ValueDisplay");
     assert_eq!(doc.prop(val_disp, "Text"), Some(Variant::String("0.0 sps".into())));
     host.trigger(super::Trigger::Fire(wind_btn, "Click"));
     frames(&mut host, &mut doc, 2);
-    assert!(doc.find_named(core_gui, "RustudioWindControlGui").is_none());
+    assert!(doc.find_named(core_gui, "RushStudioWindControlGui").is_none());
 
     // 3) CollisionGroups: open, click Default row -> verify Default checkbox renders & toggles cleanly!
     let cg_btn = btn_of("rustudio_CollisionGroups");
@@ -2516,7 +2516,7 @@ fn local_signed_rbxm_plugin_strips_hash_sign_and_loads_toolbar() {
     }
     signed.extend_from_slice(&bin[end_pos..]);
 
-    let dir = std::env::temp_dir().join(format!("rustudio-signed-plugin-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rushstudio-signed-plugin-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("SignedPlugin.rbxm");
     std::fs::write(&path, &signed).unwrap();

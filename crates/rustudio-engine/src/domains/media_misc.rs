@@ -949,7 +949,7 @@ mod tests {
             return;
         }
         let rt = client();
-        let id = "rbxtemp://rustudio/video-frame-opus-fixture";
+        let id = "rbxtemp://rushstudio/video-frame-opus-fixture";
         rustudio_core::assets::register_generated(id, bytes);
         let result = rt.lua.load(format!(r#"
             v = Instance.new("VideoFrame", workspace)

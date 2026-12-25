@@ -1043,7 +1043,7 @@ pub fn with_main_identity<R>(lua: &Lua, id: u8, f: impl FnOnce() -> R) -> R {
 
 // --------------------------------------------------------------- callers
 
-/// rustudio's own chunks (`=rustudio.*` and a few other engine names).
+/// rustudio's own chunks (`=rushstudio.*` and a few other engine names).
 /// Place scripts compile as `@` + their full name (runtime::place_chunk_name)
 /// and never match: instance names are place-controlled.
 fn internal_chunk(src: &[u8]) -> bool {
@@ -1051,7 +1051,7 @@ fn internal_chunk(src: &[u8]) -> bool {
         return false;
     }
     let s = src.strip_prefix(b"=").unwrap_or(src);
-    s.starts_with(b"rustudio.")
+    s.starts_with(b"rushstudio.")
         || s.starts_with(b"gui_input.")
         || s.starts_with(b"CoreGui.RobloxGui.CoreScripts/")
         // The data model patch's entry CoreScript (runtime start_core_script).
@@ -1064,7 +1064,7 @@ fn internal_chunk(src: &[u8]) -> bool {
         || s == b"stub-default"
 }
 
-/// Whether `f` was defined in rustudio's own engine Lua (`=rustudio.*`, etc.),
+/// Whether `f` was defined in rustudio's own engine Lua (`=rushstudio.*`, etc.),
 /// rather than a place script, plugin, or CoreScript. Engine-internal signal
 /// listeners (e.g. `BindToRenderStep`'s shared `RenderStepped` hook) must not
 /// be owned by whichever game script first triggered their lazy setup.
@@ -1078,7 +1078,7 @@ pub(crate) fn is_engine_function(f: &Function) -> bool {
         return false;
     }
     let s = bytes.strip_prefix(b"=").unwrap_or(bytes);
-    s.starts_with(b"rustudio.")
+    s.starts_with(b"rushstudio.")
         || s.starts_with(b"gui_input.")
         || s == b"StudioTestService"
         || s == b"geometry_ops"
@@ -1108,7 +1108,7 @@ pub(crate) unsafe fn is_engine_function_at(l: *mut ffi::lua_State, idx: std::ffi
             return false;
         }
         let s = bytes.strip_prefix(b"=").unwrap_or(bytes);
-        s.starts_with(b"rustudio.")
+        s.starts_with(b"rushstudio.")
             || s.starts_with(b"gui_input.")
             || s == b"StudioTestService"
             || s == b"geometry_ops"
@@ -1136,7 +1136,7 @@ fn caller_is_internal(l: *mut ffi::lua_State) -> Option<bool> {
                 continue;
             }
             let src = std::ffi::CStr::from_ptr(ar.source).to_bytes();
-            if src == b"=rustudio.prelude" {
+            if src == b"=rushstudio.prelude" {
                 continue;
             }
             return Some(internal_chunk(src));
@@ -2152,7 +2152,7 @@ mod tests {
             assert_eq!(place, engine);
         }
         assert!(!internal_chunk(crate::runtime::place_chunk_name("rustudio.x").as_bytes()));
-        assert!(internal_chunk(b"=rustudio.x"));
+        assert!(internal_chunk(b"=rushstudio.x"));
     }
 
     /// A content id gives a game script Roblox content, not the person's
@@ -2160,7 +2160,7 @@ mod tests {
     /// reaches the script.
     #[test]
     fn content_ids_do_not_read_local_files() {
-        let dir = std::env::temp_dir().join(format!("rustudio-content-ids-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-content-ids-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("private.png");
         image::RgbaImage::from_pixel(1, 1, image::Rgba([12, 34, 56, 255]))
@@ -2227,7 +2227,7 @@ mod tests {
                 r#"function secTestPeek(f) return (pcall(function() return f.DataCost end)) end
                    function secTestCall(fn, ...) return fn(...) end"#,
             )
-            .set_name("=rustudio.test")
+            .set_name("=rushstudio.test")
             .exec()
             .unwrap();
         rt.run_script(s);

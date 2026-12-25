@@ -1,9 +1,9 @@
 //! Native Cloud MCP relay transport (`ios` / `android`, and testable on desktop):
-//! outbound TLS WebSocket (`tungstenite`) to the Rustudio MCP relay
-//! (`wss://web.rustudio.org/__mcp_ws`), exposing a public HTTPS endpoint
-//! (`https://web.rustudio.org/__mcp/<session_id>`) with OAuth 2.1 approval so
+//! outbound TLS WebSocket (`tungstenite`) to RushStudio's MCP relay
+//! (`tools/rush/mcp`, `<origin>/ws/<session_id>`), exposing a public HTTPS endpoint
+//! (`<origin>/mcp/<session_id>`) with OAuth 2.1 approval so
 //! mobile AI apps and remote MCP clients can connect to native mobile
-//! builds the same way they connect to Rustudio Web.
+//! builds the same way they connect to RushStudio Web.
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -20,8 +20,7 @@ use tungstenite::Message;
 
 use super::server::{handle_message, ClientInfo, Job, ReplySink, ToolResult};
 
-pub const DEFAULT_RELAY_WS_URL: &str = "wss://web.rustudio.org/__mcp_ws";
-pub const DEFAULT_PUBLIC_ORIGIN: &str = "https://web.rustudio.org";
+pub const DEFAULT_PUBLIC_ORIGIN: &str = rustudio_core::branding::MCP_ORIGIN;
 
 /// Connection phase shown in the MCP top-bar button & panel.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,13 +80,15 @@ impl SharedState {
     }
 }
 
-/// Computes the relay WebSocket URL, honoring `RUSTUDIO_MCP_RELAY_URL`.
-pub fn relay_ws_url() -> String {
-    std::env::var("RUSTUDIO_MCP_RELAY_URL")
+/// The relay WebSocket URL of `session_id`, honoring `RUSTUDIO_MCP_RELAY_URL`
+/// (everything before the session).
+pub fn relay_ws_url(session_id: &str) -> String {
+    let base = std::env::var("RUSTUDIO_MCP_RELAY_URL")
         .ok()
-        .map(|s| s.trim().to_string())
+        .map(|s| s.trim().trim_end_matches('/').to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| DEFAULT_RELAY_WS_URL.to_string())
+        .unwrap_or_else(|| format!("{}/ws", DEFAULT_PUBLIC_ORIGIN.replacen("https://", "wss://", 1)));
+    format!("{base}/{session_id}")
 }
 
 /// Computes the expected HTTPS MCP endpoint URL for `session_id` before the
@@ -98,7 +99,7 @@ pub fn fallback_mcp_url(session_id: &str) -> String {
         .map(|s| s.trim().trim_end_matches('/').to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_PUBLIC_ORIGIN.to_string());
-    format!("{origin}/__mcp/{session_id}")
+    format!("{origin}/mcp/{session_id}")
 }
 
 fn configure_stream(stream: &mut MaybeTlsStream<TcpStream>) {
@@ -568,7 +569,7 @@ impl WebTransport {
         info: J,
         ctx: egui::Context,
     ) -> Self {
-        Self::start_with_url(relay_ws_url(), session_id, token, require_token, info, ctx)
+        Self::start_with_url(relay_ws_url(&session_id), session_id, token, require_token, info, ctx)
     }
 
     pub fn start_with_url(
@@ -752,7 +753,7 @@ mod tests {
                 json!({
                     "type": "registered",
                     "session": "abc123def4567890",
-                    "mcp_url": "https://web.rustudio.org/__mcp/abc123def4567890"
+                    "mcp_url": "https://rushstudio-mcp.pages.dev/mcp/abc123def4567890"
                 })
                 .to_string()
                 .into(),
@@ -870,7 +871,7 @@ mod tests {
         assert_eq!(t.state(), WebState::Connected);
         assert_eq!(
             t.mcp_url().as_deref(),
-            Some("https://web.rustudio.org/__mcp/abc123def4567890")
+            Some("https://rushstudio-mcp.pages.dev/mcp/abc123def4567890")
         );
         assert_eq!(t.clients()[0].name, "Mobile Agent");
         assert_eq!(t.oauth_clients()[0].name, "TestClient");
@@ -917,7 +918,7 @@ mod tests {
                 json!({
                     "type": "registered",
                     "session": "resumesession123",
-                    "mcp_url": "https://web.rustudio.org/__mcp/resumesession123"
+                    "mcp_url": "https://rushstudio-mcp.pages.dev/mcp/resumesession123"
                 })
                 .to_string()
                 .into(),
@@ -992,7 +993,7 @@ mod tests {
                 json!({
                     "type": "registered",
                     "session": "zombiesess123",
-                    "mcp_url": "https://web.rustudio.org/__mcp/zombiesess123"
+                    "mcp_url": "https://rushstudio-mcp.pages.dev/mcp/zombiesess123"
                 })
                 .to_string()
                 .into(),
@@ -1016,7 +1017,7 @@ mod tests {
                 json!({
                     "type": "registered",
                     "session": "zombiesess123",
-                    "mcp_url": "https://web.rustudio.org/__mcp/zombiesess123"
+                    "mcp_url": "https://rushstudio-mcp.pages.dev/mcp/zombiesess123"
                 })
                 .to_string()
                 .into(),

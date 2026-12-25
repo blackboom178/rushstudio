@@ -1063,7 +1063,7 @@ pub mod web_http {
         content_type: &str,
         bytes: &[u8],
     ) -> (String, Vec<u8>) {
-        let mut boundary = "----rustudio-asset-upload-7c1f".to_owned();
+        let mut boundary = "----rushstudio-asset-upload-7c1f".to_owned();
         while bytes
             .windows(boundary.len())
             .any(|part| part == boundary.as_bytes())

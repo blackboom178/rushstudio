@@ -1197,7 +1197,7 @@ impl Editor {
             I("Tutorials", "", "tutorials"),
             I("Developer Forum", "", "developer_forum"),
             S,
-            I("Send Debug Report…", "", "debug_report"),
+            I("Debug Report…", "", "debug_report"),
             I("Debug Logging", "", "debug_logging"),
             I("About RushStudio", "", "about"),
         ];
@@ -1405,7 +1405,7 @@ impl Editor {
         });
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.label(
-                RichText::new(format!("rustudio {}", env!("CARGO_PKG_VERSION")))
+                RichText::new(format!("RushStudio {}", env!("CARGO_PKG_VERSION")))
                     .small()
                     .color(theme::text_dim()),
             );
@@ -2626,7 +2626,7 @@ mod tests {
             }
             let got = doc.prop(r, prop).map(|v| super::studio_diff::norm(doc, &v)).unwrap_or_else(|| "<none>".into());
             if got != *value {
-                bad.push(format!("{path}.{prop}: Studio {value}, rustudio {got}"));
+                bad.push(format!("{path}.{prop}: Studio {value}, RushStudio {got}"));
             }
         }
         assert!(bad.is_empty(), "{}", bad.join("\n"));

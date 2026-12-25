@@ -1,7 +1,7 @@
 //! Unified File Sync UI:
 //! - Top-bar status button (directly toggles/focuses the File Sync dock panel — no popover).
 //! - Single modern dockable `File Sync` panel unifying Sync/Changes/Attach/Export,
-//!   Mapping, Sync Settings + Project Config (`rustudio.toml`), and Log.
+//!   Mapping, Sync Settings + Project Config (`rushstudio.toml`), and Log.
 
 use egui::{
     Align, Color32, CornerRadius, FontFamily, FontId, Layout, Margin, Pos2, Rect, RichText, Sense,
@@ -33,7 +33,7 @@ pub enum SettingsSubtab {
     /// Global File Sync behavior (`file-sync.json`).
     #[default]
     Sync,
-    /// Per-project configuration (`rustudio.toml`).
+    /// Per-project configuration (`rushstudio.toml`).
     Project,
 }
 
@@ -869,7 +869,7 @@ impl Editor {
                             let more = icon_btn(ui, "dots-vertical", "More actions", None);
                             egui::Popup::menu(&more).show(|ui| {
                                 if ui
-                                    .button("Project config (rustudio.toml)…")
+                                    .button("Project config (rushstudio.toml)…")
                                     .clicked()
                                 {
                                     do_open_project_cfg = true;
@@ -928,7 +928,7 @@ impl Editor {
                             if icon_btn(
                                 ui,
                                 "adjustments-horizontal",
-                                "Project config (rustudio.toml)",
+                                "Project config (rushstudio.toml)",
                                 None,
                             )
                             .clicked()
@@ -2970,7 +2970,7 @@ mod tests {
         ed.project_export = None;
 
         // Attach a minimal temporary Rojo project and verify attached tabs + Project Config hotlink.
-        let dir = std::env::temp_dir().join(format!("rustudio-fs-ui-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-fs-ui-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src")).unwrap();
         std::fs::write(

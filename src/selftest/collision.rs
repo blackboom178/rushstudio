@@ -11,7 +11,7 @@ use super::{SelfTest, Step};
 use crate::app::Editor;
 use rustudio_core::doc::{new_part, Document};
 
-const MESH: &str = "rbxtemp://rustudio/selftest/l-prism.obj";
+const MESH: &str = "rbxtemp://rushstudio/selftest/l-prism.obj";
 /// Part size: the L stands 8 studs tall; its empty corner is x, y in 0..4
 /// from the part's centre, open at the top.
 const SIZE: f32 = 8.0;

@@ -3495,7 +3495,7 @@ mod curve_tests {
     /// don't load, even with their samples already decoded and cached.
     #[test]
     fn local_audio_is_denied_even_if_pcm_is_cached() {
-        let path = std::env::temp_dir().join(format!("rustudio-private-audio-{}.wav", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rushstudio-private-audio-{}.wav", std::process::id()));
         let path = path.to_string_lossy().into_owned();
         for id in [format!("file://{path}"), path.clone(), "private.wav".to_string()] {
             pcm_store(&id, Arc::new(Pcm { rate: 8000, chans: vec![vec![0.25, -0.25]] }));
@@ -3504,7 +3504,7 @@ mod curve_tests {
             assert!(denied || rustudio_core::assets::local_content_opt_in(), "local audio cache bypass: {id}");
         }
         // Roblox content still plays from the cache.
-        for id in ["rbxasset://sounds/x.wav", "rbxassetid://123", "rbxtemp://rustudio/tts/1"] {
+        for id in ["rbxasset://sounds/x.wav", "rbxassetid://123", "rbxtemp://rushstudio/tts/1"] {
             pcm_store(id, Arc::new(Pcm { rate: 8000, chans: vec![vec![0.25, -0.25]] }));
             let ready = matches!(start_load(id, true), Got::Ready(_));
             PCM.lock().unwrap().as_mut().unwrap().remove(id);

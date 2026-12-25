@@ -41,7 +41,7 @@ pub fn float_panel_windows() {
         if !active() {
             return;
         }
-        let lua = r#"hl.window_rule({ name = "rustudio-panel-windows", match = { class = "^rustudio-panel-.*$" }, float = true })"#;
+        let lua = r#"hl.window_rule({ name = "rushstudio-panel-windows", match = { class = "^rushstudio-panel-.*$" }, float = true })"#;
         let ok = Command::new("hyprctl")
             .args(["eval", lua])
             .output()
@@ -49,7 +49,7 @@ pub fn float_panel_windows() {
         if !ok {
             // Before 0.55 (no Lua config).
             let _ = Command::new("hyprctl")
-                .args(["keyword", "windowrulev2", "float,class:^(rustudio-panel-.*)$"])
+                .args(["keyword", "windowrulev2", "float,class:^(rushstudio-panel-.*)$"])
                 .output();
         }
     });
@@ -69,7 +69,7 @@ pub fn preplace(class: &str, saved: Option<&Placement>, size: [f32; 2], at: Opti
         None => (size, at, String::new()),
     };
     let mut fields = vec![
-        format!("name = {:?}", format!("rustudio-{class}")),
+        format!("name = {:?}", format!("rushstudio-{class}")),
         format!("match = {{ class = {:?} }}", format!("^{class}$")),
         "float = true".to_string(),
         format!("size = \"{} {}\"", size[0].round(), size[1].round()),
@@ -114,7 +114,7 @@ fn parse_clients(json: &str) -> Option<HashMap<String, (String, Placement)>> {
     let mut map = HashMap::new();
     for c in v.as_array()? {
         let class = c["class"].as_str().unwrap_or_default();
-        if !class.starts_with("rustudio-panel-") || c["mapped"].as_bool() == Some(false) {
+        if !class.starts_with("rushstudio-panel-") || c["mapped"].as_bool() == Some(false) {
             continue;
         }
         let pair = |k: &str| -> Option<[i32; 2]> {
@@ -203,11 +203,11 @@ mod tests {
     fn reads_panel_windows_and_builds_the_restore() {
         let json = r#"[
             {"address":"0x1","class":"rustudio","mapped":true,"floating":false,"at":[8,8],"size":[2544,1376],"workspace":{"id":3,"name":"3"}},
-            {"address":"0x2","class":"rustudio-panel-output","mapped":true,"floating":true,"at":[3767,79],"size":[537,801],"workspace":{"id":2,"name":"2"}}
+            {"address":"0x2","class":"rushstudio-panel-output","mapped":true,"floating":true,"at":[3767,79],"size":[537,801],"workspace":{"id":2,"name":"2"}}
         ]"#;
         let m = parse_clients(json).unwrap();
         assert_eq!(m.len(), 1, "only panel windows");
-        let (addr, p) = &m["rustudio-panel-output"];
+        let (addr, p) = &m["rushstudio-panel-output"];
         assert_eq!(p, &Placement { floating: true, at: [3767, 79], size: [537, 801], workspace: "2".into() });
         // The forms checked against Hyprland 0.56 by hand (hyprctl --batch).
         assert_eq!(

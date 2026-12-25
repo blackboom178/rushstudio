@@ -2691,7 +2691,7 @@ mod facs_tests {
             "csgk-dict".into(),
         );
         let asset = union_mesh(&doc2, u2r).expect("CSGDictionaryService lookup");
-        assert!(asset.id.starts_with("rbxtemp://rustudio/union/"));
+        assert!(asset.id.starts_with("rbxtemp://rushstudio/union/"));
 
         // Unparseable embedded MeshData must fall back to AssetId / SolidModelContent
         // instead of poisoning the part with a failing rbxtemp:// mesh id.
@@ -3069,7 +3069,7 @@ pub fn union_mesh(doc: &Document, r: Ref) -> Option<MeshAsset> {
                 (std::borrow::Cow::Borrowed(raw), h)
             };
 
-        let base = format!("rbxtemp://rustudio/union/{hash}");
+        let base = format!("rbxtemp://rushstudio/union/{hash}");
         if let Some(existing) = crate::assets::generated(&base) {
             let id = if suffix.is_empty() {
                 base

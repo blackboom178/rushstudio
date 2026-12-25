@@ -293,7 +293,7 @@ impl Editor {
                 let reference=self.game.doc.dom.descendants().find(|i|i.class.as_str()=="ModuleScript" && i.name=="rustudio_script_probe" && self.game.doc.dom.get_by_ref(i.parent()).is_some_and(|p|p.name=="rustudio_tc_test")).map(|i|i.referent());
                 if let Some(reference)=reference {
                     self.open_script.push(reference);
-                    self.game.doc.set_props("Test local script draft",vec![(reference,"Source".into(),rbx_dom_weak::types::Variant::String("-- rustudio private draft UI probe\nreturn 6\n".into()))],None);
+                    self.game.doc.set_props("Test local script draft",vec![(reference,"Source".into(),rbx_dom_weak::types::Variant::String("-- RushStudio private draft UI probe\nreturn 6\n".into()))],None);
                 } else {self.error("The marked live script UI probe is unavailable");}
             }
 

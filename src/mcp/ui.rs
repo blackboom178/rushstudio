@@ -106,11 +106,11 @@ fn is_recently_copied(ctx: &egui::Context, key: &str) -> bool {
 fn exe() -> String {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "rustudio".into())
+        std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "rushstudio".into())
     }
     #[cfg(target_arch = "wasm32")]
     {
-        "rustudio".into()
+        "rushstudio".into()
     }
 }
 
@@ -139,10 +139,10 @@ pub fn snippets(url: &str, token: Option<&str>) -> Snippets {
         http["headers"] = h;
     }
     Snippets {
-        claude_http: format!("claude mcp add --scope user --transport http rustudio {url}{header}"),
-        claude_stdio: format!("claude mcp add --scope user rustudio -- {} mcp", shell_quote(&exe)),
-        json_http: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rustudio": http } })).unwrap_or_default(),
-        json_stdio: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rustudio": { "command": exe, "args": ["mcp"] } } })).unwrap_or_default(),
+        claude_http: format!("claude mcp add --scope user --transport http rushstudio {url}{header}"),
+        claude_stdio: format!("claude mcp add --scope user rushstudio -- {} mcp", shell_quote(&exe)),
+        json_http: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rushstudio": http } })).unwrap_or_default(),
+        json_stdio: serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "rushstudio": { "command": exe, "args": ["mcp"] } } })).unwrap_or_default(),
     }
 }
 
@@ -750,7 +750,7 @@ impl Editor {
             changed |= toggle_row(ui, &mut self.mcp.settings.enabled, None, touch_sized);
             if forced {
                 ui.add_space(3.0);
-                ui.label(RichText::new("Forced on via RUSTUDIO_MCP").size(11.5).color(theme::text_dim()));
+                ui.label(RichText::new("Turned on by the way this window was started").size(11.5).color(theme::text_dim()));
             }
         });
 
@@ -788,7 +788,7 @@ impl Editor {
                     }
                     if let Some(p) = self.mcp.port() {
                         if self.mcp.env_port.is_some() {
-                            ui.label(RichText::new(format!("using {p} (RUSTUDIO_MCP)")).size(11.5).color(theme::text_dim()));
+                            ui.label(RichText::new(format!("using {p} (set at start)")).size(11.5).color(theme::text_dim()));
                         } else if p != self.mcp.settings.port {
                             ui.label(RichText::new(format!("using {p} (port taken)")).size(11.5).color(theme::text_dim()));
                         }
@@ -1458,10 +1458,10 @@ mod tests {
     #[test]
     fn snippets_carry_the_url_and_token() {
         let s = super::snippets("http://127.0.0.1:44755/mcp", Some("abc"));
-        assert!(s.claude_http.contains("--transport http rustudio http://127.0.0.1:44755/mcp --header \"Authorization: Bearer abc\""), "{}", s.claude_http);
+        assert!(s.claude_http.contains("--transport http rushstudio http://127.0.0.1:44755/mcp --header \"Authorization: Bearer abc\""), "{}", s.claude_http);
         assert!(s.claude_stdio.ends_with(" mcp") && s.claude_stdio.contains("-- "));
         let j: serde_json::Value = serde_json::from_str(&s.json_http).unwrap();
-        assert_eq!(j["mcpServers"]["rustudio"]["headers"]["Authorization"], "Bearer abc");
+        assert_eq!(j["mcpServers"]["rushstudio"]["headers"]["Authorization"], "Bearer abc");
         let n = super::snippets("http://x/mcp", None);
         assert!(!n.claude_http.contains("--header"));
         assert_eq!(super::shell_quote("/a b/c"), "'/a b/c'");

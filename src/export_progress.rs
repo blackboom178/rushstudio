@@ -92,7 +92,7 @@ fn roblox(doc: &Document, roots: &[Ref], path: &Path) -> Result<Report, String> 
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let (temp, mut file) = loop {
         check()?;
-        let p = path.with_file_name(format!(".rustudio_model_{}_{}.tmp", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
+        let p = path.with_file_name(format!(".rushstudio_model_{}_{}.tmp", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
         match OpenOptions::new().write(true).create_new(true).open(&p) {
             Ok(f) => break (p, f),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -142,7 +142,7 @@ impl ExportJobs {
         let worker_cancel = cancel.clone();
         let initial = Progress { label: "Preparing export".into(), fraction: None, detail: path.display().to_string() };
         let progress = initial.clone();
-        std::thread::Builder::new().name("rustudio-export".into()).spawn(move || {
+        std::thread::Builder::new().name("rushstudio-export".into()).spawn(move || {
             REPORTER.with(|s| *s.borrow_mut() = Some(Reporter { tx: tx.clone(), ctx: ctx.clone(), cancel: worker_cancel.clone(), last: None, progress }));
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 check()?;
@@ -477,7 +477,7 @@ mod tests {
         });
     }
     #[test] fn export_roblox_model_cancel_does_not_replace_destination() {
-        let path = std::env::temp_dir().join(format!("rustudio-export-cancel-{}-{}.rbxmx", std::process::id(), rbx_dom_weak::types::Ref::new()));
+        let path = std::env::temp_dir().join(format!("rushstudio-export-cancel-{}-{}.rbxmx", std::process::id(), rbx_dom_weak::types::Ref::new()));
         fs::write(&path, b"existing").unwrap();
         let cancel = Arc::new(AtomicBool::new(true));
         let doc = Document::empty();

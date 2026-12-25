@@ -8785,7 +8785,7 @@ mod spill_tests {
             Some(Variant::Bool(true))
         );
 
-        let path = std::env::temp_dir().join(format!("rustudio-spill-test-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rushstudio-spill-test-{}.bin", std::process::id()));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");
         assert!(spill.total_bytes > big_bin.len() + big_str.len());
         // Only own overrides (UniqueId + CFrame on 1050 parts, plus tombstone & Terrain/Target)
@@ -8887,7 +8887,7 @@ mod spill_tests {
             InstanceBuilder::new("ScreenGui").with_property("Enabled", false),
         );
 
-        let path = std::env::temp_dir().join(format!("rustudio-spill-pgs-test-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rushstudio-spill-pgs-test-{}.bin", std::process::id()));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");
 
         // Place instances are spilled to disk, while UNSAVED_SERVICES stay resident
@@ -8925,7 +8925,7 @@ mod spill_tests {
         let orig_cf = doc.prop(bp, "CFrame").expect("Baseplate CFrame");
 
         let path = std::env::temp_dir().join(format!(
-            "rustudio-spill-unlinked-test-{}.bin",
+            "rushstudio-spill-unlinked-test-{}.bin",
             std::process::id()
         ));
         let spill = doc.spill_heavy_blobs(&path).expect("spill ok");

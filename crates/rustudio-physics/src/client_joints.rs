@@ -120,7 +120,7 @@ fn pose_pool(rigs: usize) -> Option<&'static rapier3d::rayon::ThreadPool> {
         }
         rapier3d::rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("rustudio-poses-{i}"))
+            .thread_name(|i| format!("rushstudio-poses-{i}"))
             .build()
             .ok()
     });

@@ -57,7 +57,7 @@ fn create_session() -> io::Result<Session> {
         let name = entry.file_name();
         if name
             .to_str()
-            .is_some_and(|s| s.starts_with("rustudio-") && s.ends_with(".log"))
+            .is_some_and(|s| (s.starts_with("RushStudio-") || s.starts_with("rustudio-")) && s.ends_with(".log"))
             && entry
                 .metadata()
                 .and_then(|m| m.modified())
@@ -70,7 +70,7 @@ fn create_session() -> io::Result<Session> {
     }
 
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S-%3f");
-    let path = dir.join(format!("rustudio-{stamp}-{}.log", std::process::id()));
+    let path = dir.join(format!("RushStudio-{stamp}-{}.log", std::process::id()));
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -83,7 +83,7 @@ fn create_session() -> io::Result<Session> {
     let (tx, rx) = mpsc::sync_channel::<LogCmd>(LOG_QUEUE_CAP);
     let bg_writer = Arc::clone(&writer);
     let spawned = std::thread::Builder::new()
-        .name("rustudio-log".into())
+        .name("rushstudio-log".into())
         .spawn(move || {
             let mut dirty = false;
             loop {
@@ -220,7 +220,7 @@ fn write_android_logcat(level: ::log::Level, target: &str, text: &str) {
     if let Ok(c_msg) = std::ffi::CString::new(msg.replace('\0', " ")) {
         // SAFETY: both pointers are valid NUL-terminated C strings.
         unsafe {
-            __android_log_write(prio, c"Rustudio".as_ptr(), c_msg.as_ptr());
+            __android_log_write(prio, c"RushStudio".as_ptr(), c_msg.as_ptr());
         }
     }
 }

@@ -10,7 +10,7 @@ use rustudio_engine::ti;
 
 use super::kit::{self, Kind, Trail, W};
 use super::motion::{self, MotionPref, Spring};
-use super::{contact, count, library, tokens as t, EditorMode};
+use super::{contact, count, library, licences, tokens as t, EditorMode};
 use crate::android_bridge::{self, haptic, HapticKind};
 use crate::app::Editor;
 
@@ -58,7 +58,7 @@ impl Cat {
             Self::Storage => "Projects, versions, downloads",
             Self::Support => "YouTube and Instagram",
             Self::Help => "New versions, user count, reports",
-            Self::About => "Version, credits, licences",
+            Self::About => "Version",
         }
     }
 
@@ -95,6 +95,8 @@ pub struct SettingsState {
     confirm: Option<&'static str>,
     sizes: Option<Sizes>,
     problem: contact::Problem,
+    /// The licences page, over About.
+    licences: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -108,7 +110,7 @@ struct Sizes {
 impl Default for SettingsState {
     fn default() -> Self {
         let cat = std::env::var("RUSH_SETTINGS").ok().and_then(|s| Cat::parse(&s));
-        Self { cat, open: cat.is_some(), expanded: None, confirm: None, sizes: None, problem: Default::default() }
+        Self { cat, open: cat.is_some(), expanded: None, confirm: None, sizes: None, problem: Default::default(), licences: std::env::var_os("RUSH_LICENCES").is_some() }
     }
 }
 
@@ -119,14 +121,19 @@ impl SettingsState {
         self.expanded = None;
         self.confirm = None;
         self.sizes = None;
+        self.licences = false;
     }
-    /// Leaves the open category. False when none is open.
+    /// Leaves the open page. False when none is open.
     pub fn back(&mut self) -> bool {
+        if std::mem::take(&mut self.licences) {
+            return true;
+        }
         std::mem::take(&mut self.open)
     }
     pub fn leave(&mut self) {
         self.open = false;
         self.cat = None;
+        self.licences = false;
     }
 }
 
@@ -225,10 +232,12 @@ impl Editor {
 
     fn rush_settings_detail(&mut self, ui: &mut Ui, cat: Cat, top: f32, bottom: f32, pad: f32, back: bool) {
         let mut leave = false;
+        let licences = cat == Cat::About && self.rush.settings.licences;
+        let back = back || licences;
         kit::page(
             ui,
-            cat.label(),
-            cat.label(),
+            if licences { "Licences" } else { cat.label() },
+            if licences { "" } else { cat.label() },
             pad,
             top,
             bottom,
@@ -236,13 +245,14 @@ impl Editor {
                 if back {
                     let c = Rect::from_min_size(pos2(r.left() - 12.0, r.top() + 2.0), vec2(44.0, 44.0));
                     let resp = ui.interact(c, Id::new("rush_settings_back"), Sense::click());
-                    kit::paint_pressable(ui, c, &resp, "Back to Settings", |ui, c, _| {
+                    kit::paint_pressable(ui, c, &resp, if licences { "Back to About" } else { "Back to Settings" }, |ui, c, _| {
                         ti::paint(ui.painter(), Rect::from_center_size(c.center(), vec2(26.0, 26.0)), "chevron-left", t::accent_ink());
                     });
                     leave = resp.clicked();
                 }
             },
             |ui| match cat {
+                Cat::About if licences => licences::show(ui),
                 Cat::General => self.rush_set_general(ui),
                 Cat::Appearance => self.rush_set_appearance(ui),
                 Cat::Editor => self.rush_set_editor(ui),
@@ -691,20 +701,12 @@ impl Editor {
         kit::text(ui.painter(), pos2(r.center().x, r.top() + 108.0), Align2::CENTER_CENTER, b::PRODUCT_NAME, t::TYPE_TITLE, W::Bold, t::text());
         kit::text(ui.painter(), pos2(r.center().x, r.top() + 131.0), Align2::CENTER_CENTER, &format!("Version {} (build {}) by {}", env!("CARGO_PKG_VERSION"), include_str!("../../tools/android/.build-number").trim(), b::BRAND), t::TYPE_LABEL, W::Regular, t::text_dim());
         ui.add_space(20.0);
-        kit::group(ui, "", b::DISCLAIMER, |ui| {
-            if kit::row(ui, None, "Built on Rustudio", "Open source, GPL-3.0", Trail::Chevron, false).clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(b::UPSTREAM_REPO));
-            }
-            if kit::row(ui, None, "Credits and font licences", "", Trail::Chevron, true).clicked() {
-                self.ui.about = true;
-            }
-        });
-        kit::group(ui, "Contributors", "", |ui| {
-            for (i, c) in b::CONTRIBUTORS.iter().enumerate() {
-                kit::row(ui, None, c, "", Trail::None, i + 1 == b::CONTRIBUTORS.len());
-            }
-        });
-        kit::label(ui, b::ATTRIBUTION, t::TYPE_CAPTION, W::Regular, t::text_dim());
+        kit::label(ui, b::DISCLAIMER, t::TYPE_CAPTION, W::Regular, t::text_dim());
+        ui.add_space(24.0);
+        if licences::line(ui, "Licences", "chevron-right").clicked() {
+            haptic(HapticKind::Tick);
+            self.rush.settings.licences = true;
+        }
     }
 }
 
@@ -786,7 +788,7 @@ mod tests {
 
     #[test]
     fn back_leaves_a_category_once() {
-        let mut s = SettingsState { cat: None, open: false, expanded: None, confirm: None, sizes: None, problem: Default::default() };
+        let mut s = SettingsState { cat: None, open: false, expanded: None, confirm: None, sizes: None, problem: Default::default(), licences: false };
         assert!(!s.back());
         s.show(Cat::Graphics);
         assert!(s.back() && !s.back());

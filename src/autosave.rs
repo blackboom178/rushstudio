@@ -115,7 +115,7 @@ impl RecoveryEntry {
             return format!("Project: {}", proj.display());
         }
         if self.meta.is_none() {
-            return self.data_path.display().to_string();
+            return self.data_path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         }
         match self.kind {
             DocKind::Place => "Unsaved local place".to_string(),
@@ -714,7 +714,7 @@ impl Editor {
         let dp_clone = data_path.clone();
         let mp_clone = m_path.clone();
         let spawned = std::thread::Builder::new()
-            .name("rustudio-autosave".into())
+            .name("rushstudio-autosave".into())
             .spawn(move || {
                 let res = write_autosave_save_snapshot(snapshot, meta.clone(), &dp_clone, &mp_clone);
                 let outcome = match res {
@@ -784,7 +784,7 @@ impl Editor {
             Err(err) => {
                 self.error(format!(
                     "Could not recover '{}': {err}",
-                    entry.data_path.display()
+                    entry.data_path.file_name().unwrap_or_default().to_string_lossy()
                 ));
             }
         }

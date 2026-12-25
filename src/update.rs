@@ -255,7 +255,7 @@ impl Updater {
                                 if cfg!(target_os = "android") {
                                     format!("Confirm Android's prompt to install {}.", r.version)
                                 } else {
-                                    format!("{} starts when rustudio restarts.", r.version)
+                                    format!("{} starts when RushStudio restarts.", r.version)
                                 },
                             ),
                             Stage::Failed(..) => ("Update failed".to_string(), "Nothing was changed.".to_string()),
@@ -499,7 +499,7 @@ fn agent() -> ureq::Agent {
     rustudio_account::http::agent_with_config(
         ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(600)))
-            .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("RushStudio/", env!("CARGO_PKG_VERSION")))
             .build(),
     )
 }
@@ -617,7 +617,7 @@ fn check() -> Result<Option<Release>, String> {
         let sums = assets.iter().find(|(n, _)| n == "SHA256SUMS").map(|(_, u)| u.clone());
         Ok(Some(Release {
             version: tag.trim_start_matches('v').to_string(),
-            page: feed["html_url"].as_str().unwrap_or("https://github.com/rustudio-org/rustudio/releases").to_string(),
+            page: feed["html_url"].as_str().unwrap_or("").to_string(),
             version_code: 0,
             notes: None,
             asset,
@@ -654,7 +654,7 @@ fn check_android() -> Result<Option<Release>, String> {
         .or_else(|| (abi == "arm64-v8a").then(|| apks.get("arm64-v8a")).flatten());
     let (asset, sha256) = match entry {
         Some(e) => {
-            let name = e["name"].as_str().unwrap_or("rustudio-update.apk").to_string();
+            let name = e["name"].as_str().unwrap_or("RushStudio-update.apk").to_string();
             let dl_url = e["url"].as_str().map(str::to_string);
             let sum = e["sha256"].as_str().map(|s| s.trim().to_ascii_lowercase());
             (dl_url.map(|u| (name, u)), sum)
@@ -729,14 +729,14 @@ fn snooze() {
 /// The folder whose contents an update replaces: the `.app` bundle on macOS,
 /// else the executable's folder.
 fn install_root() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(|e| format!("can't find rustudio's own file: {e}"))?;
+    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(|e| format!("can't find RushStudio's own file: {e}"))?;
     if cfg!(target_os = "macos") {
         exe.ancestors()
             .find(|p| p.extension().is_some_and(|x| x == "app"))
             .map(Path::to_path_buf)
-            .ok_or_else(|| "rustudio isn't running from an .app bundle".into())
+            .ok_or_else(|| "RushStudio isn't running from an .app bundle".into())
     } else {
-        exe.parent().map(Path::to_path_buf).ok_or_else(|| "rustudio's folder is unknown".into())
+        exe.parent().map(Path::to_path_buf).ok_or_else(|| "RushStudio's folder is unknown".into())
     }
 }
 
@@ -933,7 +933,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn launch_exe_recovers_from_linux_deleted_suffix() {
-        let dir = std::env::temp_dir().join(format!("rustudio-launch-exe-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-launch-exe-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let replaced = dir.join("rustudio");

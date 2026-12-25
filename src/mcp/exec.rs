@@ -38,7 +38,7 @@ fn flag(a: &J, k: &str, d: bool) -> bool {
 fn path_arg(a: &J, k: &str) -> R<PathBuf> {
     let p = PathBuf::from(req(a, k)?);
     if !p.is_absolute() {
-        return Err(format!("\"{k}\" must be an absolute path (rustudio's working folder isn't the agent's)"));
+        return Err(format!("\"{k}\" must be an absolute path (RushStudio's working folder isn't the agent's)"));
     }
     Ok(p)
 }
@@ -847,7 +847,7 @@ impl Editor {
                 return Err("Nothing was moved: services and the DataModel stay where they are".into());
             }
             if self.game.doc.dom.get_by_ref(r).map(|i| i.parent()) != Some(p) && self.game.doc.reparent(&[r], p) == 0 {
-                return Err("Nothing was moved: rustudio refused that parent".into());
+                return Err("Nothing was moved: RushStudio refused that parent".into());
             }
         }
         if let Some(n) = name {
@@ -1207,7 +1207,7 @@ impl Editor {
         };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
-            .name("rustudio-mcp-upload".into())
+            .name("rushstudio-mcp-upload".into())
             .spawn(move || {
                 let res = crate::asset_manager::api::upload_import_item_ex(
                     &session,
@@ -1260,7 +1260,7 @@ impl Editor {
         let timeout_secs = (total as u64 * 15).clamp(180, 1140);
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
-            .name("rustudio-mcp-upload-batch".into())
+            .name("rushstudio-mcp-upload-batch".into())
             .spawn(move || {
                 use std::sync::atomic::{AtomicUsize, Ordering};
                 use std::sync::{Arc, Mutex};
@@ -1312,7 +1312,7 @@ impl Editor {
                     let jobs = jobs.clone();
                     let slots = slots.clone();
                     let next = next.clone();
-                    let builder = std::thread::Builder::new().name(format!("rustudio-mcp-up-{w}"));
+                    let builder = std::thread::Builder::new().name(format!("rushstudio-mcp-up-{w}"));
                     if let Ok(h) = builder.spawn(move || loop {
                         let idx = next.fetch_add(1, Ordering::Relaxed);
                         if idx >= jobs.len() {
@@ -1821,7 +1821,7 @@ impl Editor {
                     Some(_) => {}
                 }
                 let output = self.mcp.output.text_since(*out_from, 200);
-                let mut r = ToolResult::json(&json!({ "error": "still running at the timeout; it keeps running in rustudio, its return values are dropped", "output": output }));
+                let mut r = ToolResult::json(&json!({ "error": "still running at the timeout; it keeps running in RushStudio, its return values are dropped", "output": output }));
                 r.is_error = true;
                 r
             }
@@ -2184,7 +2184,7 @@ mod tests {
 
     #[test]
     fn profile_diff_compares_saved_rsprof_captures() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-prof-diff-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-mcp-prof-diff-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let a_path = dir.join("a.rsprof");
         let b_path = dir.join("b.rsprof");
@@ -2201,7 +2201,7 @@ mod tests {
         assert!(!res.is_error);
         let text = res.summary();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(v["schema"].as_str(), Some("rustudio-profile-diff/1"));
+        assert_eq!(v["schema"].as_str(), Some("rushstudio-profile-diff/1"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2240,7 +2240,7 @@ mod tests {
 
     #[test]
     fn collect_batch_upload_items_scans_dir_and_parses_file_objects() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-batch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-mcp-batch-{}", std::process::id()));
         let sub = dir.join("nested");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&sub).unwrap();

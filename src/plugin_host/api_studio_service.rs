@@ -360,7 +360,7 @@ fn import_3d(lua: &Lua, path: &std::path::Path, rig: bool, _extra: &Value) -> Re
         return Err("Unsupported file format".into());
     }
     if !rig {
-        return Err("rustudio: ImportFbxRig reads rigs only".into());
+        return Err("RushStudio: ImportFbxRig reads rigs only".into());
     }
     let id = {
         use std::hash::{Hash, Hasher};
@@ -413,5 +413,5 @@ M.PromptSaveSelectionAsync = M.PromptSaveSelection
 pub fn install(lua: &Lua) -> mlua::Result<()> {
     let open = lua.create_function(prompt_open)?;
     let poll = lua.create_function(prompt_poll)?;
-    lua.load(LUA_CODE).set_name("=rustudio.plugin.prompts").call::<()>((open, poll))
+    lua.load(LUA_CODE).set_name("=rushstudio.plugin.prompts").call::<()>((open, poll))
 }

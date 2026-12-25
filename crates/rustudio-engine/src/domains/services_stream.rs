@@ -243,7 +243,7 @@ pub fn start(req: Request, repaint: Option<egui::Context>) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     workers().lock().unwrap().insert(id, req.url.clone());
-    let spawned = std::thread::Builder::new().name("rustudio-webstream".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("rushstudio-webstream".into()).spawn(move || {
         let _guard = WorkerGuard(id);
         match req.kind {
             Kind::WebSocket => ws_run(id, req, rx, &cancel),

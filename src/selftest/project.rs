@@ -115,7 +115,7 @@ impl SelfTest {
                 if ed.game.play.is_some() {
                     ed.stop_play();
                 }
-                let dir = std::env::temp_dir().join(format!("rustudio-selftest-project-{}", std::process::id()));
+                let dir = std::env::temp_dir().join(format!("rushstudio-selftest-project-{}", std::process::id()));
                 let _ = std::fs::create_dir_all(&dir);
                 self.pj = ProjectTest { started: f, dir: dir.clone(), ok: true, ..Default::default() };
                 if let Err(e) = write_fixture(&dir) {
@@ -216,7 +216,7 @@ impl SelfTest {
                     .collect();
                 self.pj.ok &= exact && others.is_empty();
                 self.pj.notes.push(format!(
-                    "edited in rustudio (a line added, LF from the editor): file now exactly the edit in CRLF: {exact}{}; other files touched: {}",
+                    "edited in RushStudio (a line added, LF from the editor): file now exactly the edit in CRLF: {exact}{}; other files touched: {}",
                     if exact { String::new() } else { format!(" (file: {got:?})") },
                     if others.is_empty() { "none".to_string() } else { format!("{others:?}") }
                 ));

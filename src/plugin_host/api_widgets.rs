@@ -45,7 +45,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
                 Err(e) => (false, Value::String(lua.create_string(rustudio_engine::runtime::error_message(&e))?)),
             })
         })?;
-        lua.load(CREATE_YIELDS).set_name("=rustudio.plugin_widgets").call::<()>(make)?;
+        lua.load(CREATE_YIELDS).set_name("=rushstudio.plugin_widgets").call::<()>(make)?;
     }
     Ok(())
 }

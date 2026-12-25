@@ -602,7 +602,7 @@ fn disconnect_reason(error: &str) -> String {
         Some(0x101) => "handshake hash rejected by Roblox (DisconnectBadhash — a newer Studio protocol build may be required)",
         Some(0x102) => "unsupported version",
         Some(0x103) => "protocol mismatch",
-        Some(0x104) => "the server could not read an edit rustudio sent (Error while receiving data)",
+        Some(0x104) => "the server could not read an edit RushStudio sent (Error while receiving data)",
         Some(0x105) => "Error while streaming data",
         Some(0x106) => "Error while sending data",
         Some(0x109) => "Error processing ticket",
@@ -3211,7 +3211,7 @@ impl Editor {
         for (id, first, second) in live.model.take_conflicts() {
             let (a, b) = (crate::live_sync::path(&self.game.doc, first), crate::live_sync::path(&self.game.doc, second));
             log::warn!("Team Create (place={}): referent {id:#x} is used by both {a} and {b}", live.place);
-            self.error(format!("Team Create: the server holds two instances under one referent ({a} and {b}); rustudio will not edit or delete either. Change them in Roblox Studio"));
+            self.error(format!("Team Create: the server holds two instances under one referent ({a} and {b}); RushStudio will not edit or delete either. Change them in Roblox Studio"));
         }
     }
 
@@ -5104,7 +5104,7 @@ impl Editor {
                 );
                 ui.add_space(6.0);
                 ui.label(
-                    "Joining a live Team Create session from Rustudio uses an unofficial implementation \
+                    "Joining a live Team Create session from RushStudio uses an unofficial implementation \
                      of Roblox's live replication protocol. Using it may risk account moderation or \
                      unexpected sync issues compared to opening a local copy.",
                 );

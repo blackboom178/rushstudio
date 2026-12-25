@@ -254,14 +254,14 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?;
     let rules_fn: mlua::Function = lua
         .load(include_str!("avatar_rules.luau"))
-        .set_name("=rustudio.avatar.rules")
+        .set_name("=rushstudio.avatar.rules")
         .call(())?;
     let warnf = lua.create_function(|lua, msg: String| {
         world(lua)?.output.push((rustudio_core::log::Level::Warn, msg));
         Ok(())
     })?;
     lua.load(include_str!("avatar_aes.luau"))
-        .set_name("=rustudio.avatar")
+        .set_name("=rushstudio.avatar")
         .call::<()>((web_fn, poll_fn, httperr, uid, is_client, fire, create, rules_fn, warnf))?;
     let fire = lua.create_function(|lua, args: MultiValue| {
         let mut it = args.into_iter();
@@ -339,7 +339,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     })?;
     let refresh: mlua::Function = lua
         .load(include_str!("avatar_apply.luau"))
-        .set_name("=rustudio.avatar.apply")
+        .set_name("=rushstudio.avatar.apply")
         .call((
             server_made,
             fire,

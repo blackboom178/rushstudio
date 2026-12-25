@@ -194,7 +194,7 @@ pub struct UiState {
     pub layout_dirty: bool,
     pub grid_size: f32,
     pub about: bool,
-    /// Help > Send Debug Report… modal & Desktop crash notice (src/debug_report.rs).
+    /// Help > Debug Report… modal & Desktop crash notice (src/debug_report.rs).
     pub debug_report: crate::debug_report::DebugReportDialog,
     /// Set by Help / Mobile Menu "Check for Updates" to trigger `Updater::check_now`.
     pub check_updates_requested: bool,
@@ -628,7 +628,7 @@ pub const HELP: &[M] = &[
     S,
     I("Start Studio Tour", "", "studio_tour"),
     S,
-    I("Send Debug Report…", "", "debug_report"),
+    I("Debug Report…", "", "debug_report"),
     I("Check for Updates", "", "check_updates"),
     I("Setup Wizard…", "", "setup_screen"),
     I("Debug Logging", "", "debug_logging"),

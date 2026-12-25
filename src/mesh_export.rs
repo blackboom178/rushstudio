@@ -78,7 +78,7 @@ fn export_asset_bytes(doc:&Document,id:&str)->Result<Arc<Vec<u8>>,String>{
     if let Some(bytes)=assets::cached_bytes(id,doc.path.as_deref().and_then(Path::parent)){return Ok(Arc::new(bytes));}
     let allow_fetch = progress::active() || std::env::var_os("RUSTUDIO_EXPORT_FETCH").as_deref()==Some(std::ffi::OsStr::new("1"));
     if assets::offline() || !allow_fetch {
-        return Err(format!("asset not cached: {id} (enable RUSTUDIO_EXPORT_FETCH=1 to queue downloads)"));
+        return Err(format!("asset not downloaded yet: {id}"));
     }
     let a=assets::asset_ref(id).ok_or_else(||format!("missing local asset: {id}"))?;
     if a.version.is_some(){return Err(format!("requested asset version is not cached: {id}"));}
@@ -785,8 +785,8 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
     progress::check()?;
     progress::phase("Preparing geometry", "Inspecting selection");
     if !scale.is_finite() || scale <= 0.0 { return Err("Invalid export scale".into()); }
-    let mut obj = format!("# RusTudio OBJ; Y-up; -Z-forward; meters per stud: {scale}\nmtllib {mtl_name}\n");
-    let mut mtl = String::from("# RusTudio materials\n");
+    let mut obj = format!("# RushStudio OBJ; Y-up; -Z-forward; meters per stud: {scale}\nmtllib {mtl_name}\n");
+    let mut mtl = String::from("# RushStudio materials\n");
     let selected: HashSet<_> = roots.iter().copied().collect();
     let roots: Vec<_> = roots.iter().copied().filter(|r| {
         let mut cursor = *r;
@@ -917,7 +917,7 @@ fn build_with_images(doc: &Document, roots: &[Ref], scale: f32, mtl_name: &str, 
         let mut baked_skin = false;
 
         let mut corners = if let Some(a) = &sp.mesh_asset {
-            if a.id.starts_with("rustudio-truss:") {
+            if a.id.starts_with("rushstudio-truss:") {
                 if !size.is_finite() || size.min_element() <= 0.0 || size.max_element()/size.min_element() > 4096.0 { return Err("Invalid or excessive truss dimensions".into()); }
                 let style = a.id.rsplit(':').next().and_then(|v|v.parse::<u32>().ok()).ok_or("Invalid truss style")?;
                 let (p,n,uv) = rustudio_core::truss::generate(size,style);
@@ -1122,7 +1122,7 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> Result<(),String> {
 fn write_atomic_with(path:&Path, total:Option<usize>, write:impl FnOnce(&mut progress::CancelWriter<&mut fs::File>)->std::io::Result<()>) -> Result<(),String> {
     progress::check()?;
     let (temp, mut f)=loop {
-        let temp=path.with_file_name(format!(".rustudio_export_{}.tmp",unique_suffix()));
+        let temp=path.with_file_name(format!(".rushstudio_export_{}.tmp",unique_suffix()));
         match OpenOptions::new().write(true).create_new(true).open(&temp) {
             Ok(f)=>break (temp,f),
             Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>continue,
@@ -1942,7 +1942,7 @@ mod gltf_tests {
     #[test]
     fn export_progress_cancelled_write_keeps_original_and_removes_temp() {
         use std::sync::atomic::AtomicBool;
-        let dir = std::env::temp_dir().join(format!("rustudio-export-cancel-{}",unique_suffix()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-export-cancel-{}",unique_suffix()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("model.glb");
         fs::write(&path,b"original").unwrap();
@@ -2007,14 +2007,14 @@ mod export_integration_tests {
         doc.insert(nested, InstanceBuilder::new("TrussPart").with_name("Truss")
             .with_property("Size", Vector3::new(2.0, 8.0, 2.0))
             .with_property("CFrame", CFrame::identity()));
-        let mesh_id="rbxtemp://rustudio/export-fixture/triangle";
+        let mesh_id="rbxtemp://rushstudio/export-fixture/triangle";
         assets::register_generated(mesh_id,b"v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n".to_vec());
         doc.insert(nested,InstanceBuilder::new("MeshPart").with_name("MeshTriangle")
             .with_property("MeshId",mesh_id.to_owned())
             .with_property("Size",Vector3::new(2.0,2.0,2.0))
             .with_property("CFrame",CFrame::identity()));
         doc.insert(nested,InstanceBuilder::new("MeshPart").with_name("MissingMesh")
-            .with_property("MeshId","rbxtemp://rustudio/export-fixture/missing".to_owned())
+            .with_property("MeshId","rbxtemp://rushstudio/export-fixture/missing".to_owned())
             .with_property("Size",Vector3::new(2.0,2.0,2.0))
             .with_property("CFrame",CFrame::identity()));
         let fixture_dir = std::env::var_os("RUSTUDIO_EXPORT_TEST_DIR").map(PathBuf::from);
@@ -2165,7 +2165,7 @@ mod export_integration_tests {
             center, size, [200, 100, 50]));
         let (obj, _, count, skipped) = build(&doc, &[part], 1.0, "probe.mtl", None).unwrap();
         assert_eq!((count, skipped), (1, 0));
-        assert!(obj.starts_with("# RusTudio OBJ; Y-up; -Z-forward;"));
+        assert!(obj.starts_with("# RushStudio OBJ; Y-up; -Z-forward;"));
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = Vec3::splat(f32::NEG_INFINITY);
         for line in obj.lines().filter_map(|l| l.strip_prefix("v ")) {
@@ -2619,16 +2619,16 @@ mod in_memory_export_tests {
 
     #[test]
     fn export_bundle_tracks_shared_and_missing_assets() {
-        let mesh = "rbxtemp://rustudio/bundle/mesh";
-        let image = "rbxtemp://rustudio/bundle/image";
-        let audio = "rbxtemp://rustudio/bundle/audio";
+        let mesh = "rbxtemp://rushstudio/bundle/mesh";
+        let image = "rbxtemp://rushstudio/bundle/image";
+        let audio = "rbxtemp://rushstudio/bundle/audio";
         let (mut doc, root) = make_test_model(mesh, image);
         assets::register_generated(audio, b"RIFF1234WAVE".to_vec());
         let sound = doc.insert(root, InstanceBuilder::new("Sound").with_name("../track")
             .with_property("SoundId", Variant::ContentId(audio.into())));
         doc.insert(root, InstanceBuilder::new("SurfaceAppearance")
             .with_property("NormalMap", Variant::ContentId(image.into()))
-            .with_property("RoughnessMap", Variant::ContentId("rbxtemp://rustudio/bundle/missing".into())));
+            .with_property("RoughnessMap", Variant::ContentId("rbxtemp://rushstudio/bundle/missing".into())));
         let result = crate::asset_bundle::build(&doc, &[root, sound]);
         for uri in [mesh, image, audio] { assets::unregister_generated(uri); }
         let bundle = result.unwrap();
@@ -2657,8 +2657,8 @@ mod in_memory_export_tests {
 
     #[test]
     fn export_selection_glb_bytes_produces_valid_glb_with_embedded_chunks() {
-        let mesh_id = "rbxtemp://rustudio/in-memory-glb/tri";
-        let tex_id = "rbxtemp://rustudio/in-memory-glb/tex";
+        let mesh_id = "rbxtemp://rushstudio/in-memory-glb/tri";
+        let tex_id = "rbxtemp://rushstudio/in-memory-glb/tex";
         let (doc, root) = make_test_model(mesh_id, tex_id);
         let result = export_selection_glb_bytes(&doc, &[root], "MyExport");
         assets::unregister_generated(mesh_id);
@@ -2702,8 +2702,8 @@ mod in_memory_export_tests {
 
     #[test]
     fn export_selection_obj_zip_bytes_produces_valid_zip_with_obj_mtl_and_textures() {
-        let mesh_id = "rbxtemp://rustudio/in-memory-zip/tri";
-        let tex_id = "rbxtemp://rustudio/in-memory-zip/tex";
+        let mesh_id = "rbxtemp://rushstudio/in-memory-zip/tri";
+        let tex_id = "rbxtemp://rushstudio/in-memory-zip/tex";
         let (doc, root) = make_test_model(mesh_id, tex_id);
         let result = export_selection_obj_zip_bytes(&doc, &[root], "SceneModel");
         assets::unregister_generated(mesh_id);

@@ -700,7 +700,7 @@ mod tests {
 
     #[test]
     fn android_recovers_from_interrupted_graphics_startup() {
-        let path = std::env::temp_dir().join(format!("rustudio-graphics-{}.state", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rushstudio-graphics-{}.state", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let launch = || GraphicsStartup::begin(path.clone());
         let normal = launch();

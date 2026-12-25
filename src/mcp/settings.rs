@@ -184,7 +184,7 @@ impl McpSettings {
             .and_then(|t| match serde_json::from_str::<McpSettings>(&t) {
                 Ok(s) => Some(s),
                 Err(e) => {
-                    eprintln!("rustudio: ignoring the MCP settings ({e})");
+                    eprintln!("RushStudio: ignoring the MCP settings ({e})");
                     None
                 }
             })
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_the_file() {
-        let dir = std::env::temp_dir().join(format!("rustudio-mcp-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-mcp-settings-{}", std::process::id()));
         let file = dir.join("mcp.json");
         let mut s = McpSettings::load(None);
         s.enabled = true;

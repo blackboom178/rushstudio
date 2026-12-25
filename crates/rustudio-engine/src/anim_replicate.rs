@@ -374,7 +374,7 @@ fn helper(lua: &Lua) -> Option<Function> {
     }
     let mut m = lua.app_data_mut::<Mirrored>().expect("mirrored slots");
     if m.helper.is_none() {
-        m.helper = lua.load(HELPER).set_name("=rustudio.anim_replicate").eval::<Function>().ok();
+        m.helper = lua.load(HELPER).set_name("=rushstudio.anim_replicate").eval::<Function>().ok();
     }
     m.helper.clone()
 }
@@ -952,7 +952,7 @@ pub fn sync_from_client(lua: &Lua, server_animator: Ref, from_player: Ref, track
     let helper = {
         let mut m = lua.app_data_mut::<ClientMirrored>().expect("client mirrored");
         if m.helper.is_none() {
-            m.helper = lua.load(HELPER).set_name("=rustudio.anim_replicate_c2s").eval::<Function>().ok();
+            m.helper = lua.load(HELPER).set_name("=rushstudio.anim_replicate_c2s").eval::<Function>().ok();
         }
         m.helper.clone()
     };

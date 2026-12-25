@@ -269,7 +269,7 @@ pub fn install(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
     )?;
     lua.set_named_registry_value("rustudio_data_wire", wire.clone())?;
     lua.load(SOURCE)
-        .set_name("=rustudio.data.store")
+        .set_name("=rushstudio.data.store")
         .call::<()>((local_mode, wire))
 }
 pub const SOURCE: &str = r###"

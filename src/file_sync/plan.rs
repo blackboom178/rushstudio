@@ -637,7 +637,7 @@ mod tests {
     /// A project mapping ServerScriptService.Game to src/server and a place
     /// that has Game with Main (old source), Stale (no file) and a Part.
     fn fixture(tag: &str) -> Fixture {
-        let dir = std::env::temp_dir().join(format!("rustudio-filesync-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-filesync-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("src/server/Lib")).unwrap();
         std::fs::write(
@@ -671,7 +671,7 @@ mod tests {
     fn nested_project_folder_takes_the_project_name() {
         // @rbxts-js/react ships default.project.json named "React" and is
         // required as `@rbxts-js.React`; Rojo names the folder from `name`.
-        let dir = std::env::temp_dir().join(format!("rustudio-filesync-nested-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-filesync-nested-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("pkgs/react/src")).unwrap();
         std::fs::create_dir_all(dir.join("pkgs/plain/src")).unwrap();

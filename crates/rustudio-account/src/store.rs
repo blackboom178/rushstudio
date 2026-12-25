@@ -393,7 +393,7 @@ mod tests {
 
     fn temp_secret_path(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!(
-            "rustudio-store-test-{}-{name}",
+            "rushstudio-store-test-{}-{name}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

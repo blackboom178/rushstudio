@@ -1,6 +1,6 @@
 //! Ready-made scripts for Pro mode: short, commented, with the numbers to
 //! change at the top. All of them are written for RushStudio, and each one is
-//! played in the engine before a release (TEST_REPORT.md).
+//! played in the engine before a release (docs/TEST_REPORT.md).
 
 use egui::{pos2, vec2, Align2, Rect, Sense, Ui, Vec2};
 use rbx_dom_weak::types::{Attributes, Ref, Variant};

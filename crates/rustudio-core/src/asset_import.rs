@@ -4,7 +4,7 @@
 //! `.gltf`, `.glb`, `.mesh`, `.png`, `.jpg`, `.jpeg`, `.bmp`, `.tga`, `.dds`,
 //! `.mp3`, `.ogg`, `.wav`, `.flac`) into a `WeakDom` ready to paste into a
 //! place, registering generated mesh/texture/audio payloads under
-//! `rbxtemp://rustudio/import/...` so they work identically across desktop
+//! `rbxtemp://rushstudio/import/...` so they work identically across desktop
 //! (Windows, Linux, macOS), native iOS, and Web (`wasm32`).
 
 use std::collections::HashMap;
@@ -63,7 +63,14 @@ fn file_ext(filename: &str) -> String {
         .unwrap_or_default()
 }
 
-pub(crate) const IMPORT_PREFIX: &str = "rbxtemp://rustudio/import/";
+pub(crate) const IMPORT_PREFIX: &str = "rbxtemp://rushstudio/import/";
+/// What games saved before build 24 hold; they open as before.
+const OLD_IMPORT_PREFIX: &str = "rbxtemp://rustudio/import/";
+
+/// The part after the prefix of an imported file's address, old or new.
+pub(crate) fn after_import_prefix(uri: &str) -> Option<&str> {
+    uri.strip_prefix(IMPORT_PREFIX).or_else(|| uri.strip_prefix(OLD_IMPORT_PREFIX))
+}
 
 /// A process-local counter would let the first import after a restart replace
 /// geometry from a different saved place. Bind each URI to its exact bytes.
@@ -79,7 +86,7 @@ fn imported_uri(value: &Variant) -> Option<&str> {
         Variant::Content(content) => content.as_uri()?,
         _ => return None,
     };
-    uri.starts_with(IMPORT_PREFIX).then_some(uri)
+    after_import_prefix(uri).is_some().then_some(uri)
 }
 
 /// Local files carry each referenced payload once, as a BinaryStringValue
@@ -112,7 +119,7 @@ pub(crate) fn restore_imports(dom: &mut WeakDom) {
         if inst.class != "BinaryStringValue" || !inst.children().is_empty() {
             return None;
         }
-        let (digest, _) = inst.name.strip_prefix(IMPORT_PREFIX)?.split_once('/')?;
+        let (digest, _) = after_import_prefix(&inst.name)?.split_once('/')?;
         let digest = blake3::Hash::from_hex(digest).ok()?;
         let Variant::BinaryString(bytes) = inst.properties.get(&"Value".into())? else { return None };
         let parent = dom.get_by_ref(inst.parent())?;
@@ -2186,7 +2193,7 @@ mod tests {
         let mp = dom.descendants().find(|i| i.class == "MeshPart").expect("MeshPart");
         assert_eq!(mp.name, "Triangle");
         let uri = doc::content_string(mp.properties.get(&"MeshId".into()).cloned()).unwrap();
-        assert!(uri.starts_with("rbxtemp://rustudio/import/"));
+        assert!(uri.starts_with("rbxtemp://rushstudio/import/"));
         assert!(assets::generated(&uri).is_some());
     }
 

@@ -982,7 +982,7 @@ mod tests {
     #[test]
     fn source_hash_matches_studio_and_inline_record_is_consumed() {
         let schema=Schema {classes:vec![SchemaClass {name:"ModuleScript".into(),props:vec![SchemaProp{name:"Source".into(),ty:6}],events:vec![]}],global_props:vec![(0,0)],..Default::default()};
-        let source="-- rustudio synchronization probe\nreturn 2\n";
+        let source="-- RushStudio synchronization probe\nreturn 2\n";
         let frame=property(&schema,(5u64<<32)|7,"ModuleScript","Source",&PropValue::String(source.into())).unwrap();
         let hash=[0x69,0xac,0xbd,0x1f,0x4b,0x55,0x3f,0xe1,0xe1,0x33,0x24,0xeb,0xcd,0x80,0x88,0xbf];
         assert_eq!(&frame[10..26],&hash);

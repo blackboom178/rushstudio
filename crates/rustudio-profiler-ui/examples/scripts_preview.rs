@@ -73,11 +73,11 @@ fn main() {
         state.exact = true;
     }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([w, h]).with_title("rustudio-scripts-preview"),
+        viewport: egui::ViewportBuilder::default().with_inner_size([w, h]).with_title("rushstudio-scripts-preview"),
         ..Default::default()
     };
     eframe::run_native(
-        "rustudio-scripts-preview",
+        "rushstudio-scripts-preview",
         opts,
         Box::new(move |_| Ok(Box::new(App { capture, state, style: Style::default(), out, frame: 0, asked: false }))),
     )

@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn same_name_in_different_folders_has_distinct_subtitles_and_previews() {
-        let root = std::env::temp_dir().join(format!("rustudio-recent-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rushstudio-recent-{}", std::process::id()));
         let a = root.join("Alpha/Scene.rbxlx");
         let b = root.join("Beta/Scene.rbxlx");
         for file in [&a, &b] {
@@ -245,7 +245,7 @@ mod tests {
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
     fn a_blank_refresh_preserves_the_last_good_preview() {
-        let file = std::env::temp_dir().join(format!("rustudio-preview-{}.rbxl", std::process::id()));
+        let file = std::env::temp_dir().join(format!("rushstudio-preview-{}.rbxl", std::process::id()));
         let (w, h) = (528, 336);
         let pixels = (0..w * h)
             .flat_map(|i| [if i % 2 == 0 { 0 } else { 255 }, 0, 0, 255])

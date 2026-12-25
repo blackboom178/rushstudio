@@ -232,7 +232,7 @@ fn main() {
                 }
             }
             egui_wgpu::wgpu::DeviceDescriptor {
-                label: Some("rustudio-web wgpu device"),
+                label: Some("rushstudio-web wgpu device"),
                 required_features: adapter.features() & egui_wgpu::wgpu::Features::DEPTH_CLIP_CONTROL,
                 required_limits,
                 ..Default::default()
@@ -486,7 +486,7 @@ fn main() {
                     };
                     loading.set_inner_html(&format!(
                         "<div class=\"error-box\">\
-                           <h2>Failed to start Rustudio Web</h2>\
+                           <h2>Failed to start RushStudio Web</h2>\
                            {hint}\
                            <p style=\"font-size:12px;opacity:.85\">Diagnostics: secureContext={secure}, navigator.gpu={webgpu_present}, webgl2={webgl2_ok}</p>\
                            <pre>{err:?}</pre>\

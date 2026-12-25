@@ -52,20 +52,20 @@ The generated mesh follows live edits. The mesh implementation also
 handles bones, FACS, MergeVertices, Triangulate and attribute queries.
 Projected image sampling and drawing are in `editable_project.rs`.
 
-[Editable asset creation and lifetime](../checks/parity/editable-budget.md)
+Editable asset creation and lifetime
 covers client-side memory limits, FixedSize topology checks, image dimensions,
 and release on destruction or collection. Limits in Team Create, independent
 Wrap API allocations and non-Linux memory detection still need verification.
 
 ## Folder.IconTint
 
-[Explorer folder colors](../checks/parity/folder-icon-tint.md) now follow
+Explorer folder colors now follow
 the theme's hue mapping. Fresh folders have a black property and use the
 ordinary icon. The separate Studio ExplorerIconContent override remains open.
 
 ## VideoFrame
 
-[Standalone playback](../checks/parity/video-frame-audio.md) mixes decoded
+Standalone playback mixes decoded
 Opus audio with live volume, seek, pause and loop handling. Spatial gains
 are estimates. Windows and browser decoding and browser audio output remain open.
 
@@ -110,24 +110,24 @@ Device Simulator):
 
 ## Animation and editable assets
 
-[Animation graphs](../checks/parity/animation-graph.md) support direct
+Animation graphs support direct
 ClipNode playback and nested Speed, Over, Add and Subtract operations.
 The first incoming connection to a shared pose node wins in saved pin
 order. Classic Play forwards track parameter changes to observers.
 Numeric inputs accept simple decimal constants and individual parameter
 references. State machines, general expressions and full graph state
-synchronization remain open. [Retargeting](../checks/retargeting/robust.md)
+synchronization remain open. Retargeting
 handles described joints and merges selected source rotations. The
 separate limb IK pass and precise per-channel weights are still open.
-The [legacy blending option](../checks/parity/animation-blending.md) has
+The legacy blending option has
 independent priority and tie tests.
 
-[Editable asset checks](../checks/parity/editable-budget.md) cover
+Editable asset checks cover
 Linux memory budgets, signed threshold boundaries, fixed topology and
 WrapDeformer output lifetime. Windows and Android memory detection
 has compile checks only.
-[WrapTextureTransfer](../checks/parity/wrap-transfer.md) shares prepared
-geometry across projected draw and sampling. [WrapTarget](../checks/parity/wrap-cage.md)
+WrapTextureTransfer shares prepared
+geometry across projected draw and sampling. WrapTarget
 projects textures in both directions. Boundary coverage, seams and
 non-Linux quota selection need further comparison.
 
@@ -135,10 +135,10 @@ non-Linux quota selection need further comparison.
 
 | Feature | Verified scope and limits |
 |---|---|
-| [Networked Play](../checks/parity/network-play.md) | Native Rustudio hosts and guests support separate-process joins, ReplicatedFirst startup, DataModel.Loaded, avatar readiness through respawn, remotes, live replication, input, scripted teleports, streaming and physics. The private QUIC protocol does not connect to Roblox game servers. |
-| [Streaming](../checks/parity/streaming-focus.md) | Additional foci, [queued requests, timeouts and low-memory cancellation](../checks/parity/streaming-requests.md), delivered-region pauses, effective radius limits, connected focus bounds, terrain updates, [held references through eviction and return](../checks/parity/streaming-parked.md), and wasm32 streaming. Velocity and latency buffers, adaptive quotas and Safari pressure remain unverified. |
-| [Physics replay](../checks/parity/rollback-physics.md) | Replay steps predicted physics, Humanoids and supported animation clocks with historical inputs, including speed and fade edits during fixed callbacks. Reconciliation includes implicit defaults on predicted keys. Conveyor and turntable motion survives replay. Nonpredicted colliders use current poses and solver caches are not rewound. |
-| [ProximityPrompt](../checks/parity/proximity-prompt.md) | Server checks the sending player and activation distance. Enabled and hold timing follow rollout flags. Line of sight stays client-side as in the inspected Studio build. |
+| Networked Play | Native Rustudio hosts and guests support separate-process joins, ReplicatedFirst startup, DataModel.Loaded, avatar readiness through respawn, remotes, live replication, input, scripted teleports, streaming and physics. The private QUIC protocol does not connect to Roblox game servers. |
+| Streaming | Additional foci, queued requests, timeouts and low-memory cancellation, delivered-region pauses, effective radius limits, connected focus bounds, terrain updates, held references through eviction and return, and wasm32 streaming. Velocity and latency buffers, adaptive quotas and Safari pressure remain unverified. |
+| Physics replay | Replay steps predicted physics, Humanoids and supported animation clocks with historical inputs, including speed and fade edits during fixed callbacks. Reconciliation includes implicit defaults on predicted keys. Conveyor and turntable motion survives replay. Nonpredicted colliders use current poses and solver caches are not rewound. |
+| ProximityPrompt | Server checks the sending player and activation distance. Enabled and hold timing follow rollout flags. Line of sight stays client-side as in the inspected Studio build. |
 
 ## Server Authority
 

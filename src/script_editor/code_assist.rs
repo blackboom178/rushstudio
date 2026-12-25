@@ -959,7 +959,7 @@ impl CodeAssistManager {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = std::thread::Builder::new()
-                .name("rustudio-code-assist".into())
+                .name("rushstudio-code-assist".into())
                 .spawn(move || run_native_worker(session, cmd_rx, evt_tx, ctx));
         }
         #[cfg(target_arch = "wasm32")]
@@ -1238,7 +1238,7 @@ fn run_native_worker(
                     let c = ctx.clone();
                     let req_id = req.request_id.clone();
                     let _ = std::thread::Builder::new()
-                        .name("rustudio-ca-http".into())
+                        .name("rushstudio-ca-http".into())
                         .spawn(move || {
                             let res = rustudio_account::code_assist::send_code_completion(&sess, &req)
                                 .map_err(|e| e.0);

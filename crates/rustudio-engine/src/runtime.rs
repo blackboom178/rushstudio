@@ -7826,7 +7826,7 @@ fn capture_script_stack_lines(lua: &Lua) -> Vec<String> {
                     std::borrow::Cow::Borrowed("")
                 };
                 let src = raw_src.trim_start_matches(['=', '@']);
-                if src.is_empty() || src.starts_with('[') || src.starts_with("rustudio.") {
+                if src.is_empty() || src.starts_with('[') || src.starts_with("rushstudio.") {
                     continue;
                 }
                 let line = debug.currentline.max(0);
@@ -10238,7 +10238,7 @@ function __rs_lua_methods.WaitForChild(self, name, timeout)
     repeat
         src, line = debug.info(lvl, "sl")
         lvl += 1
-    until src == nil or (src ~= "[C]" and not string.find(src, "rustudio.", 1, true))
+    until src == nil or (src ~= "[C]" and not string.find(src, "rushstudio.", 1, true))
     -- The waiting thread resumes when the child is added, from that
     -- ChildAdded, so it runs before the handlers of anything added after
     -- it, as Roblox's event-driven WaitForChild does. (Polled once a frame,
@@ -10449,7 +10449,7 @@ fn callback_origin(e: &mlua::Error) -> Option<(String, u32)> {
         }
         if let Some((src, ln)) = tok.trim_end_matches(':').rsplit_once(':') {
             if let Ok(ln) = ln.parse::<u32>() {
-                if !src.starts_with("rustudio.") {
+                if !src.starts_with("rushstudio.") {
                     return Some((src.to_string(), ln));
                 }
             }
@@ -10888,7 +10888,7 @@ pub fn luau_flags() {
             "LuauSkipDebugLocked",
         ] {
             if Lua::set_fflag(f, true).is_err() {
-                eprintln!("rustudio: Luau flag {f} missing");
+                eprintln!("RushStudio: Luau flag {f} missing");
             }
         }
     });
@@ -11073,7 +11073,7 @@ impl Runtime {
                         })
                     })
                     .find(|(s, _)| {
-                        !s.is_empty() && !s.starts_with("rustudio.") && s != "[C]"
+                        !s.is_empty() && !s.starts_with("rushstudio.") && s != "[C]"
                     });
                 if let Some(mut b) = lua.app_data_mut::<Budget>() {
                     b.timed_out = true;
@@ -11785,7 +11785,7 @@ impl Runtime {
         g.set("task", task)?;
         let legacy_trampoline: Function = lua
             .load("return function(target) return function(el, now) return target(el, now) end end")
-            .set_name("=rustudio.legacy_spawn")
+            .set_name("=rushstudio.legacy_spawn")
             .eval()?;
         let make_legacy_thread = move |lua: &Lua, v: Value, tramp: &Function| -> mlua::Result<Thread> {
             let f = match v {
@@ -12043,7 +12043,7 @@ impl Runtime {
                     let mut frames = Vec::new();
                     for raw in tb.lines() {
                         let t = raw.trim();
-                        if t.starts_with("rustudio.") {
+                        if t.starts_with("rushstudio.") {
                             break;
                         }
                         if let Some(f) = parse_frame(t) {
@@ -12210,7 +12210,7 @@ impl Runtime {
         })?;
         lua.globals().set("__rs_resolve_alias", rs_resolve_alias)?;
         let (inst_index, inst_newindex, wrap): (Function, Function, Function) =
-            lua.load(PRELUDE).set_name("=rustudio.prelude").call((
+            lua.load(PRELUDE).set_name("=rushstudio.prelude").call((
                 rs_wait,
                 rs_wait_signal,
                 rs_output,
@@ -13211,7 +13211,7 @@ fn resolve_require_alias(lua: &Lua, ctx: Ref, raw_alias: &str, full_path: &str) 
         })?;
         let stop_lua_signals: Option<Function> = lua
             .load(include_str!("library.luau"))
-            .set_name("=rustudio.library")
+            .set_name("=rushstudio.library")
             .call((rs_create, rs_fire, rs_params_object, rs_connect.clone()))?;
         lua.set_named_registry_value("rs_actor_enums", g.get::<Value>("Enum")?)?;
         if let Some(stop_fn) = stop_lua_signals {
@@ -13263,7 +13263,7 @@ fn resolve_require_alias(lua: &Lua, ctx: Ref, raw_alias: &str, full_path: &str) 
             task.desynchronize = desynchronize
             "#,
         )
-        .set_name("=rustudio.task_sync")
+        .set_name("=rushstudio.task_sync")
         .exec()?;
         if let Ok(lm) = g.get::<Table>("__rs_lua_methods") {
             if let Ok(orig) = lm.get::<Function>("SetSharedTable") {
@@ -14767,7 +14767,7 @@ fn parse_frame(l: &str) -> Option<(String, u32, Option<String>)> {
     };
     let (path, line) = loc.rsplit_once(':')?;
     let line = line.trim().parse().ok()?;
-    (!path.starts_with('[') && !path.starts_with("rustudio.")).then(|| (path.to_string(), line, func))
+    (!path.starts_with('[') && !path.starts_with("rushstudio.")).then(|| (path.to_string(), line, func))
 }
 
 fn report(lua: &Lua, e: &mlua::Error) {
@@ -14933,7 +14933,7 @@ fn thread_label(lua: &Lua, th: &Thread) -> String {
     for level in 1..6 {
         match info.call::<(Option<String>, Option<i64>)>((th.clone(), level, "sl")) {
             Ok((Some(src), line))
-                if !src.trim_start_matches('=').starts_with("rustudio.") && !src.starts_with('[') =>
+                if !src.trim_start_matches('=').starts_with("rushstudio.") && !src.starts_with('[') =>
             {
                 return format!("(resume) {}:{}", src.trim_start_matches('='), line.unwrap_or(0));
             }
@@ -14961,7 +14961,7 @@ fn unstarted_label(th: &Thread) -> Option<String> {
         }
         let src = std::ffi::CStr::from_ptr(ar.source).to_string_lossy();
         let src = src.trim_start_matches(['=', '@']);
-        (!src.starts_with('[') && !src.starts_with("rustudio.")).then(|| format!("(resume) {src}:{}", ar.linedefined))
+        (!src.starts_with('[') && !src.starts_with("rushstudio.")).then(|| format!("(resume) {src}:{}", ar.linedefined))
     }
 }
 
@@ -15208,7 +15208,7 @@ pub fn begin_close(lua: &Lua, reason: &str) -> mlua::Result<()> {
     };
     let reason: Value = lua
         .load(format!("return Enum.CloseReason.{reason}"))
-        .set_name("=rustudio.close")
+        .set_name("=rushstudio.close")
         .eval()
         .unwrap_or(Value::Nil);
     for (f, ident) in callbacks {
@@ -15800,7 +15800,7 @@ impl Runtime {
                 Ok(())
             })?,
         )?;
-        lua.load(INVOKE_PRELUDE).set_name("=rustudio.invoke").exec()
+        lua.load(INVOKE_PRELUDE).set_name("=rushstudio.invoke").exec()
     }
 
     /// Fires `event` on a remote here, with arguments from the other side.
@@ -15990,7 +15990,7 @@ impl Runtime {
         match domains::assets_cloud::scene::create_thread(&self.lua,f) {
             Ok(th) if rustudio_core::bench::lua_prof_on() => rustudio_core::bench::lua_timed(
                 name_key(name),
-                || format!("(rustudio) {name}"),
+                || format!("(RushStudio) {name}"),
                 || resume(&self.lua, &th, args),
             ),
             Ok(th) => resume(&self.lua, &th, args),

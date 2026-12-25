@@ -21,12 +21,11 @@ licensed GPL-3.0-only. Rustudio's own README is preserved at
 1. Keep `LICENSE`, this file, `CREDITS.md` and the copyright notices.
 2. Provide the **complete corresponding source** for every binary you
    distribute (APK, IPA, desktop build), or a written offer valid for three
-   years, under the same license. Before release, set
-   `branding::SOURCE_REPO` to the public repository so the About screen
-   links to it.
+   years, under the same license. RushStudio's own downloads name this
+   repository and the tag of the version next to the file.
 3. Keep the modification notices (`CHANGELOG.md`).
 4. You can't add restrictions beyond the GPL. Check app-store terms against this
-   (see BUILD_IOS.md).
+   (see docs/BUILD_IOS.md).
 
 ## Bundled and vendored components
 

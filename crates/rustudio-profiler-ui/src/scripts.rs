@@ -511,7 +511,7 @@ fn toolbar(ui: &mut Ui, bar: Rect, state: &mut ScriptsTabState, snap: &Snapshot,
 /// Writes the export next to the other captures (~/rustudio-profiles) and
 /// says where.
 fn export(snap: &Snapshot, kind: &str) {
-    let dir = rustudio_core::paths::home().join("rustudio-profiles");
+    let dir = rustudio_core::paths::home().join("RushStudio-profiles");
     let _ = std::fs::create_dir_all(&dir);
     let stamp = rustudio_core::time::SystemTime::now().duration_since(rustudio_core::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let (path, body) = match kind {

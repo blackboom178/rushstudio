@@ -506,7 +506,7 @@ pub fn insert_player_scripts(doc: &mut Document) -> Result<Vec<&'static str>, St
 /// Exposes `:GetControls()` (`:Enable()/:Disable()/:GetMoveVector()`) and
 /// `:GetCameras()`, drives `Humanoid:Move()` from keyboard + touch thumbstick/jump,
 /// and provides a basic follow camera while `CameraType == Custom`.
-const FALLBACK_PLAYER_MODULE: &str = r#"-- rustudio built-in fallback PlayerModule when Studio content is unavailable.
+const FALLBACK_PLAYER_MODULE: &str = r#"-- RushStudio built-in fallback PlayerModule when Studio content is unavailable.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -842,7 +842,7 @@ pub fn insert_fallback_player_scripts(doc: &mut Document) -> Vec<&'static str> {
 /// all without the content, nothing required the fork, and its camera and
 /// controls never ran while the engine's keyboard stand-in moved the character.
 pub const PLAYER_SCRIPTS_LOADER: &str = "\
--- rustudio: stands in for Roblox's PlayerScriptsLoader, which the client\n\
+-- RushStudio: stands in for Roblox's PlayerScriptsLoader, which the client\n\
 -- adds beside PlayerModule. Requiring the module once starts its camera\n\
 -- and control modules.\n\
 local playerModule = script.Parent:WaitForChild(\"PlayerModule\")\n\
@@ -868,7 +868,7 @@ fn insert_own_loader(doc: &mut Document) -> Vec<&'static str> {
 }
 
 const SA_FALLBACK_PLAYER_MODULE: &str = "\
--- rustudio built-in fallback PlayerModule when Studio content is unavailable
+-- RushStudio built-in fallback PlayerModule when Studio content is unavailable
 -- in an AuthorityMode = Server place (mobile / standalone desktop).
 local PlayerModule = {}
 local Controls = {}
@@ -1686,7 +1686,7 @@ mod tests {
     fn player_scripts_layout_follows_the_rollout_flag() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-player-layout-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rushstudio-player-layout-{}-{unique}", std::process::id()));
         install_with_both_layouts(&root);
         let classic = ["PlayerScriptsLoader", "PlayerModule", "RbxCharacterSounds"];
         let check = |mut d: Document, expect: &[&str], classic_tree: bool| {
@@ -1740,7 +1740,7 @@ mod tests {
     fn own_character_sounds_keep_roblox_s_out() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-own-sounds-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rushstudio-own-sounds-{}-{unique}", std::process::id()));
         install_with_both_layouts(&root);
         let place = |flag: u32, holder: &str, name: &str| {
             let mut d = place_with_flag(flag);
@@ -1796,7 +1796,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-custom-player-{unique}"));
+        let root = std::env::temp_dir().join(format!("rushstudio-custom-player-{unique}"));
         let base = root.join(PLAYER_SCRIPTS);
         let module = base.join("StarterPlayer/PlayerModule");
         std::fs::create_dir_all(&module).unwrap();
@@ -1851,7 +1851,7 @@ mod tests {
     fn project_imports_input_contexts_with_properties_and_rejects_missing_sources() {
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("rustudio-player-project-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rushstudio-player-project-{}-{unique}", std::process::id()));
         let base = root.join(PLAYER_SCRIPTS);
         let module = base.join("StarterPlayer/PlayerModule");
         std::fs::create_dir_all(&module).unwrap();

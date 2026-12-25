@@ -315,7 +315,7 @@ pub fn build_byok_system_prompt(plan_mode: bool) -> String {
         "You are in AGENT mode with FULL RushStudio MCP tool access. You can inspect the DataModel, read/grep/edit scripts (`multi_edit` or `set_source`), create/modify/clone/move/delete instances (`create_instance`, `set_properties`, `clone_instance`, `move_instance`, `delete_instances`), run Luau in Edit/Server/Client (`run_luau`), start/stop Play & Run sessions (`play`, `stop`), move the camera (`set_camera`), capture viewport screenshots (`screenshot`), read Output logs (`read_output`), run live MicroProfiler captures (`capture_profile`), manage Team Create drafts, and (when signed in to Roblox) search/insert Creator Store assets (`search_asset`, `insert_asset`)."
     };
     format!(
-        "You are an expert Roblox game development AI assistant embedded inside Rustudio (a native Roblox Studio editor).\n\
+        "You are an expert Roblox game development AI assistant embedded inside RushStudio (a native Roblox Studio editor).\n\
          {mode_guidance}\n\n\
          Guidelines:\n\
          - Always inspect the place before making assumptions about existing instances or scripts.\n\

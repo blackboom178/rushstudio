@@ -610,12 +610,14 @@ impl ManageAddonsDialog {
                         draw_pill(ui, addon.source.label(), src_col);
                     });
                     ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(&m.id)
-                                .small()
-                                .monospace()
-                                .color(theme::text_dim()),
-                        );
+                        if !matches!(addon.source, AddonSource::BuiltIn) {
+                            ui.label(
+                                RichText::new(&m.id)
+                                    .small()
+                                    .monospace()
+                                    .color(theme::text_dim()),
+                            );
+                        }
                         if !m.author.is_empty() {
                             ui.label(
                                 RichText::new(format!("· by {}", m.author))
@@ -889,7 +891,7 @@ impl ManageAddonsDialog {
                         ui.label(RichText::new("UI Theme").strong().size(14.0));
                         ui.label(
                             RichText::new(
-                                "Choose the color palette for RusTudio's panels, menus, and toolbars. Applies immediately.",
+                                "Choose the color palette for RushStudio's panels, menus, and toolbars. Applies immediately.",
                             )
                             .small()
                             .color(theme::text_dim()),
@@ -1166,7 +1168,7 @@ impl ManageAddonsDialog {
                         if snap.active_keymap_id == rs::DEFAULT_KEYMAP {
                             ui.label(
                                 RichText::new(
-                                    "Using RusTudio's built-in defaults (workspace, menus, and Script Editor). Fine-tune individual keys in File > Customize Shortcuts.",
+                                    "Using RushStudio's built-in defaults (workspace, menus, and Script Editor). Fine-tune individual keys in File > Customize Shortcuts.",
                                 )
                                 .small()
                                 .color(theme::text_dim()),
@@ -1479,8 +1481,8 @@ impl ManageAddonsDialog {
             .name("addon-import-archive".into())
             .spawn(move || {
                 let dlg = rfd::AsyncFileDialog::new()
-                    .set_title("Import RusTudio Addon (.rsaddon)")
-                    .add_filter("RusTudio Addon", &["rsaddon", "zip"]);
+                    .set_title("Import RushStudio Addon (.rsaddon)")
+                    .add_filter("RushStudio Addon", &["rsaddon", "zip"]);
                 let res = pollster::block_on(dlg.pick_file())
                     .map(|h| super::import_addon_from_path(h.path()));
                 let _ = tx.send(res);
@@ -1498,8 +1500,8 @@ impl ManageAddonsDialog {
         let ctx_c = ctx.clone();
         wasm_bindgen_futures::spawn_local(async move {
             let dlg = rfd::AsyncFileDialog::new()
-                .set_title("Import RusTudio Addon (.rsaddon)")
-                .add_filter("RusTudio Addon", &["rsaddon", "zip"]);
+                .set_title("Import RushStudio Addon (.rsaddon)")
+                .add_filter("RushStudio Addon", &["rsaddon", "zip"]);
             let res = match dlg.pick_file().await {
                 Some(h) => {
                     let name = h.file_name();

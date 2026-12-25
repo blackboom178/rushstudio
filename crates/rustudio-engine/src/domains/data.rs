@@ -317,7 +317,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         (Value::Nil, Value::Nil)
     };
     lua.load(local::SOURCE)
-        .set_name("=rustudio.data.local")
+        .set_name("=rushstudio.data.local")
         .call::<()>((local_mode, create.clone(), key_props, io_load, io_save, encode.clone(), decode))?;
     let register =
         lua.create_function(
@@ -334,14 +334,14 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         Ok(lua.app_data_ref::<World>().map(|w| w.time).unwrap_or(0.0))
     })?;
     lua.load(memory::SOURCE)
-        .set_name("=rustudio.data.memory")
+        .set_name("=rushstudio.data.memory")
         .call::<()>((local_mode, create.clone(), register, now, encode.clone()))?;
     let server = lua.load("return function() local r=game:GetService('RunService'); return r:IsServer() and r:IsRunning() end").eval::<mlua::Function>()?;
     let remote = lua.create_table()?;
     lua.set_named_registry_value("rustudio_messaging_remote", remote.clone())?;
     let messaging_local = local_mode || PLAY_UNIVERSE.load(std::sync::atomic::Ordering::Relaxed) == 0;
     lua.load(messaging::SOURCE)
-        .set_name("=rustudio.data.messaging")
+        .set_name("=rushstudio.data.messaging")
         .call::<()>((messaging_local, create.clone(), encode, server.clone(), remote))?;
     // ConfigSnapshot.Error / Outdated go onto the instance as typed
     // properties (store::store_metadata); anything else stays in the table.
@@ -375,7 +375,7 @@ fn install_mode(lua: &Lua, local_mode: bool) -> mlua::Result<()> {
         )
         .eval::<Value>()?;
     lua.load(config::SOURCE)
-        .set_name("=rustudio.data.config")
+        .set_name("=rushstudio.data.config")
         .call::<()>((local_mode, create, properties, fire, report, server, none))?;
     store::install(lua, local_mode)?;
     memory_backend::install(lua, local_mode)?;

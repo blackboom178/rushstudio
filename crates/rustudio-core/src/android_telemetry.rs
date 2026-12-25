@@ -3,7 +3,7 @@
 //!
 //! Streams scrubbed device specs, GPU/renderer capabilities, 10-second
 //! frame-timing / hitch / memory heartbeats, warnings/errors, and previous
-//! crash reports to `https://web.rustudio.org/__debug_log` (or
+//! crash reports to `branding::DEBUG_REPORT_URL` (or
 //! `RUSTUDIO_DEBUG_REPORT_URL`) on a single non-blocking background thread.
 //!
 //! Enabled by default on Android and iOS early releases; can be disabled via
@@ -17,7 +17,10 @@ use std::time::{Duration, Instant};
 
 use crate::log as core_log;
 
-const DEFAULT_URL: &str = "https://web.rustudio.org/__debug_log";
+const DEFAULT_URL: &str = match crate::branding::DEBUG_REPORT_URL {
+    Some(url) => url,
+    None => "",
+};
 const BATCH_MAX_BYTES: usize = 52 * 1024;
 const BATCH_MAX_LINES: usize = 160;
 const QUEUE_MAX_LINES: usize = 800;
@@ -71,7 +74,7 @@ fn resolve_url() -> String {
 }
 
 pub fn enabled() -> bool {
-    if std::env::var_os("RUSTUDIO_NO_AUTO_TELEMETRY").is_some() {
+    if std::env::var_os("RUSTUDIO_NO_AUTO_TELEMETRY").is_some() || resolve_url().is_empty() {
         return false;
     }
     ENABLED.load(Ordering::Relaxed) && crate::rustudio_settings::android_auto_telemetry()
@@ -448,9 +451,9 @@ fn worker_loop() {
         return;
     };
     #[cfg(target_os = "ios")]
-    const USER_AGENT: &str = concat!("rustudio-ios/", env!("CARGO_PKG_VERSION"));
+    const USER_AGENT: &str = concat!("RushStudio-ios/", env!("CARGO_PKG_VERSION"));
     #[cfg(not(target_os = "ios"))]
-    const USER_AGENT: &str = concat!("rustudio-android/", env!("CARGO_PKG_VERSION"));
+    const USER_AGENT: &str = concat!("RushStudio-android/", env!("CARGO_PKG_VERSION"));
 
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(12)))

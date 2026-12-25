@@ -4,7 +4,7 @@
 product name and display name `RushStudio`, document type UTIs, app icon,
 launch background). **No IPA has been built from this tree yet.** Building needs
 macOS with Xcode, or the Linux iOS-SDK route described in
-[`tools/ios/README.md`](tools/ios/README.md). Neither was available while this
+[`tools/ios/README.md`](../tools/ios/README.md). Neither was available while this
 was written. Everything below is upstream's working pipeline with the
 RushStudio names applied.
 
@@ -28,7 +28,7 @@ The script builds `crates/rustudio-ios` as a static library
 
 ## Option B: Linux with an iOS SDK
 
-See [`tools/ios/README.md`](tools/ios/README.md): `./tools/ios/bundle-linux.sh`
+See [`tools/ios/README.md`](../tools/ios/README.md): `./tools/ios/bundle-linux.sh`
 produces `target/ios-linux/RushStudio-<version>-ios-arm64-unsigned.ipa`.
 
 ## Signing and installing

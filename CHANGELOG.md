@@ -1,5 +1,33 @@
 # Changelog
 
+RushStudio is a modified version of Rustudio 0.11.2. This file lists what was
+changed, and when, as the GPL asks.
+
+## RushStudio 0.11.2-rush.8 (2026-12-25), Rushverse
+
+### Added
+- **Its own address for MCP.** Claude and other AI apps on other devices now reach
+  the app through `rushstudio-mcp.pages.dev` (`tools/rush/mcp`), a rewrite of
+  upstream's relay for Cloudflare. An app that asks to come in is shown with the
+  address it returns to. Links copied from an older version stop working: copy
+  the new one from MCP, Connect.
+- **Licences**, a page at the bottom of Settings, About, with every notice,
+  the full licence texts of all 402 libraries, and the contributors.
+- The source is open: README, contributing guide, issue forms.
+
+### Changed
+- The app says RushStudio everywhere: messages, file names of exports and
+  screenshots, the MCP server and its tools (`rushstudio_windows`,
+  `rushstudio_use_window`), plugin windows, the script environment's messages and
+  the log. Older saved games, layouts, comments and settings still open. Add-ons
+  can use `rushstudio` or, as before, `rustudio`.
+- Project settings are written to `rushstudio.toml`; `rustudio.toml` is still read.
+
+### Removed
+- The debug report no longer has a button that sends it to upstream's server. It
+  can be copied, saved or shared.
+- Upstream's own web hosting files.
+
 ## RushStudio 0.11.2-rush.7 (2026-12-24), Rushverse
 
 ### Added
@@ -73,7 +101,7 @@
 
 ### Changed
 - Android builds can be signed with the permanent key
-  (`ANDROID_RELEASE_KEYS`, see BUILD_ANDROID.md). The key carries the old test
+  (`ANDROID_RELEASE_KEYS`, see docs/BUILD_ANDROID.md). The key carries the old test
   key's signed word that it follows it, so it installs over earlier builds and
   keeps their projects.
 
@@ -238,7 +266,7 @@ this file records the modifications and their date.
 - `crates/rustudio-core/src/branding.rs`: the single source for product identity.
 - Cargo profile `release-android-fast`.
 - `tools/rush/rebrand.py` for rebranding strings after upstream merges.
-- Docs: README (new), SOURCE_AUDIT, FEATURE_MATRIX, ARCHITECTURE,
+- Docs: README (new), a source audit, a feature matrix, ARCHITECTURE,
   BUILD_ANDROID, BUILD_IOS, DEVELOPMENT, TEST_REPORT, KNOWN_LIMITATIONS,
   THIRD_PARTY_NOTICES, this file. Upstream README moved to
   `docs/UPSTREAM-README.md`.
@@ -274,4 +302,4 @@ this file records the modifications and their date.
   editor features.
 - Internal names: crate names (`rustudio-*`), the `rustudio` binary,
   `RUSTUDIO_*` environment variables, data folders, the `_RustudioComments`
-  attribute key and Swift class names. See ARCHITECTURE.md for why.
+  attribute key and Swift class names. See docs/ARCHITECTURE.md for why.

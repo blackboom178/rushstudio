@@ -15,13 +15,13 @@
 Roblox places, press Play and run them with real Luau, physics, characters
 and GUIs, without Wine.
 
-> **Official repository:** [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio) is the only official source and release page for rustudio. Official mobile builds (Android & iOS) are also linked from [web.rustudio.org/mobile](https://web.rustudio.org/mobile), and the browser build runs at [web.rustudio.org](https://web.rustudio.org). Forks and redistributed builds must comply with the [GPL-3.0 license](LICENSE), preserve copyright attribution, and state any modifications.
+> **Official repository:** [github.com/rustudio-org/rustudio](https://github.com/rustudio-org/rustudio) is the only official source and release page for rustudio. Official mobile builds (Android & iOS) are also linked from [web.rustudio.org/mobile](https://web.rustudio.org/mobile), and the browser build runs at [web.rustudio.org](https://web.rustudio.org). Forks and redistributed builds must comply with the [GPL-3.0 license](../LICENSE), preserve copyright attribution, and state any modifications.
 
-![Editing a place in rustudio](docs/images/editor.png)
+![Editing a place in rustudio](images/editor.png)
 
-![Playing a test place in rustudio](docs/images/play-mode.png)
+![Playing a test place in rustudio](images/play-mode.png)
 
-![The rustudio home screen](docs/images/home.png)
+![The rustudio home screen](images/home.png)
 
 > This project is still early, so please please help!! Contributions are super welcome. Come hang out, ask for help or report bugs on the [Discord](https://discord.gg/pdVZpADpWr), or support development on [Ko-fi](https://ko-fi.com/beebit).
 
@@ -54,7 +54,7 @@ and GUIs, without Wine.
   physics following Studio's solver, R15/R6 characters, sounds, tweens, 2D and
   3D GUIs, and teleports between places of the same experience.
 - **Luau:** the real Luau VM with most of the engine API real games use
-  ([what's missing](docs/ENGINE-GAPS.md)).
+  ([what's missing](ENGINE-GAPS.md)).
 - **Rendering:** wgpu (Vulkan, Metal, DX12, OpenGL/GLES, WebGPU/WebGL2), with
   lighting, cached local-light shadows, sky, atmosphere, Fire/Smoke/particles,
   materials, meshes, and terrain tuned against Studio.
@@ -73,7 +73,7 @@ and GUIs, without Wine.
   assets, press Play and send input (`rustudio mcp`).
 - **Profiler:** MicroProfiler window (`Ctrl+F6`), Pixel Path Inspector (GPU
   passes, 3D ray stack, and 2D GUI inspection), and command-line captures
-  ([docs/PROFILING.md](docs/PROFILING.md)).
+  ([docs/PROFILING.md](PROFILING.md)).
 
 ## Install
 
@@ -101,7 +101,7 @@ Download the latest build from the
   or Feather.
 - **Web (desktop & mobile browsers):** try it at
   [web.rustudio.org](https://web.rustudio.org), or download `rustudio-web.tar.gz`
-  and run `./start.sh` to self-host ([docs/WEB.md](docs/WEB.md)).
+  and run `./start.sh` to self-host ([docs/WEB.md](WEB.md)).
 
 Uninstalling keeps your projects, settings, sign-in and downloaded content.
 Downloaded desktop and Android builds check for updates on start (verified
@@ -129,7 +129,7 @@ cargo build --release
   `--arm32`, `--x86_64`, `--universal`).
 - **iOS:** `tools/ios/bundle.sh` builds `rustudio-*-ios.ipa` on macOS with
   Xcode and XcodeGen (`--sim` for the iOS Simulator).
-- **Web:** see [docs/WEB.md](docs/WEB.md) (`wasi-sdk` + `trunk`).
+- **Web:** see [docs/WEB.md](WEB.md) (`wasi-sdk` + `trunk`).
 - **Standalone player:** not included in release downloads; build it with
   `cargo build -p rustudio-player`.
 
@@ -178,21 +178,21 @@ assets, use the account button at the top right and choose **Sign in with
 your browser**, or paste your `.ROBLOSECURITY` cookie. On desktop, rustudio
 keeps the session in your system keyring (the Keychain on macOS); on hosted
 [web.rustudio.org](https://web.rustudio.org), sign in with `.ROBLOSECURITY`
-(stored locally in browser storage). See [docs/AUTH.md](docs/AUTH.md) and
-[docs/WEB.md](docs/WEB.md).
+(stored locally in browser storage). See [docs/AUTH.md](AUTH.md) and
+[docs/WEB.md](WEB.md).
 
 ## Docs
 
-- [WEB.md](docs/WEB.md): browser build (WASM), self-hosting, and `web.rustudio.org` architecture
-- [DEVELOPING.md](docs/DEVELOPING.md): workspace layout, command-line options and tests
-- [AUTH.md](docs/AUTH.md): Roblox sign-in, session storage, and publishing
-- [MECHANICS.md](docs/MECHANICS.md): every tuning number and where it comes from
-- [ENGINE-GAPS.md](docs/ENGINE-GAPS.md): engine API that's still missing
-- [TEAMCREATE.md](docs/TEAMCREATE.md): Team Create
-- [PROFILING.md](docs/PROFILING.md): profiler captures and the CLI that reads them
-- [MATERIALS.md](docs/MATERIALS.md): where material textures come from
-- [STUDIO-PANELS.md](docs/STUDIO-PANELS.md): panels and pop-out windows
-- [UI-PARITY.md](docs/UI-PARITY.md): how the UI was matched to Studio
+- [WEB.md](WEB.md): browser build (WASM), self-hosting, and `web.rustudio.org` architecture
+- [DEVELOPING.md](DEVELOPING.md): workspace layout, command-line options and tests
+- [AUTH.md](AUTH.md): Roblox sign-in, session storage, and publishing
+- [MECHANICS.md](MECHANICS.md): every tuning number and where it comes from
+- [ENGINE-GAPS.md](ENGINE-GAPS.md): engine API that's still missing
+- [TEAMCREATE.md](TEAMCREATE.md): Team Create
+- [PROFILING.md](PROFILING.md): profiler captures and the CLI that reads them
+- [MATERIALS.md](MATERIALS.md): where material textures come from
+- [STUDIO-PANELS.md](STUDIO-PANELS.md): panels and pop-out windows
+- [UI-PARITY.md](UI-PARITY.md): how the UI was matched to Studio
 
 ## Not affiliated with Roblox
 
@@ -206,7 +206,7 @@ first launch.
 
 ## License
 
-Licensed under the [GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`).
+Licensed under the [GNU General Public License v3.0](../LICENSE) (`GPL-3.0-only`).
 Forks and derivative works must remain under GPL-3.0, preserve copyright and
 license notices, and clearly state any changes made. Vendored crates in
 `vendor/` keep their own licences.

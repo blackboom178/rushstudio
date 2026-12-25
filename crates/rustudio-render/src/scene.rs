@@ -2926,7 +2926,7 @@ fn part_draw_with_ctx(
     }
     if class == "TrussPart" {
         mesh_asset = Some(MeshAsset {
-            id: format!("rustudio-truss:{:08x}:{:08x}:{:08x}:{}", size.x.to_bits(), size.y.to_bits(), size.z.to_bits(), enum_u32(doc.prop(r, "Style").or_else(|| doc.prop(r, "style"))).unwrap_or(0)),
+            id: format!("rushstudio-truss:{:08x}:{:08x}:{:08x}:{}", size.x.to_bits(), size.y.to_bits(), size.z.to_bits(), enum_u32(doc.prop(r, "Style").or_else(|| doc.prop(r, "style"))).unwrap_or(0)),
             fit_to_part: true,
             scale: Vec3::ONE,
             offset: Vec3::ZERO,
@@ -3626,7 +3626,7 @@ fn studio_avatar_mesh(rel: &str) -> Option<String> {
         .entry(rel.to_string())
         .or_insert_with(|| {
             let bytes = rustudio_core::assets::read_studio_file(&format!("content/avatar/{rel}"))?.as_ref().clone();
-            let id = format!("rbxtemp://rustudio/avatar/{rel}");
+            let id = format!("rbxtemp://rushstudio/avatar/{rel}");
             rustudio_core::assets::register_generated(&id, bytes);
             Some(id)
         })

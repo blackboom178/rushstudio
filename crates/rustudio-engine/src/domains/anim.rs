@@ -1658,7 +1658,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     )?;
     let (call, props, writes): (Function, Function, Function) = lua
         .load(include_str!("anim_lib.luau"))
-        .set_name("=rustudio.anim")
+        .set_name("=rushstudio.anim")
         .call((create, fire, setbin))?;
     lua.set_named_registry_value("rs_anim_call", call)?;
     lua.set_named_registry_value("rs_anim_props", props)?;
@@ -3106,7 +3106,7 @@ print("anim-pass")
     fn editable_mesh_facs_drives_face_controls_and_wrap_deformer_live_cage_edits() {
         let mut d = Document::new_place();
         let ws = d.workspace().unwrap();
-        let cage_uri = "rbxtemp://rustudio/test/wrap_cage_unit";
+        let cage_uri = "rbxtemp://rushstudio/test/wrap_cage_unit";
         let mut ref_em = crate::runtime::editable::Mesh::default();
         let rv0 = ref_em.add_vertex(glam::Vec3::new(0.0, 0.0, 0.0));
         let rv1 = ref_em.add_vertex(glam::Vec3::new(1.0, 0.0, 0.0));

@@ -151,11 +151,11 @@ impl SelfTest {
         // content folder is our own generated files; sounds stay silent.
         std::env::set_var(
             "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-selftest-cache"),
+            std::env::temp_dir().join("rushstudio-selftest-cache"),
         );
         std::env::set_var(
             "RUSTUDIO_CONTENT_DIR",
-            std::env::temp_dir().join("rustudio-selftest-content"),
+            std::env::temp_dir().join("rushstudio-selftest-content"),
         );
         std::env::set_var("RUSTUDIO_NO_AUDIO", "1");
         SelfTest {
@@ -494,7 +494,7 @@ impl SelfTest {
                     self.notes.push("Ctrl+Y did not redo the move".into());
                 }
                 // Save and reload through the real file format.
-                let path = std::env::temp_dir().join("rustudio-selftest.rbxl");
+                let path = std::env::temp_dir().join("rushstudio-selftest.rbxl");
                 let before = Self::place_count(&ed.game.doc, "BasePart");
                 let roundtrip = ed.game
                     .doc
@@ -2107,7 +2107,7 @@ impl SelfTest {
                             });
                             s.game.input.clicks.push((b, Vec3::new(6.0, 2.0, 0.0), 1));
                         }
-                        24 => s.game.input.chat.push("hello rustudio".into()),
+                        24 => s.game.input.chat.push("hello RushStudio".into()),
                         28 => s.game.input.slots.push(0),
                         40 => {
                             s.game.input.buttons.push((1, true));
@@ -2119,7 +2119,7 @@ impl SelfTest {
                 let want = [
                     "clicked by Player",
                     "hover Player",
-                    "chat hello rustudio",
+                    "chat hello RushStudio",
                     "equipped Wand",
                     "activated Wand",
                     "sound ended",
@@ -2592,7 +2592,7 @@ impl SelfTest {
             },
             // FBX pack: InsertService:LoadAsset on an FBX in the local asset store.
             20 => {
-                let dir = std::env::temp_dir().join("rustudio-selftest-assets");
+                let dir = std::env::temp_dir().join("rushstudio-selftest-assets");
                 let _ = std::fs::create_dir_all(&dir);
                 let _ = std::fs::write(
                     dir.join(format!("{FBX_ASSET_ID}.fbx")),

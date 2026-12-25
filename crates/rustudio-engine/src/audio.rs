@@ -580,7 +580,7 @@ impl Audio {
                 return Output::Ready(mixer);
             }
             let spawned = std::thread::Builder::new()
-                .name("rustudio-audio".into())
+                .name("rushstudio-audio".into())
                 .spawn(move || {
                     let slot = ANDROID_SINK.get_or_init(|| Mutex::new(None));
                     let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -618,7 +618,7 @@ impl Audio {
         {
             let (hold_tx, hold_rx) = mpsc::channel::<()>();
             let spawned = std::thread::Builder::new()
-                .name("rustudio-audio".into())
+                .name("rushstudio-audio".into())
                 .spawn(move || {
                     match rodio::DeviceSinkBuilder::open_default_sink() {
                         Ok(mut sink) => {
@@ -669,7 +669,7 @@ impl Audio {
                     match got {
                         Ok(m) => Output::Ready(m),
                         Err(e) => {
-                            eprintln!("rustudio: {e}; sounds will be silent");
+                            eprintln!("RushStudio: {e}; sounds will be silent");
                             self.hold = None;
                             Output::Failed(e)
                         }
@@ -788,7 +788,7 @@ impl Audio {
                 if len.secs.get().is_none() && !len.scanning.swap(true, Ordering::AcqRel) {
                     let (cell, data) = (len.clone(), bytes.clone());
                     let _ = std::thread::Builder::new()
-                        .name("rustudio-audio-len".into())
+                        .name("rushstudio-audio-len".into())
                         .spawn(move || {
                             if let Some(l) = decoder(&data).ok().and_then(length_of) {
                                 let _ = cell.secs.set(l);
@@ -1649,7 +1649,7 @@ fn graph_device() -> Option<&'static Arc<GraphDevice>> {
                 // and the WAV header is rewritten every second.
                 std::mem::forget(tx);
                 std::thread::Builder::new()
-                    .name("rustudio-graph-capture".into())
+                    .name("rushstudio-graph-capture".into())
                     .spawn(move || {
                         if let Err(e) = crate::audio_capture::run(path.into(), src, rx) {
                             eprintln!("graph capture: {e}");
@@ -1658,7 +1658,7 @@ fn graph_device() -> Option<&'static Arc<GraphDevice>> {
                     .is_ok()
             }
             None => std::thread::Builder::new()
-                .name("rustudio-graph-audio".into())
+                .name("rushstudio-graph-audio".into())
                 .spawn(move || {
                     if let Ok(mut sink) = rodio::DeviceSinkBuilder::open_default_sink() {
                         sink.log_on_drop(false);

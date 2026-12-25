@@ -724,7 +724,7 @@ impl Assistant {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = std::thread::Builder::new()
-                .name(format!("rustudio-models-{}", provider.label()))
+                .name(format!("rushstudio-models-{}", provider.label()))
                 .spawn(move || {
                     let res = byok::fetch_models_native(&cfg, provider);
                     let _ = tx.send((provider, fp, res));
@@ -1180,7 +1180,7 @@ impl Editor {
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = std::thread::Builder::new()
-                .name("rustudio-assistant".into())
+                .name("rushstudio-assistant".into())
                 .spawn(move || run_worker(session, cmd_rx, evt_tx, ctx));
         }
         #[cfg(target_arch = "wasm32")]
@@ -1456,7 +1456,7 @@ impl Editor {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 let _ = std::thread::Builder::new()
-                    .name("rustudio-assistant-byok".into())
+                    .name("rushstudio-assistant-byok".into())
                     .spawn(move || {
                         let req_id_ev = request_id.clone();
                         let res = byok::stream_turn_native(

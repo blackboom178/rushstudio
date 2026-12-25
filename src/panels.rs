@@ -584,10 +584,10 @@ impl Popped {
         self.open_pos
     }
     pub fn viewport_id(&self) -> egui::ViewportId {
-        egui::ViewportId::from_hash_of(("rustudio-panel", &self.key))
+        egui::ViewportId::from_hash_of(("rushstudio-panel", &self.key))
     }
     pub fn app_id(&self) -> String {
-        format!("rustudio-panel-{}", self.key)
+        format!("rushstudio-panel-{}", self.key)
     }
     /// The window title: the panel it was opened for.
     pub fn title(&self) -> String {
@@ -595,13 +595,13 @@ impl Popped {
             return t.clone();
         }
         if let Some(t) = crate::addons::panel_title_for_tab_key(&self.key) {
-            return format!("{t} — rustudio");
+            return format!("{t} — RushStudio");
         }
         if let Some(t) = crate::plugin_host::widgets_ui::window_title(&self.key) {
             return t;
         }
         let base = self.key.split('-').next().unwrap_or(&self.key);
-        format!("{} — rustudio", placement(base).title)
+        format!("{} — RushStudio", placement(base).title)
     }
     pub fn builder(&self) -> egui::ViewportBuilder {
         let mut b = egui::ViewportBuilder::default()
@@ -1074,7 +1074,7 @@ mod tests {
         assert!(dock.find_tab(&Tab::Output).is_none());
         assert_eq!(p.popped.len(), 1);
         assert_eq!(p.popped[0].key, "output");
-        assert_eq!(p.popped[0].app_id(), "rustudio-panel-output");
+        assert_eq!(p.popped[0].app_id(), "rushstudio-panel-output");
         assert_eq!(p.popped[0].pos, Some([1920.0, 40.0]));
         // The 3D view stays.
         p.apply(&mut dock, DockMove::PopOut(Tab::Viewport), [500.0, 300.0], None);
@@ -1122,7 +1122,7 @@ mod tests {
         p.pop_out(Tab::Script(rbx_dom_weak::types::Ref::new()), [400.0, 300.0], None);
         assert_eq!(p.popped[0].key, "script");
         assert_eq!(p.popped[1].key, "script-2");
-        assert_eq!(p.popped[1].title(), "Script — rustudio");
+        assert_eq!(p.popped[1].title(), "Script — RushStudio");
     }
 }
 

@@ -761,7 +761,7 @@ pub fn load_custom(path: &std::path::Path) -> CustomDevices {
     let v: serde_json::Value = match serde_json::from_str(&text) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("rustudio: Device Simulator: ignoring {}: {e}", path.display());
+            eprintln!("RushStudio: Device Simulator: ignoring {}: {e}", path.display());
             return CustomDevices::default();
         }
     };
@@ -774,7 +774,7 @@ pub fn load_custom(path: &std::path::Path) -> CustomDevices {
         }
     }
     if skipped > 0 {
-        eprintln!("rustudio: Device Simulator: skipped {skipped} bad device(s) in {}", path.display());
+        eprintln!("RushStudio: Device Simulator: skipped {skipped} bad device(s) in {}", path.display());
     }
     out.hidden_standard = v["hidden_standard"]
         .as_array()
@@ -1065,7 +1065,7 @@ mod tests {
 
     #[test]
     fn custom_devices_round_trip_and_skip_bad_entries() {
-        let dir = std::env::temp_dir().join(format!("rustudio-devices-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-devices-{}", std::process::id()));
         let path = dir.join("devices.json");
         let a = new_device(FormButton::Mobile, &[]);
         let list = CustomDevices { devices: vec![a.clone()], hidden_standard: vec!["ps4".into()] };

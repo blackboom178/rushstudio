@@ -327,7 +327,7 @@ mod tests {
 
     #[test]
     fn order_hide_add_remove() {
-        let dir = std::env::temp_dir().join(format!("rustudio-tpl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-tpl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // SAFETY: only this test reads the variable.
         unsafe { std::env::set_var("RUSTUDIO_TEMPLATE_PREFS", dir.join("templates.json")) };

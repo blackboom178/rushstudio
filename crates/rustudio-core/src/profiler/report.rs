@@ -15,8 +15,8 @@ use super::analysis;
 use super::capture::{Capture, FrameRec, TrackKind};
 use super::{Cat, FrameKind};
 
-pub const REPORT_SCHEMA: &str = "rustudio-profile-report/1";
-pub const DIFF_SCHEMA: &str = "rustudio-profile-diff/1";
+pub const REPORT_SCHEMA: &str = "rushstudio-profile-report/1";
+pub const DIFF_SCHEMA: &str = "rushstudio-profile-diff/1";
 
 /// One scope name across the capture (all lanes it ran on).
 pub struct ScopeAgg {

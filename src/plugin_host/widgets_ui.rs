@@ -2614,7 +2614,7 @@ fn push_buttons(ctx: &egui::Context, q: &mut Vec<In>, gp: bool, xy: [f32; 2]) {
 fn skip_mobile_core_gui_container(name: &str) -> bool {
     name.starts_with("Roblox")
         || name.starts_with("UIEditor")
-        || name.starts_with("Rustudio")
+        || name.starts_with("RushStudio")
         || matches!(
             name,
             "TopBarApp" | "ExperienceChat" | "PlayerList" | "PurchasePrompt" | "DevConsoleMaster"

@@ -223,7 +223,7 @@ impl Editor {
                 ui.label(
                     RichText::new(
                         "Roblox sign-in isn't available on static hosting without a proxy service. \
-                         You can still open local .rbxl/.rbxlx files here, or use web.rustudio.org / self-host locally to sign in.",
+                         You can still open local .rbxl/.rbxlx files here, or use the app on a phone or computer to sign in.",
                     )
                     .size(px(12.0, 14.0))
                     .color(theme::text_dim()),

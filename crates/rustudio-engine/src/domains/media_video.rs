@@ -543,7 +543,7 @@ impl Stream {
         let key = Ref::new();
         let (tx, rx): (Sender<f64>, Receiver<f64>) = channel();
         std::thread::Builder::new()
-            .name("rustudio-video".into())
+            .name("rushstudio-video".into())
             .spawn(move || {
                 let mut shown = f64::NAN;
                 while let Ok(mut t) = rx.recv() {

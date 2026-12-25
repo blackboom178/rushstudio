@@ -9608,13 +9608,13 @@ impl Editor {
                                                 .collect();
                                             let out = rustudio_core::paths::config()
                                                 .join("rustudio")
-                                                .join(format!("{safe_name}.rustudio-ui.json"));
+                                                .join(format!("{safe_name}.rushstudio-ui.json"));
                                             if let Some(parent) = out.parent() {
                                                 let _ = std::fs::create_dir_all(parent);
                                             }
                                             if std::fs::write(&out, json).is_ok() {
                                                 android_bridge::haptic(HapticKind::Click);
-                                                self.mobile_ui.share_status = Some(format!("Saved to {}", out.display()));
+                                                self.mobile_ui.share_status = Some(format!("Saved as {safe_name}.rushstudio-ui.json in the app's settings folder"));
                                             } else {
                                                 self.mobile_ui.share_status = Some("Failed to write JSON file.".into());
                                             }
@@ -12231,7 +12231,7 @@ impl Editor {
                                                 crate::debug_report::set_debug_logging_enabled(dbg_on, None);
                                             }
                                             ui.add_space(3.0);
-                                            if menu_tile(ui, inner_w, 48.0, "terminal", "Send Debug Report…") {
+                                            if menu_tile(ui, inner_w, 48.0, "terminal", "Debug Report…") {
                                                 action = Some("debug_report");
                                                 close = true;
                                             }

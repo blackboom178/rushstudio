@@ -1902,7 +1902,7 @@ pub fn character_pool(rigs: usize) -> Option<&'static rapier3d::rayon::ThreadPoo
         }
         rapier3d::rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("rustudio-character-{i}"))
+            .thread_name(|i| format!("rushstudio-character-{i}"))
             .build()
             .ok()
     }).as_ref()

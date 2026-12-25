@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync rustudio-web with upstream rippelz/rustudio (https://github.com/rippelz/rustudio.git).
+# Merge the newest upstream Rustudio (https://github.com/rustudio-org/rustudio).
 #
 # Usage:
 #   ./scripts/sync-upstream.sh              # fetch + merge upstream/main + check wasm32
@@ -10,7 +10,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-UPSTREAM_URL="https://github.com/rippelz/rustudio.git"
+UPSTREAM_URL="https://github.com/rustudio-org/rustudio.git"
 if ! git remote get-url upstream >/dev/null 2>&1; then
     echo "Adding 'upstream' remote -> ${UPSTREAM_URL}"
     git remote add upstream "${UPSTREAM_URL}"

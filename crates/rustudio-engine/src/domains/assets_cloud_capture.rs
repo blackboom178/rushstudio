@@ -70,7 +70,7 @@ pub fn install(lua:&Lua)->mlua::Result<()> {
         captures.pending.remove(&token);drop(captures);
         match result {
             Ok(bytes)=>{
-                let id=format!("rbxtemp://rustudio/capture/{token}.png");
+                let id=format!("rbxtemp://rushstudio/capture/{token}.png");
                 rustudio_core::assets::register_generated(&id,bytes);
                 let r=crate::runtime::ext::create_any(lua,"ScreenshotCapture")?;
                 let (place,universe)={let w=world(lua)?;let d=w.d();let root=d.dom.root_ref();let get=|key|match d.prop(root,key){Some(Variant::Int64(n))=>n,_=>0};(get("PlaceId"),get("GameId"))};
@@ -177,7 +177,7 @@ M.TakeScreenshotCaptureAsync=function(self,callback,params)
     if ok and rs and rs:IsServer() and not rs:IsClient() then error('TakeScreenshotCaptureAsync can only be called on the client',0) end
     capture(self,callback,true)
 end
-"#).set_name("=rustudio.assets_cloud.capture").exec()
+"#).set_name("=rushstudio.assets_cloud.capture").exec()
 }
 pub fn prop_get(lua:&Lua,r:Ref,class:&str,key:&str)->mlua::Result<Option<Value>> {
     if !rustudio_core::doc::is_a(class,"Capture"){return Ok(None)}

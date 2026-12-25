@@ -23,7 +23,7 @@ use rustudio_engine::runtime::{RunMode, World};
 
 const PROBE: &str = r#"
 local folder = game:GetService("ReplicatedStorage"):FindFirstChild("__CoverageProbe")
--- Objects rustudio builds in Luau, got the way scripts get them.
+-- Objects RushStudio builds in Luau, got the way scripts get them.
 local made = {}
 local factories = {
 	["@AnimationTrack"] = function()

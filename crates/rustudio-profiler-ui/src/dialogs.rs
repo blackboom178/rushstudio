@@ -34,9 +34,9 @@ impl Dialogs {
     pub fn save(&mut self, chrome: bool, selection: bool) {
         let stamp = chrono_like_stamp();
         let (name, filter, ext) = if chrome {
-            (format!("rustudio-profile-{stamp}.json"), "Chrome trace", "json")
+            (format!("RushStudio-profile-{stamp}.json"), "Chrome trace", "json")
         } else {
-            (format!("rustudio-profile-{stamp}.rsprof"), "rustudio capture", "rsprof")
+            (format!("RushStudio-profile-{stamp}.rsprof"), "RushStudio capture", "rsprof")
         };
         let d = rfd::AsyncFileDialog::new().set_title("Export the capture").set_file_name(name).add_filter(filter, &[ext]);
         self.start(Want::Save { selection }, Box::pin(d.save_file()));

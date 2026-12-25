@@ -1404,7 +1404,7 @@ mod tests {
     /// the same file signed in as another account.
     #[test]
     fn an_explicit_cookie_file_beats_the_keyring_and_is_not_imported() {
-        let dir = std::env::temp_dir().join(format!("rustudio-explicit-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-explicit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("second-account");
         std::fs::write(&path, "second-account-cookie\n").unwrap();

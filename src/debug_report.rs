@@ -25,7 +25,10 @@ use rustudio_core::log::Level;
 use rustudio_core::time::Instant;
 use rustudio_engine::theme;
 
-pub const DEFAULT_DEBUG_REPORT_URL: &str = "https://web.rustudio.org/__debug_log";
+pub const DEFAULT_DEBUG_REPORT_URL: &str = match rustudio_core::branding::DEBUG_REPORT_URL {
+    Some(url) => url,
+    None => "",
+};
 #[cfg(not(target_arch = "wasm32"))]
 const SEND_BATCH_MAX_BYTES: usize = 56 * 1024;
 #[cfg(not(target_arch = "wasm32"))]
@@ -265,7 +268,10 @@ pub fn build_desktop_report(
         sections.push(("crash", c));
     }
     let note_opt = (!note.trim().is_empty()).then_some(note);
+    // Module names in log lines keep their first spelling in the source only.
     core_log::debug_snapshot(sid, note_opt, &sections)
+        .replace("rustudio", "rushstudio")
+        .replace("RUSTUDIO", "RUSHSTUDIO")
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -277,7 +283,7 @@ fn post_report_batches(url: &str, report: &str) -> Result<(), String> {
     }
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(15)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RushStudio/", env!("CARGO_PKG_VERSION")))
         .http_status_as_error(false)
         .build()
         .into();
@@ -421,7 +427,7 @@ impl DebugReportDialog {
     }
 
     /// Shows the non-intrusive Desktop crash notice banner (if unseen crashes exist)
-    /// and the Send Debug Report modal (if open).
+    /// and the Debug Report modal (if open).
     pub fn show(&mut self, ctx: &egui::Context, output: &[LogLine]) {
         self.poll_background();
         if self.is_sending() {
@@ -442,7 +448,7 @@ impl DebugReportDialog {
         egui::Window::new(if cfg!(target_arch = "wasm32") {
             "Debug Logging & Report"
         } else {
-            "Send Debug Report"
+            "Debug Report"
         })
         .id(egui::Id::new("rustudio_debug_report_modal"))
         .open(&mut open)
@@ -492,7 +498,7 @@ impl DebugReportDialog {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(label).color(Color32::from_rgb(245, 214, 216)).size(12.5));
                             ui.add_space(6.0);
-                            if ui.button("Send Debug Report…").clicked() {
+                            if ui.button("Debug Report…").clicked() {
                                 self.crash_banner_dismissed = true;
                                 self.open_dialog(true);
                             }
@@ -641,11 +647,16 @@ impl DebugReportDialog {
         let meta = core_log::boot_meta();
         let mut verbose = rustudio_core::rustudio_settings::debug_logging();
         let entry_count = core_log::debug_entry_count();
+        let can_send = !debug_report_url().is_empty();
 
         egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
             ui.label(
                 RichText::new(
-                    "Nothing is uploaded automatically. Clicking Send Report uploads the scrubbed diagnostic snapshot below and gives you a short Report ID to share.",
+                    if can_send {
+                        "Nothing is uploaded automatically. Clicking Send Report uploads the scrubbed diagnostic snapshot below and gives you a short Report ID to share."
+                    } else {
+                        "Nothing is uploaded. Copy, save or share the report below with someone who helps you. To write to us, use Settings > Help and updates."
+                    },
                 )
                 .size(12.0)
                 .color(theme::text_dim()),
@@ -678,7 +689,7 @@ impl DebugReportDialog {
             if ui
                 .checkbox(
                     &mut verbose,
-                    "Verbose Debug Logging (saved locally; zero network traffic until Send Report)",
+                    "Verbose Debug Logging (kept on this device)",
                 )
                 .changed()
             {
@@ -739,7 +750,7 @@ impl DebugReportDialog {
                     }
                 });
                 let mut auto_on = rustudio_core::android_telemetry::enabled();
-                if ui
+                if can_send && ui
                     .checkbox(&mut auto_on, "Auto-upload early-access diagnostics & perf logs")
                     .changed()
                 {
@@ -756,7 +767,7 @@ impl DebugReportDialog {
                     RichText::new(if sending { "Sending…" } else { "Send Report" }).strong().color(theme::text_on(theme::accent())),
                 )
                 .fill(theme::accent());
-                if ui.add_enabled(!sending, send_btn).clicked() {
+                if can_send && ui.add_enabled(!sending, send_btn).clicked() {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let report_id = core_log::generate_report_id(&self.tag);
                     let payload = build_desktop_report(&report_id, &self.note, output, crash_opt);
@@ -788,7 +799,7 @@ impl DebugReportDialog {
                     let crash_opt = self.include_crash.then_some(self.latest_crash.as_ref()).flatten();
                     let sid = core_log::generate_report_id(&self.tag);
                     let payload = build_desktop_report(&sid, &self.note, output, crash_opt);
-                    let default_name = format!("rustudio-debug-{sid}.txt");
+                    let default_name = format!("RushStudio-debug-{sid}.txt");
                     let dialog = rfd::AsyncFileDialog::new()
                         .add_filter("Text report", &["txt", "log"])
                         .set_file_name(default_name);
@@ -957,7 +968,7 @@ mod tests {
 
     #[test]
     fn latest_crash_report_picks_newest_and_scrubs_secrets() {
-        let dir = std::env::temp_dir().join(format!("rustudio-crash-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-crash-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("20260101-010000-111.txt"), "older crash").unwrap();

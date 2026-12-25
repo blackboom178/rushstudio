@@ -1,86 +1,125 @@
 <p align="center">
-  <img src="assets/icons/rushstudio-256.png" width="112" alt="RushStudio icon">
+  <img src="assets/icons/rushstudio-256.png" width="112" alt="">
 </p>
 
 <h1 align="center">RushStudio</h1>
-<p align="center"><b>by Rushverse</b> · <i>Create Without Limits.</i></p>
-
-RushStudio is a mobile-first game editor for building **Roblox-compatible**
-games on Android phones and tablets, iPhone and iPad. Open, build, script, test
-and save `.rbxl` / `.rbxlx` places from a touchscreen, with no desktop computer
-needed for everyday editing.
-
-RushStudio is built on the open-source **[Rustudio](https://github.com/rustudio-org/rustudio)**
-editor (v0.11.2, GPL-3.0). It uses Rustudio's native Rust engine with a
-real Luau VM, wgpu renderer and physics, and adds a RushStudio product layer
-on top of it. See [What RushStudio adds](#what-rushstudio-adds).
-
-> **Unofficial.** RushStudio is an independent app by Rushverse. It is not
-> made, endorsed or supported by Roblox Corporation. "Roblox" and "Roblox
-> Studio" are trademarks of Roblox Corporation.
 
 <p align="center">
-  <img src="docs/images/rush-home.png" width="230" alt="RushStudio home">
-  <img src="docs/images/rush-editor-easy.png" width="230" alt="Editor in Easy Mode with Rush Behaviors">
-  <img src="docs/images/rush-obby-play.png" width="330" alt="Classic Obby template in Play">
+  <b>Make Roblox games on your phone.</b><br>
+  Build, script, playtest and publish, with no computer.
 </p>
 
-## What RushStudio adds
+<p align="center">
+  <a href="https://rushstudio-app.pages.dev/get">Download for Android</a> ·
+  <a href="#build-it-yourself">Build it</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-| Area | What you get | Where |
-|---|---|---|
-| Brand | RushStudio name, provisional Rushverse icon set, About screen with attribution and disclaimer, `com.rushverse.rushstudio` app id | `crates/rustudio-core/src/branding.rs`, `assets/icons/rushstudio*` |
-| Design system | RushStudio Dark (default) and Light themes from centralized tokens (spacing, radii, type scale, 48dp touch targets) with contrast tests | `src/rush/tokens.rs`, `crates/rustudio-addons/builtins/rush-*` |
-| Home | New home: create, open, import and continue actions; offline template cards; Easy/Pro switch; Academy and YouTube links | `src/rush/home.rs` |
-| Templates | **Empty Baseplate, Classic Obby, Coin Simulator.** Real places with parts and working scripts, built offline | `src/rush/templates.rs` |
-| Rush Behaviors | 27 no-code gameplay blocks (Save Progress, Talking Character, Pet, Open a Screen, Enemy, Enemy Waves, Weapon, Health Pack, Shop Item, Music, Sound Effect, Damage Block, Checkpoint, Teleporter, Moving / Disappearing Platform, Speed / Jump Boost, Collectible Coin, Rotating Object, Door, Button, Timer, Spawn Point, Score Counter, Win Zone, Upgrade Pad). Each one generates a readable Luau Script with its settings stored as Attributes. RushStudio won't overwrite edited code without asking | `src/rush/behaviors.rs`, `src/rush/behaviors_ui.rs` |
-| Screen maker | Menus, shops, health bars, counters and buttons by dragging, for every screen size, no code | `src/rush/screens.rs`, `src/rush/luau/screens_*.luau` |
-| Ready-made scripts | 24 scripts to search, read and insert, in Pro mode | `src/rush/script_library.rs`, `src/rush/scripts/` |
-| Game check | Finds what is broken before publishing, in plain words | `src/rush/check.rs` |
-| Easy / Pro Mode | Easy hides advanced panels and puts Behaviors up front. Pro shows everything. Switching never touches your project or saved layout | `src/rush/mode.rs` |
-| Onboarding | Four skippable cards, shown once; ends with a one-tap starter game | `src/rush/onboarding.rs` |
-| Rush Academy | 9 lessons. The "first game" lesson ticks its steps from live editor state, and a coach card follows you in the editor | `src/rush/academy.rs` |
-| Privacy & safety | No self-installer: a newer version is only announced, and problem reports send only the text on the screen, the daily user count says nothing about who or which phone and has a switch, raw-cookie sign-in hidden, `REQUEST_INSTALL_PACKAGES` permission removed | `src/update.rs`, `src/account_ui.rs`, `tools/android/AndroidManifest.xml` |
+<p align="center">
+  <img src="docs/images/hero.jpg" alt="RushStudio on a phone: Home, a game in Easy mode, and the same editor in Pro mode">
+</p>
 
-Everything upstream Rustudio does still works: Explorer, Properties, the
-script editor with autocomplete, terrain, animation, plugins, the AI
-Assistant / MCP server, Play with server and client, Team Create and the
-profiler. See [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) and
-[FEATURE_MATRIX.md](FEATURE_MATRIX.md).
+RushStudio is a game editor for Android phones and tablets. It opens and saves
+real Roblox places (`.rbxl`, `.rbxlx`), runs their Luau scripts and physics on
+the phone, and publishes to Roblox when you sign in. It is made by Rushverse,
+free, and open source.
 
-## Build
+> RushStudio is an independent app. It is not made, endorsed or supported by
+> Roblox Corporation. "Roblox" and "Roblox Studio" are its trademarks.
 
-You need Rust 1.95+ (tested with 1.97).
+## What you can do
+
+**Start from a game that already plays.** Thirteen templates, built offline:
+obbies, a tycoon, racing, survival with enemies at night, an open world and more.
+
+**Easy mode: no code.** Drop in ready-made pieces and change what they do with
+sliders and switches: coins, checkpoints, doors, teleporters, enemies and
+bosses, weapons, a shop, music, characters that talk and give quests, pets that
+follow you, and progress that is saved. Each one is a readable Luau script you
+can open and learn from.
+
+**Pro mode: everything.** Explorer, Properties, a Luau editor with autocomplete,
+terrain, animation, plugins, a profiler, and 24 ready-made scripts to put in.
+
+**A screen maker.** Menus, shops, health bars and buttons, placed by dragging,
+that fit every phone.
+
+**A game check.** Before you publish it finds what is broken, says it in plain
+words, and fixes it with a tap where it can.
+
+**Your AI helper, if you want one.** Switch on MCP and Claude, or another AI app,
+can look at the open game and change it. It is off until you turn it on, and
+nothing gets in without your yes.
+
+<p align="center">
+  <img src="docs/images/features.jpg" alt="A fight against slimes, the shop screen, a character with a quest, and the screen maker">
+</p>
+
+## Get the app
+
+[rushstudio-app.pages.dev/get](https://rushstudio-app.pages.dev/get) has the
+newest version for phones with Android 9 or newer, with its size and checksum.
+Android asks once whether your browser may install apps.
+
+The [tags](../../tags) in this repository hold the source of each version that
+was handed out.
+
+## Build it yourself
+
+You need Rust 1.95 or newer. On Debian or Ubuntu:
 
 ```sh
-cargo build --release                      # desktop editor (Linux / Windows / macOS)
-./target/release/rustudio                  # binary name kept from upstream; see ARCHITECTURE.md
-cargo test -p rustudio --lib rush::        # RushStudio's own tests
+sudo apt install pkg-config libasound2-dev libudev-dev
+cargo run --release              # the editor in a window, the quickest way to try a change
+cargo test -p rustudio --lib rush::
 ```
 
-- **Android:** [BUILD_ANDROID.md](BUILD_ANDROID.md)
-- **iOS / iPadOS:** [BUILD_IOS.md](BUILD_IOS.md)
-- **Developing:** [DEVELOPMENT.md](DEVELOPMENT.md), [ARCHITECTURE.md](ARCHITECTURE.md)
+The program and the crates keep the name of the project they come from
+(`rustudio`), so that its updates still merge.
 
-## Status
+| Guide | |
+|---|---|
+| [Build for Android](docs/BUILD_ANDROID.md) | the SDK, one script, signing |
+| [Developing](docs/DEVELOPMENT.md) | tests, screenshots of a phone-sized window, adding behaviors and templates |
+| [Architecture](docs/ARCHITECTURE.md) | what is where, and what goes over the network |
+| [Test report](docs/TEST_REPORT.md) and [known limits](docs/KNOWN_LIMITATIONS.md) | what was tried, and what wasn't |
+| [iPhone and iPad](docs/BUILD_IOS.md) | sources only; nobody has built it yet |
 
-Read [TEST_REPORT.md](TEST_REPORT.md) and
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before you ship. In short: the
-desktop build, all unit tests (1,002 app + 398 core + 34 addons) and an
-arm64 Android APK are verified, and the Obby and Simulator templates were played
-in the engine. Nothing has run on a physical device yet, and no iOS IPA has been
-built (that needs macOS/Xcode).
+## Privacy
 
-## Links
+There is no account with us and no advertising. The app talks to Roblox, and to
+two small services whose code is here:
 
-- Rushverse on YouTube: <https://www.youtube.com/channel/UC2CHfG5si-u3ONFhpgBTq6A>
-- Upstream project: <https://github.com/rustudio-org/rustudio>
+- [`tools/rush/service`](tools/rush/service): is there a newer version, the
+  problem reports you choose to send, and a count of how many people used the app
+  today. The count says nothing about you or your phone, the app asks first, and
+  Settings has a switch for it.
+- [`tools/rush/mcp`](tools/rush/mcp): the way in for AI apps, only while you have
+  MCP switched on. It passes calls on and keeps none of them.
 
-## License
+Found a security problem? [SECURITY.md](SECURITY.md) says how to tell us in
+private.
 
-RushStudio is a modified version of Rustudio and is licensed under the
-[GNU General Public License v3.0](LICENSE) (`GPL-3.0-only`), like upstream.
-Every distributed binary must come with, or offer, its complete corresponding
-source. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
-[CHANGELOG.md](CHANGELOG.md) for the list of modifications. Vendored crates
-in `vendor/` keep their own licenses.
+## Where it comes from
+
+RushStudio is a modified version of
+**[Rustudio](https://github.com/rustudio-org/rustudio)** 0.11.2, © the Rustudio
+contributors: its engine, renderer, physics and the core of the editor are their
+work. Rushverse added the phone interface, Easy mode, the templates and pieces,
+and what is listed in the [changelog](CHANGELOG.md).
+
+### Contributors
+
+- Alexander — Original Developer of Rustudio
+- The Rustudio contributors
+- Rushverse
+
+[CREDITS.md](CREDITS.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+name the libraries, fonts, icons and sounds.
+
+## Licence
+
+[GNU General Public License, version 3](LICENSE) only. You may use, change and
+share RushStudio, also for money. If you hand out a changed version, share its
+source under the same licence and say that you changed it.

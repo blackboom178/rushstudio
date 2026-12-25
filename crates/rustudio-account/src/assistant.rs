@@ -1355,7 +1355,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let thread_id = format!("rustudio-probe-{ts}");
+        let thread_id = format!("rushstudio-probe-{ts}");
         let mut messages = vec![ApiMessage {
             role: "user".into(),
             content: vec![ContentBlock::Text {
@@ -1365,7 +1365,7 @@ mod tests {
 
         let mut agentic_mode = false;
         for turn in 1..=2 {
-            let req_id = format!("rustudio-req-{turn}-{ts}");
+            let req_id = format!("rushstudio-req-{turn}-{ts}");
             let req = CreateConversationRequest {
                 thread_id: thread_id.clone(),
                 message_id: format!("msg-{turn}-{ts}"),
@@ -1534,9 +1534,9 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis();
-        let req_id = format!("rustudio-vis-red-{ts}");
+        let req_id = format!("rushstudio-vis-red-{ts}");
         let req = CreateConversationRequest {
-            thread_id: format!("rustudio-vis-thread-{ts}"),
+            thread_id: format!("rushstudio-vis-thread-{ts}"),
             message_id: format!("msg-vis-{ts}"),
             request_id: req_id.clone(),
             conversation: ConversationPayload {

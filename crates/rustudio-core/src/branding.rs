@@ -37,13 +37,6 @@ pub const UPSTREAM_NAME: &str = "Rustudio";
 pub const UPSTREAM_REPO: &str = "https://github.com/rustudio-org/rustudio";
 pub const UPSTREAM_VERSION: &str = "0.11.2";
 
-/// Where RushStudio's own source code is published. GPL-3.0 requires that the
-/// corresponding source accompanies every distributed binary; set this to the
-/// public RushStudio repository before shipping a build. `None` = not yet
-/// published (About then points at the upstream repo plus the modifications
-/// note in CHANGELOG.md).
-pub const SOURCE_REPO: Option<&str> = None;
-
 /// Release feed for in-app update checks. `None` disables the updater: a
 /// RushStudio build must never offer to "update" itself to an upstream
 /// Rustudio release (different package, different product).
@@ -66,10 +59,20 @@ pub const PROBLEM_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/pro
 /// counted and Settings has no switch for it.
 pub const COUNT_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/count");
 
+/// Where a debug report (Studio Settings > Diagnostics) can be sent: an https
+/// address that takes the text in a POST. `None` = the report can only be
+/// copied, saved or shared, and nothing is uploaded.
+pub const DEBUG_REPORT_URL: Option<&str> = None;
+
+/// The way in for AI apps on other devices: phones dial out to
+/// `wss://…/ws/<session>` and AI apps call `https://…/mcp/<session>`. The
+/// service is `tools/rush/mcp`.
+pub const MCP_ORIGIN: &str = "https://rushstudio-mcp.pages.dev";
+
 /// Whether the UI offers pasting a raw `.ROBLOSECURITY` cookie. RushStudio
 /// keeps this off: it never asks users for their session cookie. Sign-in uses
 /// Roblox's own Quick Login (the user approves a code on roblox.com). See
-/// KNOWN_LIMITATIONS.md for the plan to move to registered Open Cloud OAuth.
+/// docs/KNOWN_LIMITATIONS.md for the plan to move to registered Open Cloud OAuth.
 pub const ALLOW_COOKIE_PASTE: bool = false;
 
 /// Required unofficial-product disclaimer.

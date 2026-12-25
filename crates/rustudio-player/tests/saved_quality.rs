@@ -18,7 +18,7 @@ fn first_play_hydrates_persisted_saved_quality_level() {
     }
 
     let path = std::env::temp_dir().join(format!(
-        "rustudio-test-ugs-quality-{}-{}.json",
+        "rushstudio-test-ugs-quality-{}-{}.json",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

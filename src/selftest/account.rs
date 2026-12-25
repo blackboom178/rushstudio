@@ -245,7 +245,7 @@ impl SelfTest {
         ok &= upload;
         // A cookie Roblox doesn't know: "signed out", never echoed, and the
         // display cache doesn't answer for it.
-        let fake_value = "rustudio-selftest-not-a-real-session-0123456789";
+        let fake_value = "rushstudio-selftest-not-a-real-session-0123456789";
         let fake = Cookie::new(fake_value).expect("cookie");
         let rejected = match Client::open_with(
             AccountConfig::default(),

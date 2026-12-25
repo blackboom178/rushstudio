@@ -50,7 +50,7 @@ Install on a phone with USB debugging on:
 
 ```sh
 adb install -r target/android/rushstudio-0.11.2-arm64-v8a.apk
-adb logcat -s RushStudioActivity Rustudio   # logs (the native log tag kept its upstream name)
+adb logcat -s RushStudioActivity RushStudio   # logs
 ```
 
 ## Signing
@@ -59,8 +59,7 @@ With no key configured, the script creates and uses a **test key**
 (`~/.android/debug.keystore`). Never hand out an app signed with it: it doesn't
 install over the real one.
 
-The real key was made on 2026-12-24 and lives outside this repository, in a
-folder with `rushstudio-release.keystore`, `password.txt` and
+The real key lives outside this repository, in a folder with `rushstudio-release.keystore`, `password.txt` and
 `rushstudio.lineage`:
 
 ```sh

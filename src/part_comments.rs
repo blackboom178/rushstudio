@@ -29,7 +29,10 @@ use serde::{Deserialize, Serialize};
 
 /// Attribute key storing the serialized JSON array of [`PartComment`]s on an
 /// instance's `Attributes` property for offline/local places.
-pub const COMMENTS_ATTR_KEY: &str = "_RustudioComments";
+pub const COMMENTS_ATTR_KEY: &str = "_RushStudioComments";
+/// Where games saved before build 24 hold them. Read as before; the next
+/// change to an instance's comments moves them to [`COMMENTS_ATTR_KEY`].
+const OLD_COMMENTS_ATTR_KEY: &str = "_RustudioComments";
 
 /// Vertical lift (in studs) above a part's or model's top face when no explicit
 /// `local_offset` is stored on a comment.
@@ -456,7 +459,7 @@ pub fn workspace_annotation_world_pos(doc: &Document, ann_ref: Ref) -> Option<Ve
 }
 
 fn parse_comments_from_attrs(attrs: &Attributes) -> Option<Vec<PartComment>> {
-    let Variant::String(raw) = attrs.get(COMMENTS_ATTR_KEY)? else {
+    let Variant::String(raw) = attrs.get(COMMENTS_ATTR_KEY).or_else(|| attrs.get(OLD_COMMENTS_ATTR_KEY))? else {
         return None;
     };
     serde_json::from_str::<Vec<PartComment>>(raw).ok()
@@ -490,8 +493,9 @@ pub fn write_comments(doc: &mut Document, target: Ref, comments: &[PartComment],
         _ => Attributes::new(),
     };
 
+    let old = attrs.remove(OLD_COMMENTS_ATTR_KEY).is_some();
     if comments.is_empty() {
-        if attrs.get(COMMENTS_ATTR_KEY).is_none() {
+        if attrs.get(COMMENTS_ATTR_KEY).is_none() && !old {
             return;
         }
         attrs.remove(COMMENTS_ATTR_KEY);

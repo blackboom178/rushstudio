@@ -86,7 +86,7 @@ __rs_lua_methods.CreateDataModelContentAsync=function(self,content,options)
         task.wait()
     end
 end
-"#).set_name("=rustudio.assets_cloud.content").exec()
+"#).set_name("=rushstudio.assets_cloud.content").exec()
 }
 #[cfg(test)]mod tests{
     use super::*;

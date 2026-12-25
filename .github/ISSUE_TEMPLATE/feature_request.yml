@@ -1,0 +1,22 @@
+name: An idea
+description: Something RushStudio should do, or do better
+labels: [idea]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to make or do?
+      description: The game or the job, not only the button.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where does it belong?
+      options: [Easy mode, Pro mode, Both, Not sure]
+    validations:
+      required: true

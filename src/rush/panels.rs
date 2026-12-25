@@ -290,7 +290,7 @@ impl Editor {
             }
             for g in &groups {
                 kit::label(ui, &g.name, t::TYPE_HEADING, W::Semibold, t::text());
-                if !g.plugin_name.is_empty() && g.plugin_name != g.name {
+                if !g.plugin_name.is_empty() && g.plugin_name != g.name && !g.plugin_name.starts_with("rustudio_") {
                     kit::label(ui, &g.plugin_name, t::TYPE_LABEL, W::Regular, t::text_dim());
                 }
                 ui.add_space(8.0);

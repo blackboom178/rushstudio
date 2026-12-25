@@ -46,7 +46,7 @@ static THREAD: LazyLock<Option<Thread>> = LazyLock::new(|| {
     }
     let (tx, rx) = std::sync::mpsc::channel::<Job>();
     let spawned = std::thread::Builder::new()
-        .name("rustudio-render".into())
+        .name("rushstudio-render".into())
         .stack_size(crate::SHADER_STACK_SIZE)
         .spawn(move || {
         // (waits for this initializer to finish)

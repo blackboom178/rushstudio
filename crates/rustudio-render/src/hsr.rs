@@ -23,7 +23,7 @@
 //!   differences a few pixels along the torso strip's edges).
 //!
 //! The body part is then drawn from a copy of its mesh without those faces
-//! (a generated `rbxtemp://rustudio/hsr/…` mesh with the same bounds).
+//! (a generated `rbxtemp://rushstudio/hsr/…` mesh with the same bounds).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -313,7 +313,7 @@ fn hidden_mesh(mesh_id: &str, body_hsr: u64, cage: &str, garments: &[Garment]) -
         encode_trimmed_unskinned(&m, &keep)
     };
     let hash = blake3::hash(&b).to_hex().to_string();
-    let id = format!("rbxtemp://rustudio/hsr/{}", &hash[..32]);
+    let id = format!("rbxtemp://rushstudio/hsr/{}", &hash[..32]);
     rustudio_core::assets::register_generated(&id, b);
     Ok(Some(id))
 }

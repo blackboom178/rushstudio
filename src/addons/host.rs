@@ -4375,7 +4375,9 @@ fn install_sandboxed_globals(
     )?;
     rs_tbl.set_metatable(Some(mt))?;
 
-    globals.set("rustudio", rs_tbl)?;
+    // Upstream's addons know it by its first name.
+    globals.set("rustudio", rs_tbl.clone())?;
+    globals.set("rushstudio", rs_tbl)?;
     Ok(())
 }
 
@@ -6057,7 +6059,7 @@ mod tests {
                 version: "1.0.0".into(),
                 author: "Tester".into(),
                 description: "Test programmable addon".into(),
-                min_rustudio: None,
+                min_rushstudio: None,
                 platforms: vec![Platform::Desktop, Platform::Web],
                 contributes: Contributes::default(),
                 runtime: Some(RuntimeSpec {
@@ -6192,7 +6194,7 @@ mod tests {
     #[test]
     fn storage_round_trip_persists_across_host_restarts() {
         let dir = std::env::temp_dir().join(format!(
-            "rustudio-addon-kv-test-{}-{}",
+            "rushstudio-addon-kv-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -6259,7 +6261,7 @@ mod tests {
                     shortcut = "Ctrl+Alt+G",
                     description = "Logs a greeting"
                 }, function()
-                    rustudio.log(helper.make_msg("RusTudio"))
+                    rustudio.log(helper.make_msg("RushStudio"))
                 end)
             end
             function M.deactivate()
@@ -6287,7 +6289,7 @@ mod tests {
         assert!(
             host.addon_logs("test.cmd")
                 .iter()
-                .any(|l| l.message == "Hello, RusTudio")
+                .any(|l| l.message == "Hello, RushStudio")
         );
 
         host.deactivate_addon("test.cmd");

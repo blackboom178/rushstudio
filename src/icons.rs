@@ -17,7 +17,7 @@ pub fn paint_menu_logo(p: &Painter, badge: Rect) {
     } else {
         rustudio_engine::theme::text()
     };
-    paint_logo_texture(p, r, "rustudio-menu-logo", tint, 64, || {
+    paint_logo_texture(p, r, "rushstudio-menu-logo", tint, 64, || {
         let mut icon = image::load_from_memory(LOGO_PNG).expect("embedded RushStudio icon").to_rgba8();
         for pixel in icon.pixels_mut() {
             // Keep only the white mark (the "R" and speed bars) and drop the

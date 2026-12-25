@@ -1,0 +1,24 @@
+// The Worker behind the address. It has no address of its own: the Pages
+// project rushstudio-mcp (pages.js) hands every request to it.
+{
+	"name": "rushstudio-mcp",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": false,
+	"preview_urls": false,
+	"vars": { "ORIGIN": "https://rushstudio-mcp.pages.dev" },
+	"durable_objects": {
+		"bindings": [
+			{ "name": "SESSIONS", "class_name": "Session" },
+			{ "name": "CLIENTS", "class_name": "Client" }
+		]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Session", "Client"] }],
+	// From one sender, in a minute.
+	"ratelimits": [
+		{ "name": "LIMIT_ALL", "namespace_id": "7101", "simple": { "limit": 600, "period": 60 } },
+		{ "name": "LIMIT_LINES", "namespace_id": "7102", "simple": { "limit": 40, "period": 60 } },
+		{ "name": "LIMIT_WRONG", "namespace_id": "7103", "simple": { "limit": 20, "period": 60 } },
+		{ "name": "LIMIT_REGISTER", "namespace_id": "7104", "simple": { "limit": 20, "period": 60 } }
+	]
+}

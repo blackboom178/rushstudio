@@ -21,6 +21,7 @@ pub mod contact;
 pub mod count;
 pub mod kit;
 pub mod library;
+pub mod licences;
 pub mod mode;
 pub mod motion;
 pub mod onboarding;

@@ -695,9 +695,9 @@ mod tests {
     /// points as it was: the same volume, box, inside and face normals.
     #[test]
     fn stretched_unit_shapes_match_shapes_of_stretched_points() {
-        let id = "rbxtemp://rustudio/test/l-shape-stretch.obj";
+        let id = "rbxtemp://rushstudio/test/l-shape-stretch.obj";
         rustudio_core::assets::register_generated(id, l_prism_obj().into_bytes());
-        std::env::set_var("RUSTUDIO_CACHE_DIR", std::env::temp_dir().join("rustudio-collision-test"));
+        std::env::set_var("RUSTUDIO_CACHE_DIR", std::env::temp_dir().join("rushstudio-collision-test"));
         let Lookup::Ready(dec) = wait_ready(id, FIDELITY_PRECISE, std::time::Duration::from_secs(60)) else {
             panic!("decomposition")
         };
@@ -786,11 +786,11 @@ mod tests {
 
     #[test]
     fn hull_and_decomposition_of_an_l_shape() {
-        let id = "rbxtemp://rustudio/test/l-shape.obj";
+        let id = "rbxtemp://rushstudio/test/l-shape.obj";
         rustudio_core::assets::register_generated(id, l_prism_obj().into_bytes());
         std::env::set_var(
             "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-collision-test"),
+            std::env::temp_dir().join("rushstudio-collision-test"),
         );
         let Lookup::Ready(hull) = hulls(id, FIDELITY_HULL) else {
             panic!("hull")
@@ -846,11 +846,11 @@ mod tests {
         for t in f {
             obj += &format!("f {} {} {}\n", t[0] + 1, t[1] + 1, t[2] + 1);
         }
-        let id = "rbxtemp://rustudio/test/open-ramp.obj";
+        let id = "rbxtemp://rushstudio/test/open-ramp.obj";
         rustudio_core::assets::register_generated(id, obj.into_bytes());
         std::env::set_var(
             "RUSTUDIO_CACHE_DIR",
-            std::env::temp_dir().join("rustudio-collision-test"),
+            std::env::temp_dir().join("rushstudio-collision-test"),
         );
         let Lookup::Ready(dec) = wait_ready(id, FIDELITY_DEFAULT, std::time::Duration::from_secs(60)) else {
             panic!("decomposition")

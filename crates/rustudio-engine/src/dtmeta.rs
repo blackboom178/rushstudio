@@ -2617,7 +2617,7 @@ return out
 /// Rebuilds every datatype metatable (`install`) and constructor table
 /// (`install_constructors`), once per VM.
 pub fn install_all(lua: &Lua) -> mlua::Result<()> {
-    let samples: Vec<Value> = lua.load(SAMPLES).set_name("=rustudio.dtmeta").eval()?;
+    let samples: Vec<Value> = lua.load(SAMPLES).set_name("=rushstudio.dtmeta").eval()?;
     for v in samples {
         if let Value::UserData(ud) = v {
             install(lua, &ud)?;

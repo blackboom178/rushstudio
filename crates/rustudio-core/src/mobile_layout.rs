@@ -1257,7 +1257,7 @@ impl MobileLayoutConfig {
         Ok(format!("{SHARE_PREFIX}{}", base64url_encode(&compressed)))
     }
 
-    /// Pretty-prints this layout as a safe `.rustudio-ui.json` file string.
+    /// Pretty-prints this layout as a safe `.rushstudio-ui.json` file string.
     pub fn to_json_pretty(&self) -> Result<String, String> {
         let mut copy = self.clone();
         copy.sanitize();

@@ -1,4 +1,4 @@
--- rustudio engine library: services and members written in Luau, following
+-- RushStudio engine library: services and members written in Luau, following
 -- the public Roblox docs. Loaded once per runtime after the prelude.
 local create, fire, rs_params_object, connect = ...
 local M = __rs_lua_methods
@@ -27,7 +27,7 @@ ypcall = pcall
 Spawn = spawn
 Delay = delay
 ElapsedTime = elapsedTime
-function version() return "0.2.0 (rustudio)" end
+function version() return "0.2.0 (RushStudio)" end
 -- A plugin's thread (identity 5) also prints its asset id: -2 for a local
 -- plugin (measured in Studio 0.747).
 local rs_plugin_asset = __rs_plugin_asset
@@ -567,7 +567,7 @@ local function bind_message(actor, topic, fn, parallel)
     if type(fn) ~= "function" then error("Unable to cast " .. typeof(fn) .. " to Function", 0) end
     if topic == nil then error("Argument 1 missing or nil", 0) end
     topic = tostring(topic)
-    if not owns(actor) then error("rustudio: bind messages from the owning Actor", 0) end
+    if not owns(actor) then error("RushStudio: bind messages from the owning Actor", 0) end
     return connect(actor, "ActorMessage:" .. topic, fn, false, false, parallel)
 end
 function M.BindToMessage(self, topic, fn) return bind_message(self, topic, fn) end

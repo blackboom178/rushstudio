@@ -249,7 +249,7 @@ fn list_probes(ree: &Path, mode: Mode) -> Vec<String> {
 }
 
 fn ensure_combined_assets(ree: &Path) -> PathBuf {
-    let out = std::env::temp_dir().join("rustudio-ree-parity-assets");
+    let out = std::env::temp_dir().join("rushstudio-ree-parity-assets");
     let _ = std::fs::create_dir_all(&out);
     for sub in ["tools/parity/animations", "tools/parity/clips"] {
         let src_dir = ree.join(sub);

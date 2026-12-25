@@ -247,7 +247,7 @@ pub fn load() -> Option<Layout> {
         Ok(l) if l.version == VERSION => Some(l),
         Ok(_) => None,
         Err(e) => {
-            eprintln!("rustudio: ignoring {}: {e}", path().display());
+            eprintln!("RushStudio: ignoring {}: {e}", path().display());
             None
         }
     }
@@ -615,12 +615,12 @@ mod tests {
         assert_eq!(restored.popped.len(), 2, "the scripts-only window isn't kept");
         let out = &restored.popped[0];
         assert_eq!(out.key, "output");
-        assert_eq!(out.app_id(), "rustudio-panel-output");
+        assert_eq!(out.app_id(), "rushstudio-panel-output");
         assert_eq!(out.tabs(), vec![Tab::Output, Tab::TerrainEditor]);
         assert_eq!(out.size, [640.0, 360.0]);
         assert_eq!(out.pos, Some([2000.0, 100.0]));
         let b = out.builder();
-        assert_eq!(b.app_id.as_deref(), Some("rustudio-panel-output"));
+        assert_eq!(b.app_id.as_deref(), Some("rushstudio-panel-output"));
         assert_eq!(b.position, Some(egui::pos2(2000.0, 100.0)));
         assert_eq!(b.inner_size, Some(egui::vec2(640.0, 360.0)));
         let props = &restored.popped[1];

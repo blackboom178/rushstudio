@@ -71,9 +71,9 @@ const RUNTIME_FLUSH_TIMEOUT: Duration = Duration::from_millis(250);
 const ENDPOINT_CLOSE_DRAIN_TIMEOUT: Duration = Duration::from_millis(30);
 
 /// ALPN identifier isolating Rustudio playtest QUIC connections.
-const ALPN_PROTO: &[u8] = b"rustudio-play-v1";
+const ALPN_PROTO: &[u8] = b"rushstudio-play-v1";
 /// Fixed synthetic SNI used for the ephemeral self-signed certificate (RFC 2606 `.invalid`).
-const SERVER_SNI: &str = "rustudio-play.invalid";
+const SERVER_SNI: &str = "rushstudio-play.invalid";
 
 /// Wire magic + protocol version sent by the client before its 128-bit bearer key.
 const AUTH_MAGIC: [u8; 4] = *b"RPL1";
@@ -137,7 +137,7 @@ impl Listener {
         let invite = InviteSecret::encode(&cert_pin, &bearer_key);
 
         let server_config = build_server_config(cert_der, key_der, max_concurrent_preauth.max(1))?;
-        let runtime = RuntimeHost::spawn("rustudio-play-srv", udp, Some(server_config))?;
+        let runtime = RuntimeHost::spawn("rushstudio-play-srv", udp, Some(server_config))?;
         let local_addr = runtime
             .endpoint
             .local_addr()
@@ -246,7 +246,7 @@ impl Link {
             SocketAddr::V6(_) => SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0),
         };
         let udp = UdpSocket::bind(bind_addr).map_err(|e| format!("failed to bind client socket: {e}"))?;
-        let runtime = RuntimeHost::spawn("rustudio-play-cli", udp, None)?;
+        let runtime = RuntimeHost::spawn("rushstudio-play-cli", udp, None)?;
 
         let (done_tx, done_rx) = std_mpsc::sync_channel::<Result<LinkChannels, String>>(1);
         let endpoint = runtime.endpoint.clone();

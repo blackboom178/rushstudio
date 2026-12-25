@@ -39,7 +39,7 @@ const AS_UNIVERSE: u64 = 102;
 const NO_ACCESS: u64 = 100000005;
 const MISSING_PLACE: u64 = 100000006;
 const MOCK_COOKIE: &str = ".ROBLOSECURITY=rustudio-selftest-mock-session";
-const MOCK_CSRF: &str = "rustudio-selftest-csrf";
+const MOCK_CSRF: &str = "rushstudio-selftest-csrf";
 const ASSETS: &str = "/apis/assets/user-auth/v1/assets";
 const OPERATIONS: &str = "/apis/assets/user-auth/v1/operations";
 

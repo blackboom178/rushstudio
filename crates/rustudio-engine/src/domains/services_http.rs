@@ -104,7 +104,7 @@ pub fn start(req: Request) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     std::thread::Builder::new()
-        .name("rustudio-http".into())
+        .name("rushstudio-http".into())
         .spawn(move || {
             let r = {
                 let _p = rustudio_core::profiler::scope("http_request", rustudio_core::profiler::Cat::Network);
@@ -250,7 +250,7 @@ pub fn start_internal(req: Request) -> u64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
     std::thread::Builder::new()
-        .name("rustudio-http-internal".into())
+        .name("rushstudio-http-internal".into())
         .spawn(move || {
             let r = {
                 let _p = rustudio_core::profiler::scope("http_internal", rustudio_core::profiler::Cat::Network);

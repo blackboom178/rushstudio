@@ -4085,8 +4085,8 @@ mod tests {
         let meshes = build_water_meshes(&v);
         let ours: Vec<_> = meshes.iter().flat_map(|m| m.positions.iter().copied()).collect();
         let triangles: Vec<[[f32;3];3]> = meshes.iter().flat_map(|m| m.indices.chunks_exact(3).map(|t| [m.positions[t[0] as usize],m.positions[t[1] as usize],m.positions[t[2] as usize]])).collect();
-        std::fs::write(root.join("rustudio-water-triangles.json"),serde_json::to_vec(&triangles).unwrap()).unwrap();
-        std::fs::write(root.join("rustudio-water-positions.json"),serde_json::to_vec(&ours).unwrap()).unwrap();
+        std::fs::write(root.join("rushstudio-water-triangles.json"),serde_json::to_vec(&triangles).unwrap()).unwrap();
+        std::fs::write(root.join("rushstudio-water-positions.json"),serde_json::to_vec(&ours).unwrap()).unwrap();
         let mut errors = Vec::new();
         for event in [499, 502, 505, 508, 511, 514, 517, 520] {
             let native: Vec<[f32;3]> = serde_json::from_slice(&std::fs::read(root.join(format!("positions-{event}.json"))).unwrap()).unwrap();

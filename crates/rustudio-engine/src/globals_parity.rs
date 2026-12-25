@@ -7,7 +7,7 @@
 //!   (`__rs_*`, `__ac_*`, …), which stay in the real globals where the
 //!   prelude, library.luau and the domains find them.
 //! * `_G` is its own per-VM table (not the environment), `shared` another.
-//! * Engine Lua (chunks named `=rustudio.*`) reads as C functions to
+//! * Engine Lua (chunks named `=rushstudio.*`) reads as C functions to
 //!   scripts: the vendored Luau's `luaG_isengine` (debug.info, tracebacks,
 //!   getfenv/setfenv, error positions). Threads keep the host globals (mlua's
 //!   `Lua::globals` reads the running thread's), so getfenv never hands those
@@ -382,7 +382,7 @@ unsafe extern "C-unwind" fn loadstring(l: *mut ffi::lua_State) -> c_int {
             let lua_fn = !ar.what.is_null()
                 && CStr::from_ptr(ar.what).to_bytes() != b"C"
                 && !ar.source.is_null()
-                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rustudio.");
+                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rushstudio.");
             if lua_fn {
                 ffi::lua_getfenv(l, -1);
                 if ffi::lua_istable(l, -1) != 0 {
@@ -469,7 +469,7 @@ unsafe fn push_caller_env(l: *mut ffi::lua_State) {
             let lua_fn = !ar.what.is_null()
                 && CStr::from_ptr(ar.what).to_bytes() != b"C"
                 && !ar.source.is_null()
-                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rustudio.");
+                && !CStr::from_ptr(ar.source).to_bytes().starts_with(b"=rushstudio.");
             if lua_fn {
                 ffi::lua_getfenv(l, -1);
                 if ffi::lua_istable(l, -1) != 0 {
@@ -1002,7 +1002,7 @@ mod tests {
             end
             print("utf8", meta(utf8.graphemes), meta(utf8.nfcnormalize))
             local tb = debug.traceback()
-            print("tb clean", not tb:find("rustudio"), tb:find("ServerScriptService.T:") ~= nil)
+            print("tb clean", not tb:find("rushstudio"), tb:find("ServerScriptService.T:") ~= nil)
         "#;
         let out = run(Side::Server, &[("T", src)], &[]);
         for name in [

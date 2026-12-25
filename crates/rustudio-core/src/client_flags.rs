@@ -299,7 +299,7 @@ fn apply_refresh(current: &RwLock<Option<Loaded>>, file: &Path, overrides: &Path
 fn fetch() -> Result<Vec<u8>, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
-        .user_agent(concat!("rustudio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("RushStudio/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     crate::studio_content::get(&agent, URL, None)

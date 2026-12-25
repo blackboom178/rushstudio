@@ -228,7 +228,7 @@ mod linux {
                 let foreign_addr = foreign_display as usize;
 
                 std::thread::Builder::new()
-                    .name("rustudio-wl-clip".into())
+                    .name("rushstudio-wl-clip".into())
                     .spawn(move || {
                         run_worker(foreign_addr as *mut c_void, wake_rx, cmd_rx, has_flag, init_tx);
                     })
@@ -380,7 +380,7 @@ mod linux {
                 drop(write_fd);
 
                 let _ = std::thread::Builder::new()
-                    .name("rustudio-wl-read".into())
+                    .name("rushstudio-wl-read".into())
                     .spawn(move || {
                         let data = read_fd_with_timeout(read_fd, Duration::from_secs(5));
                         let _ = reply.send(data.filter(|b| !b.is_empty()));
@@ -550,7 +550,7 @@ mod linux {
 
         fn spawn_send_writer(fd: OwnedFd, data: Arc<[u8]>) {
             let _ = std::thread::Builder::new()
-                .name("rustudio-wl-send".into())
+                .name("rushstudio-wl-send".into())
                 .spawn(move || {
                     let mut file = File::from(fd);
                     let _ = file.write_all(&data);
@@ -1100,7 +1100,7 @@ mod linux {
                 let bg_conn = Arc::clone(&server_conn);
                 let bg_shared = Arc::clone(&shared);
                 std::thread::Builder::new()
-                    .name("rustudio-x11-clip".into())
+                    .name("rushstudio-x11-clip".into())
                     .spawn(move || serve_loop(bg_conn, server_win, server_atoms, bg_shared))
                     .ok()?;
 

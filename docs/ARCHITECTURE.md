@@ -90,4 +90,13 @@ forks the engine. That keeps upstream merges cheap (see DEVELOPMENT.md).
 
 All in the existing settings file (`rustudio_settings`, atomic writes):
 `rush_editor_mode`, `rush_onboarding_done`, `rush_academy` (completed step
-indices per lesson). No telemetry, no network calls.
+indices per lesson).
+
+## What goes over the network
+
+- Roblox: its own content, assets, sign-in and publishing, as upstream does.
+- `rushstudio-app.pages.dev` (`tools/rush/service`): is there a newer version,
+  a problem report when someone sends one, and the daily user count for those
+  who left it on. It says nothing about who or which phone.
+- `rushstudio-mcp.pages.dev` (`tools/rush/mcp`): only while MCP is switched on,
+  so that AI apps on other devices can reach the app.

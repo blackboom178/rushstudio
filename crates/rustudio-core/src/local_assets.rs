@@ -1,7 +1,7 @@
 //! Local imports referenced by a place. Only Asset Manager creates assets.
 //! Cloud saves just check for unresolved references.
 use crate::{
-    asset_import::IMPORT_PREFIX,
+    asset_import::after_import_prefix,
     assets,
     doc::{self, Document, SaveSnapshot},
     mesh, texture,
@@ -260,7 +260,7 @@ impl LocalAsset {
 }
 
 fn digest(source: &str) -> Option<&str> {
-    let (hash, _) = source.strip_prefix(IMPORT_PREFIX)?.split_once('/')?;
+    let (hash, _) = after_import_prefix(source)?.split_once('/')?;
     (hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
 }
 
@@ -287,11 +287,11 @@ fn locate(
             let path = Path::new(id.strip_prefix("file://").unwrap_or(id));
             let root = if assets::local_content_opt_in() {
                 None
-            } else if let Some(dir) = dir.filter(|d| d.join(assets::LOCAL_CONTENT_MARKER).is_file()) {
+            } else if let Some(dir) = dir.filter(|d| assets::has_local_content_marker(d)) {
                 Some(dir)
             } else {
                 return Some(Err(
-                    "Import the file or opt this place folder in with .rustudio-local-content.".into(),
+                    "Import the file or opt this place folder in with .rushstudio-local-content.".into(),
                 ));
             };
             let path = if path.is_absolute() {
@@ -779,7 +779,7 @@ mod tests {
     }
 
     fn files() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rustudio-local-{}", Ref::new()));
+        let dir = std::env::temp_dir().join(format!("rushstudio-local-{}", Ref::new()));
         let folder = dir.join("models/project");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(

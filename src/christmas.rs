@@ -158,7 +158,7 @@ fn play_santa_and_bells() {
         return;
     }
     let spawned = std::thread::Builder::new()
-        .name("rustudio-christmas-sfx".into())
+        .name("rushstudio-christmas-sfx".into())
         .spawn(|| {
             struct Guard;
             impl Drop for Guard {
@@ -567,7 +567,7 @@ pub fn paint_menu_strip(ui: &mut egui::Ui, rect: Rect) -> egui::Response {
         }
     }
 
-    let tex_id = egui::Id::new("rustudio-christmas-menu-strip-tex");
+    let tex_id = egui::Id::new("rushstudio-christmas-menu-strip-tex");
     let mut tex = ctx.data_mut(|d| d.get_temp::<TextureHandle>(tex_id));
     if tex.is_none() || need_upload {
         if let Ok(st) = menu_strip_state().lock() {
@@ -576,7 +576,7 @@ pub fn paint_menu_strip(ui: &mut egui::Ui, rect: Rect) -> egui::Response {
                 handle.set(image, TextureOptions::NEAREST);
             } else {
                 let handle = ctx.load_texture(
-                    "rustudio-christmas-menu-strip",
+                    "rushstudio-christmas-menu-strip",
                     image,
                     TextureOptions::NEAREST,
                 );
@@ -599,7 +599,7 @@ pub fn paint_menu_strip(ui: &mut egui::Ui, rect: Rect) -> egui::Response {
         ctx.request_repaint_after(delay);
     }
 
-    let resp = ui.interact(rect, egui::Id::new("rustudio-christmas-menu-strip-hit"), Sense::click());
+    let resp = ui.interact(rect, egui::Id::new("rushstudio-christmas-menu-strip-hit"), Sense::click());
     if resp.hovered() {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }

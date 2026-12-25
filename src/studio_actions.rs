@@ -1064,7 +1064,7 @@ impl Editor {
                     .duration_since(rustudio_core::time::UNIX_EPOCH)
                     .map(|d| d.as_secs())
                     .unwrap_or(0);
-                self.pending_user_shot = Some(dir.join(format!("rustudio-{secs}.png")));
+                self.pending_user_shot = Some(dir.join(format!("RushStudio-{secs}.png")));
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
             }
             "mute" => {
@@ -1954,7 +1954,7 @@ impl Editor {
         crate::addons::host::show_toasts_overlay(ctx, toasts);
     }
 
-    /// Help > Send Debug Report… modal and Desktop unseen-crash notice banner.
+    /// Help > Debug Report… modal and Desktop unseen-crash notice banner.
     pub fn debug_report_ui(&mut self, ctx: &egui::Context) {
         self.ui.debug_report.show(ctx, &self.game.log);
     }
@@ -2050,79 +2050,19 @@ impl Editor {
                             .small()
                             .color(theme::text_dim()),
                     );
-                    ui.add_space(2.0);
-                    ui.label(
-                        RichText::new(rustudio_core::branding::ATTRIBUTION)
-                            .small()
-                            .color(theme::text_dim()),
-                    );
                     ui.horizontal_wrapped(|ui| {
                         ui.hyperlink_to(
                             RichText::new("Rushverse on YouTube").small(),
                             rustudio_core::branding::YOUTUBE_URL,
                         );
-                        ui.label(RichText::new("·").small().color(theme::text_dim()));
-                        ui.hyperlink_to(
-                            RichText::new(format!(
-                                "{} {} source",
-                                rustudio_core::branding::UPSTREAM_NAME,
-                                rustudio_core::branding::UPSTREAM_VERSION
-                            ))
-                            .small(),
-                            rustudio_core::branding::UPSTREAM_REPO,
-                        );
-                        if let Some(src) = rustudio_core::branding::SOURCE_REPO {
-                            ui.label(RichText::new("·").small().color(theme::text_dim()));
-                            ui.hyperlink_to(RichText::new("RushStudio source").small(), src);
-                        }
                     });
                 });
 
                 ui.add_space(14.0);
 
-                egui::Frame::new()
-                    .fill(theme::faint_bg())
-                    .stroke(egui::Stroke::new(1.0, theme::divider()))
-                    .corner_radius(egui::CornerRadius::same(5))
-                    .inner_margin(egui::Margin::symmetric(12, 10))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        egui::Grid::new("about_rustudio_credits")
-                            .num_columns(2)
-                            .spacing([14.0, 6.0])
-                            .show(ui, |ui| {
-                                ui.label(RichText::new("Icons").small().strong().color(theme::text_dim()));
-                                ui.label(RichText::new("Tabler Icons (MIT License)").small().color(theme::text()));
-                                ui.end_row();
-
-                                ui.label(RichText::new("Contributors").small().strong().color(theme::text_dim()));
-                                ui.vertical(|ui| {
-                                    for c in rustudio_core::branding::CONTRIBUTORS {
-                                        ui.label(RichText::new(c).small().color(theme::text()));
-                                    }
-                                });
-                                ui.end_row();
-
-                                ui.label(RichText::new("Sounds").small().strong().color(theme::text_dim()));
-                                ui.label(RichText::new("Played on FluidR3 GM by Frank Wen (MIT License)").small().color(theme::text()));
-                                ui.end_row();
-
-                                ui.label(RichText::new("Runtime").small().strong().color(theme::text_dim()));
-                                ui.label(RichText::new("Luau, wgpu, egui, rbx-dom").small().color(theme::text()));
-                                ui.end_row();
-
-                                ui.label(RichText::new("Credits").small().strong().color(theme::text_dim()));
-                                ui.vertical(|ui| {
-                                    ui.label(RichText::new("Third-party notices & licenses in CREDITS.md").small().color(theme::text()));
-                                    ui.collapsing("Font licenses", |ui| {
-                                        egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
-                                            ui.label(rustudio_engine::fallback::FONT_NOTICES);
-                                        });
-                                    });
-                                });
-                                ui.end_row();
-                            });
-                    });
+                ui.collapsing(RichText::new("Licences").small().color(theme::text_dim()), |ui| {
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| crate::rush::licences::show(ui));
+                });
 
                 ui.add_space(12.0);
                 ui.separator();

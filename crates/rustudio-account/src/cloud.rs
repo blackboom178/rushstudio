@@ -1849,7 +1849,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustudio-cloud-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("rushstudio-cloud-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -2821,7 +2821,7 @@ mod live {
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Decal",
                 display_name: "rustudio_upload_test_1x1",
-                description: "automated rustudio uploader smoke test",
+                description: "automated RushStudio uploader smoke test",
                 group_id: None,
                 asset_id: None,
                 expected_price: None,
@@ -2843,7 +2843,7 @@ mod live {
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Model",
                 display_name: "rustudio_upload_test_model",
-                description: "automated rustudio uploader smoke test v1",
+                description: "automated RushStudio uploader smoke test v1",
                 group_id: None,
                 asset_id: None,
                 expected_price: None,
@@ -2861,7 +2861,7 @@ mod live {
             .upload_asset_ex(&AssetUploadRequest {
                 asset_type: "Model",
                 display_name: "rustudio_upload_test_model",
-                description: "automated rustudio uploader smoke test v2",
+                description: "automated RushStudio uploader smoke test v2",
                 group_id: None,
                 asset_id: Some(model.asset_id),
                 expected_price: None,

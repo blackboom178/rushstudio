@@ -585,10 +585,10 @@ pub fn source_is_native(src: &str) -> bool {
     false
 }
 
-/// "@Workspace.Script" → "Workspace.Script"; "=rustudio.x" → "[engine] x".
+/// "@Workspace.Script" → "Workspace.Script"; "=rushstudio.x" → "[engine] x".
 fn chunk_display(src: &[u8]) -> (String, bool) {
     let s = String::from_utf8_lossy(src);
-    if let Some(rest) = s.strip_prefix("=rustudio.") {
+    if let Some(rest) = s.strip_prefix("=rushstudio.") {
         return (format!("[engine] {rest}"), true);
     }
     (s.trim_start_matches(['@', '=']).to_string(), false)
@@ -995,7 +995,7 @@ mod sampler {
                 // display string.
                 let raw = std::str::from_utf8(src).unwrap_or("");
                 match s.names.index.get(raw).copied() {
-                    Some(n) => (n, raw.starts_with("=rustudio.")),
+                    Some(n) => (n, raw.starts_with("=rushstudio.")),
                     None => {
                         let (disp, engine) = chunk_display(src);
                         let d = s.names.get(&disp);

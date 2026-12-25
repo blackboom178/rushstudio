@@ -5,15 +5,12 @@ matter for a public release.
 
 ## Release blockers
 
-1. **Not yet tested on a physical phone or tablet.** All verification so far
-   ran on Linux with a software GPU and on a slow Android emulator (see
-   TEST_REPORT.md). Touch
-   feel, performance on budget devices, IME behaviour and the Android/iOS
-   lifecycle with the RushStudio changes still need a device pass (use the
-   checklist in TEST_REPORT.md).
-2. **GPL-3.0 source obligation.** Every distributed APK or IPA must come
-   with its corresponding source. Publish the RushStudio repository and set
-   `branding::SOURCE_REPO` before release.
+1. **Little tested on real phones.** The 3D view, Roblox sign-in and publishing
+   were seen working on one Android phone (2026-12-24). Everything else ran on
+   Linux with a software GPU and on an Android emulator (see TEST_REPORT.md).
+2. **GPL-3.0 source obligation.** Every APK or IPA that is handed out must come
+   with its source: put the address of this repository, and the tag of that
+   version, next to the download.
 3. **Sign-in is Roblox's Quick Login web session, not OAuth.** Upstream
    Rustudio removed OAuth and keeps a `.ROBLOSECURITY` session in the OS
    keyring. RushStudio hides the raw-cookie paste UI
@@ -108,10 +105,23 @@ matter for a public release.
 ## Naming leftovers (deliberate)
 
 The binary is still called `rustudio`, environment variables are
-`RUSTUDIO_*`, desktop data folders are `rustudio/`, and the native library
-is `librustudio_android.so` / `librustudio_ios.a`. Users never see these.
-Renaming them would break upstream merges and existing data. On Android and
-iOS the data location follows the new app id anyway.
+`RUSTUDIO_*`, data folders inside the app's storage are `rustudio/`, and the
+native library is `librustudio_android.so` / `librustudio_ios.a`. Built-in
+plugins and add-ons keep ids that start with `rustudio`. Nobody sees these in
+the app. Renaming them would break upstream merges, saved settings and saved
+games. Games and layouts saved under the old names still open.
+
+In the app the old name stands only in Settings, About, Licences: the notice
+that this is a modified version (GPL-3.0, section 5), the copyright notices, and
+the credit to its original developer.
+
+## MCP from other devices
+
+- Claude and other AI apps reach the phone through a small service
+  (`tools/rush/mcp`). On Cloudflare's free plan it serves a limited number of
+  requests a day; past that it answers with errors until the next day.
+- Android stops an app in the background, so RushStudio has to stay on the
+  screen while an AI app works.
 
 ## Security: known and left as they are
 

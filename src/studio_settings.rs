@@ -146,7 +146,7 @@ pub const PAGES: &[&str] = &["Studio", "Selection", "Script Editor", "Diagnostic
 
 /// The page after Studio's: rustudio's own options (crates/rustudio-core/src/rustudio_settings.rs).
 pub const RUSTUDIO_PAGE: usize = PAGES.len();
-const RUSTUDIO_PAGE_NAME: &str = "rustudio";
+const RUSTUDIO_PAGE_NAME: &str = "RushStudio";
 
 fn page_name(i: usize) -> &'static str {
     PAGES.get(i).copied().unwrap_or(RUSTUDIO_PAGE_NAME)
@@ -272,7 +272,7 @@ fn load_into(s: &mut Store, f: &std::path::Path) {
     let map: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(&text) {
         Ok(m) => m,
         Err(e) => {
-            eprintln!("rustudio: ignoring {}: {e}", f.display());
+            eprintln!("RushStudio: ignoring {}: {e}", f.display());
             return;
         }
     };
@@ -598,7 +598,7 @@ pub fn live(prop: &str) -> Option<i64> {
 }
 
 pub fn version() -> String {
-    format!("{} (rustudio)", env!("CARGO_PKG_VERSION"))
+    format!("{} (RushStudio)", env!("CARGO_PKG_VERSION"))
 }
 
 /// What a row shows in its value column.
@@ -748,7 +748,7 @@ pub struct Dialog {
     /// Scroll this row (DEFS index) into view once, as a person scrolls to
     /// it (the self-test, when the window is too short for the page).
     pub reveal: Option<usize>,
-    /// Set by the Diagnostics section's "Send Debug Report…" button.
+    /// Set by the Diagnostics section's "Debug Report…" button.
     pub open_debug_report_requested: bool,
     /// Set by the Addons section's "Manage Addons…" button.
     pub open_manage_addons_requested: bool,
@@ -1024,7 +1024,7 @@ impl Dialog {
     }
 
     fn row_inner(&mut self, ui: &mut egui::Ui, i: usize, w: f32, col: f32) {
-        const NO_EFFECT_TIP: &str = "No effect in rustudio yet (scripts can still read it through settings())";
+        const NO_EFFECT_TIP: &str = "No effect in RushStudio yet (scripts can still read it through settings())";
         let d = &DEFS[i];
         let no_effect = !has_effect(d);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, row_h()), Sense::click());
@@ -1901,11 +1901,11 @@ impl Dialog {
                 ui.set_width((w - 32.0).max(160.0));
                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
                 ui.horizontal(|ui| {
-                    if ui.small_button("Send Debug Report…").clicked() {
+                    if ui.small_button("Debug Report…").clicked() {
                         self.open_debug_report_requested = true;
                     }
                     ui.label(
-                        egui::RichText::new("Preview, copy, save, or send a scrubbed report")
+                        egui::RichText::new("Look at, copy or save a scrubbed report")
                             .size(desc_font())
                             .color(c::text_dim()),
                     );
@@ -2194,7 +2194,7 @@ mod tests {
             return;
         }
 
-        let path = std::env::temp_dir().join(format!("rustudio-sleep-{}.json", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rushstudio-sleep-{}.json", std::process::id()));
         for (allow_sleep, awake) in [(false, "1"), (true, "0")] {
             std::fs::write(&path, format!(r#"{{"PhysicsSettings.AllowSleep":{allow_sleep}}}"#)).unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())

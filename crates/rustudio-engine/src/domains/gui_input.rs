@@ -2600,7 +2600,7 @@ pub fn install(lua: &Lua) -> mlua::Result<()> {
     )?;
     let m: Table = lua
         .load(include_str!("gui_input.luau"))
-        .set_name("=rustudio.gui_input")
+        .set_name("=rushstudio.gui_input")
         .call(g)?;
     m.set("prompt_rules", lua.create_function(|lua, ()| {
         prompt_rules(lua, rustudio_core::client_flags::current().as_deref())

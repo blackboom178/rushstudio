@@ -73,7 +73,7 @@
 | Never sent to the client | ServerStorage, ServerScriptService (and everything inside) | Roblox docs (ServerStorage, ServerScriptService) |
 | Sent to the client | everything else the client sees: Workspace, ReplicatedStorage, ReplicatedFirst, Lighting, Players, StarterGui/StarterPack/StarterPlayer, Teams, SoundService… | Roblox docs |
 | Server → client | new instances, destroys / reparents, Name and every property change stream over once per frame, after the server's scripts and physics; client-side events (Changed, ChildAdded…) fire for them | Roblox docs; "once per frame" estimated |
-| Client → server | The client moves its character. In classic Play, the owning client's CFrame, velocity, impulse and mover writes drive loose assemblies in the shared solver. | Roblox docs (network ownership), [Play checks](../checks/parity/network-ownership.md) |
+| Client → server | The client moves its character. In classic Play, the owning client's CFrame, velocity, impulse and mover writes drive loose assemblies in the shared solver. | Roblox docs (network ownership), Play checks |
 | Moving parts | The server ranks players by root distance and checks that the loose assembly fits strictly inside the simulation region. At stable load the radius starts at 10 studs. Every second it increases by 5% or enough to add 500 square studs of area, whichever is larger, up to 1000 studs. Ties favor the current owner. The transfer buffer is 100 ms. | Studio 0.750 |
 | RemoteEvent | FireServer (client only) → OnServerEvent(player, …); FireClient / FireAllClients (server only) → OnClientEvent(…); calling from the wrong side errors | Roblox docs (RemoteEvent) |
 | UnreliableRemoteEvent | same as RemoteEvent, nothing is ever dropped locally | Roblox docs; no packet loss to simulate |
@@ -1710,7 +1710,7 @@ this path. Realistic parts still use tiled lights. When a frame
 submits a lit beam, the next grid update includes the local lights
 using the existing incremental update path. Unlit beams need no
 volume and lit beams skip the per-vertex loop over lights. See the
-[matched Studio controls](../checks/parity/sky-reflections.md#live-studio-check-on-the-same-revision).
+matched Studio controls.
 
 ### What changed
 
@@ -2080,7 +2080,7 @@ the source levels through the base. The first two filtered levels use
 `FastConvolutionPS` weights and levels three through five sample the
 previous filtered level as in `SpecularConvFS`. The Atmosphere path
 stores four times the range in the same eight-bit texture. See the
-[filter measurements](../checks/sky-exposure/RESULTS.md#shader-and-binary-evidence).
+filter measurements.
 
 The ambient cube integrates the whole face using up to 64 equal intervals
 per side and weights each cell by its solid angle. The six faces share

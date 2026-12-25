@@ -452,7 +452,7 @@ fn csg_spawn(job: Box<dyn FnOnce() + Send>) {
         for i in 0..2 {
             let rx = Arc::clone(&rx);
             let _ = std::thread::Builder::new()
-                .name(format!("rustudio-csg-{i}"))
+                .name(format!("rushstudio-csg-{i}"))
                 .spawn(move || loop {
                     let task = {
                         let g = rx.lock().unwrap_or_else(|e| e.into_inner());
@@ -824,7 +824,7 @@ fn mesh_part_from_snapshot(lua: &Lua, snap: &MainPropsSnapshot, fid: &Fid, p: Pi
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
     };
-    let id = format!("rbxtemp://rustudio/geometry/mesh/{n}");
+    let id = format!("rbxtemp://rushstudio/geometry/mesh/{n}");
     rustudio_core::assets::register_generated(&id, p.blob.clone());
     let mut w = world(lua)?;
     let d = w.dm();

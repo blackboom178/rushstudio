@@ -352,7 +352,7 @@ impl PluginHost {
         manifest: &'static builtin_lazy::LazyManifest,
     ) -> Result<PluginId, String> {
         if !self.enabled {
-            return Err("plugins are turned off (--no-plugins / RUSTUDIO_NO_PLUGINS)".into());
+            return Err("plugins are turned off (--no-plugins)".into());
         }
         let id = PluginId(self.next);
         self.next += 1;
@@ -393,7 +393,7 @@ impl PluginHost {
     /// is listed in `loaded()`).
     pub fn load(&mut self, source: PluginSource) -> Result<PluginId, String> {
         if !self.enabled {
-            return Err("plugins are turned off (--no-plugins / RUSTUDIO_NO_PLUGINS)".into());
+            return Err("plugins are turned off (--no-plugins)".into());
         }
         let id = PluginId(self.next);
         self.next += 1;

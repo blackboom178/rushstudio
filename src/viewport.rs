@@ -2837,7 +2837,7 @@ impl Editor {
                     if !extra.contains_key(&vf) {
                         rustudio_engine::gui::vf_snap_complete(snap_id, String::new());
                     } else if let Some(png) = r.readback_vf_png(rs, vf) {
-                        let uri = format!("rbxtemp://rustudio/vf_snap_{snap_id}.png");
+                        let uri = format!("rbxtemp://rushstudio/vf_snap_{snap_id}.png");
                         rustudio_core::assets::register_generated(&uri, png);
                         rustudio_engine::gui::vf_snap_complete(snap_id, uri);
                     }
@@ -8118,7 +8118,7 @@ pub(crate) mod gizmo_tests {
         use rbx_dom_weak::types::{ContentId, Vector3};
         let (mut app, _, _) = scale_test_editor(Vec3::ONE, Vec3::splat(100.0));
         let game = &mut app.ed.game;
-        let id = "rbxtemp://rustudio/test/mesh-pick-initial-size";
+        let id = "rbxtemp://rushstudio/test/mesh-pick-initial-size";
         rustudio_core::assets::register_generated(id,
             b"version 1.01\n1\n[0,1,0][0,0,1][0,0,0][2,1,0][0,0,1][1,0,0][0,3,1][0,0,1][0,1,0]".to_vec());
         let r = game.doc.insert(
