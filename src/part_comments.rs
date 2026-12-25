@@ -2967,6 +2967,14 @@ mod tests {
     }
 
     #[test]
+    fn comments_saved_under_the_old_name_are_read() {
+        let one = PartComment { id: 1, author: "A".into(), author_id: 7, text: "Move this".into(), created_unix: 1, resolved: false, local_offset: None, replies: Vec::new() };
+        let mut attrs = Attributes::new();
+        attrs.insert(OLD_COMMENTS_ATTR_KEY.into(), Variant::String(serde_json::to_string(&vec![one.clone()]).unwrap()));
+        assert_eq!(parse_comments_from_attrs(&attrs), Some(vec![one]));
+    }
+
+    #[test]
     fn unique_id_to_dashed_matches_studio_uuid_layout() {
         let uid = UniqueId::new(1, 0x6b17_df3f, 0x2789_0360_a77b_c67au64 as i64);
         let dashed = unique_id_to_dashed(&uid);

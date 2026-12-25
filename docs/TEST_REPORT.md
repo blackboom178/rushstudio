@@ -1,26 +1,30 @@
 # Test report
 
-Date: 2026-12-24 · RushStudio 0.11.2-rush.7 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-25 · RushStudio 0.11.2-rush.8 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 emulator without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
+rush.8 changes names, the MCP service and the Licences page. The automated
+tests, the templates, MCP and the Android update ran again on it. Sections that
+say rush.7 or earlier are from those versions and were not repeated.
+
 ## 1. Automated tests
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1064 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1067 passed**, 0 failed, 22 ignored (upstream's ignores) |
 | of these, `rush::` (the RushStudio layer) | ✅ **92 passed**, 0 failed |
-| `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **401** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
-| whole-app tests in `tests/` (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
+| `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **402** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
+| whole-app tests in `tests/`, last run on rush.7 (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
 
 ## 2. Templates and behaviors, run in the engine
 
 Each game was played by a script that moves the character around and checks
-what the game does, with the final code.
+what the game does. All 15 runs were repeated on rush.8: no check failed.
 
 | Template | Checked |
 |---|---|
@@ -92,12 +96,19 @@ player would tap. **None of it was tried on Roblox.**
 | The game check: every template is clean; a game with a script mistake, a missing target, no spawn point, loose parts and a script in the wrong place lists each one, and the one-tap fixes fix them and can be undone | ✅ |
 | 9,000 parts are checked in under 1.5 seconds on this machine | ✅ |
 
-### MCP Server (from Rustudio)
+### MCP (new service in rush.8)
 
-Off until switched on. On the desktop build and on the emulator: the page opens,
-the switch works, and the server on the device refuses a client without the key
-(401). On the desktop build it lists its tools to a client with the key. The way in from outside the phone goes through Rustudio's own
-relay, web.rustudio.org, which couldn't be reached from here: **not tried**.
+Off until switched on. The service in `tools/rush/mcp` runs at
+`rushstudio-mcp.pages.dev`.
+
+| Check | Result |
+|---|---|
+| `tools/rush/mcp/test.mjs`, 13 tests, on a local copy and on the real address: sign-in and approval with the official MCP client, wrong and missing keys, limits, a phone that goes away and comes back, slow answers | ✅ |
+| The finished app on the emulator, through the real address: an MCP client asks to connect, the app shows who asks, a tap on Approve lets it in | ✅ |
+| It lists 52 tools, none with the old name; it read the game tree, added a part, ran Luau (a slow one too) and took a screenshot | ✅ |
+| Guessing keys: refused after 21 tries from one sender in a minute | ✅ |
+
+Not tried: the Claude app itself, or any AI app other than the test client.
 
 ### User count and the private page (rush.6)
 
@@ -151,6 +162,12 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
 
 ## 5. Android
 
+rush.8, x86_64 build on the emulator (Android 11): installs over dec24d (rush.7),
+the version people have; a saved Tycoon is byte for byte the same, opens, and
+runs in Play; no crash in the system log. The arm64 file for phones: 43,373,063
+bytes, versionCode 1102024, signed with the same key as rush.7. It has not been
+started on anything here.
+
 rush.7, x86_64 build on the emulator (Android 11):
 
 | Check | Result |
@@ -181,7 +198,7 @@ rush.6 and before, the same way:
 Injecting 29 letters in the same instant (`adb shell input text`) lost the last
 12. Typing on the on-screen keyboard and words sent one at a time lost nothing.
 
-The arm64 file for phones: 43,336,199 bytes, versionCode 1102023, needs Android 9
+The arm64 file of rush.7: 43,336,199 bytes, versionCode 1102023, needs Android 9
 or newer, signed with the permanent key (signature scheme v3, with the old test
 key in its history), the same six permissions as rush.6. No key, password or
 test switch is inside. It has not been started on anything here.

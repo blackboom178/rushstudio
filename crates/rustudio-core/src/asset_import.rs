@@ -2220,6 +2220,27 @@ mod tests {
         }
     }
 
+    /// Games saved before build 24 name their imports `rbxtemp://rustudio/…`.
+    #[test]
+    fn imports_saved_under_the_old_name_come_back() {
+        let bytes = vec![4, 5, 6, 7];
+        let uri = format!("{OLD_IMPORT_PREFIX}{}/old.mesh", blake3::hash(&bytes));
+        let part = InstanceBuilder::new("MeshPart")
+            .with_property("MeshId", rbx_dom_weak::types::ContentId::from(uri.as_str()))
+            .with_child(
+                InstanceBuilder::new("BinaryStringValue")
+                    .with_name(&uri)
+                    .with_property("Value", rbx_dom_weak::types::BinaryString::from(bytes.as_slice())),
+            );
+        let mut dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(part));
+        restore_imports(&mut dom);
+        assert_eq!(assets::generated(&uri).as_deref().map(|b| b.to_vec()), Some(bytes));
+        assert!(dom.descendants().all(|i| i.class != "BinaryStringValue"));
+        // Saving it again keeps the file it needs.
+        let roots = dom.root().children().to_vec();
+        assert!(with_imports(&dom, &roots).is_some());
+    }
+
     #[test]
     fn imported_mesh_records_are_scoped_and_verified() {
         let uri = register_uri("test.mesh", vec![1, 2, 3]);
