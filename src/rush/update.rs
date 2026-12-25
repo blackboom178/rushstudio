@@ -399,7 +399,7 @@ fn say(r: &Release, p: &Package, s: &Step, here: u64) -> Say {
         Step::Getting(b) if *b >= p.bytes => Say { title: "Checking the file".into(), sub: "Making sure it's the real one".into(), action: "", far: Some(1.0) },
         Step::Getting(b) => Say { title: "Getting the new version".into(), sub: format!("{} of {}", mb(*b).trim_end_matches(" MB"), p.size()), action: "Stop", far: Some(*b as f32 / p.bytes as f32) },
         Step::Ready => Say { title: "The new version is ready".into(), sub: "RushStudio closes while it installs. Your games stay.".into(), action: "Install", far: None },
-        Step::Installing => Say { title: "Android is installing it".into(), sub: "RushStudio closes, then you open it again. If Android asks, allow RushStudio and tap Update.".into(), action: "Ask again", far: None },
+        Step::Installing => Say { title: "Android is installing it".into(), sub: "If it asks, allow RushStudio, go back and tap Install or Update. The app closes; open it again after.".into(), action: "Ask again", far: None },
         Step::Stopped(w) => {
             let (title, sub) = w.words(p);
             Say { title: title.into(), sub, action: if *w == Why::Cancelled { "Install" } else { "Try again" }, far: None }
