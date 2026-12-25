@@ -3,6 +3,25 @@
 RushStudio is a modified version of Rustudio 0.11.2. This file lists what was
 changed, and when, as the GPL asks.
 
+## RushStudio 0.11.2-rush.9 (2026-12-25), Rushverse
+
+### Added
+- **Updates inside the app.** Home and Settings have an Update button. The new
+  version comes from RushStudio's own site, with progress, goes on where it
+  stopped after a lost connection, is checked (size, SHA-256, package, version,
+  signing key) and then installed by Android. Games stay.
+- **Required versions.** Rushverse can say which version is the oldest that may
+  still be used. An older one shows "Time to update" when it opens or returns to
+  Home, with a way to save copies of the games. It never shows without an answer
+  from the service, never over an open game, and lets people carry on when the
+  update can't be had. Versions before this one don't have it.
+- The service (`tools/rush/service`) keeps the app file and has a page for its
+  owner to publish one.
+
+### Changed
+- "Look for new versions" in Settings is now "Tell me about new versions". The
+  daily look always happens; the switch hides the notices.
+
 ## RushStudio 0.11.2-rush.8 (2026-12-25), Rushverse
 
 ### Added
