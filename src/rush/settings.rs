@@ -605,7 +605,7 @@ impl Editor {
             kit::group(ui, "New versions", foot, |ui| {
                 if let Some(r) = newer {
                     let sub = if r.notes.is_empty() { have.as_str() } else { r.notes.as_str() };
-                    if self.rush_update_rows(ui, &r, false) {
+                    if self.rush_update_rows(ui, &r, false).is_some() {
                     } else if r.page.is_empty() {
                         kit::row(ui, Some(("sparkles", t::accent())), &format!("Version {} is coming", r.name()), sub, Trail::None, false);
                     } else if kit::row(ui, Some(("download", t::accent())), &format!("Get version {}", r.name()), sub, Trail::Chevron, false).clicked() {

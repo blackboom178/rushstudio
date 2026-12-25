@@ -498,11 +498,11 @@ impl Editor {
                 let ready = !r.page.is_empty();
                 let sub = if !r.notes.is_empty() { r.notes.as_str() } else if ready { "Opens in your browser" } else { "The download isn't out yet" };
                 let title = format!("Version {} is {}", r.name(), if ready { "out" } else { "coming" });
-                if self.rush_update_rows(ui, &r, false) {
-                } else if kit::row(ui, Some((if ready { "download" } else { "sparkles" }, t::accent())), &title, sub, if ready { Trail::Value("Get it") } else { Trail::None }, false).clicked() && ready {
+                let own = self.rush_update_rows(ui, &r, true);
+                if own.is_none() && kit::row(ui, Some((if ready { "download" } else { "sparkles" }, t::accent())), &title, sub, if ready { Trail::Value("Get it") } else { Trail::None }, false).clicked() && ready {
                     crate::rush::settings::open_place(ui, &r.page);
                 }
-                if kit::row(ui, None, if ready || r.file.is_some() { "Not now" } else { "Got it" }, "", Trail::None, true).clicked() {
+                if own != Some(false) && kit::row(ui, None, if ready || own.is_some() { "Not now" } else { "Got it" }, "", Trail::None, true).clicked() {
                     haptic(HapticKind::Tick);
                     crate::rush::contact::skip(&r);
                 }

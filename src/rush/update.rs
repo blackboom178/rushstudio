@@ -384,15 +384,15 @@ struct Say {
     far: Option<f32>,
 }
 fn say(r: &Release, p: &Package, s: &Step, here: u64) -> Say {
-    let new = |sub: String| Say { title: format!("Version {} is out", r.name()), sub, action: "Update", far: None };
+    let new = |sub: String| Say { title: "A new version is out".into(), sub, action: "Update", far: None };
     match s {
         Step::Idle if here >= p.bytes => Say { action: "Install", ..new("Downloaded and ready".into()) },
         Step::Idle if here >= p.part => new(format!("{} of {} is here already", mb(here), p.size())),
         Step::Idle if r.notes.is_empty() => new(p.size()),
         Step::Idle => new(format!("{} ({})", r.notes, p.size())),
         Step::Getting(b) if *b >= p.bytes => Say { title: "Checking the file".into(), sub: "Making sure it's the real one".into(), action: "", far: Some(1.0) },
-        Step::Getting(b) => Say { title: format!("Getting version {}", r.name()), sub: format!("{} of {}", mb(*b).trim_end_matches(" MB"), p.size()), action: "Stop", far: Some(*b as f32 / p.bytes as f32) },
-        Step::Ready => Say { title: format!("Version {} is ready", r.name()), sub: "RushStudio closes while it installs. Your games stay.".into(), action: "Install", far: None },
+        Step::Getting(b) => Say { title: "Getting the new version".into(), sub: format!("{} of {}", mb(*b).trim_end_matches(" MB"), p.size()), action: "Stop", far: Some(*b as f32 / p.bytes as f32) },
+        Step::Ready => Say { title: "The new version is ready".into(), sub: "RushStudio closes while it installs. Your games stay.".into(), action: "Install", far: None },
         Step::Installing => Say { title: "Android is installing it".into(), sub: "RushStudio closes, then you open it again. If Android asks, allow RushStudio and tap Update.".into(), action: "Ask again", far: None },
         Step::Stopped(w) => {
             let (title, sub) = w.words(p);
@@ -425,7 +425,9 @@ impl Editor {
     /// Saves what is open and gives the package to Android.
     fn rush_install(&mut self, ctx: &egui::Context, r: &Release) {
         let Some(p) = &r.file else { return };
-        self.rush_save(true);
+        if self.game.doc.dirty() {
+            self.rush_save(true);
+        }
         #[cfg(target_os = "android")]
         {
             // (A place that can't be saved by itself is kept as unsaved work.)
@@ -468,18 +470,21 @@ impl Editor {
         s
     }
 
-    /// The rows about a newer version, for Home and for Settings. False when
-    /// this version has to be fetched another way.
-    pub(crate) fn rush_update_rows(&mut self, ui: &mut Ui, r: &Release, last: bool) -> bool {
-        let Some(p) = r.file.as_ref().filter(|_| can()) else { return false };
+    /// The rows about a newer version, for Home (`home`) and for Settings. None
+    /// when this version has to be fetched another way; otherwise, whether it
+    /// waits for the person, so that "Not now" makes sense.
+    pub(crate) fn rush_update_rows(&mut self, ui: &mut Ui, r: &Release, home: bool) -> Option<bool> {
+        let p = r.file.as_ref().filter(|_| can())?;
         let ctx = ui.ctx().clone();
         let s = self.rush_update_tick(&ctx, r);
         let y = say(r, p, &s, if s == Step::Idle { here(p) } else { 0 });
+        let waits = matches!(s, Step::Idle | Step::Stopped(_));
+        let last = home && !waits;
         let bad = matches!(s, Step::Stopped(w) if w != Why::Cancelled);
         let page = matches!(s, Step::Stopped(Why::Refused | Why::NotOurs | Why::Server)) && !r.page.is_empty();
         let trail = if y.action.is_empty() { Trail::None } else { Trail::Value(y.action) };
         let icon = if bad { ("alert-triangle", t::warning()) } else { ("download", t::accent()) };
-        if kit::row(ui, Some(icon), &y.title, &y.sub, trail, last && !page && y.far.is_none()).clicked() {
+        if kit::row(ui, Some(icon), &y.title, &y.sub, trail, y.far.is_some() || (last && !page)).clicked() {
             self.rush_update_tap(&ctx, r);
         }
         if let Some(far) = y.far {
@@ -493,7 +498,7 @@ impl Editor {
         if page && kit::row(ui, Some(("world", t::accent())), "Get it in your browser", "", Trail::Chevron, last).clicked() {
             open_place(ui, &r.page);
         }
-        true
+        Some(waits)
     }
 
     /// Home, while this version is too old to go on with.
@@ -516,8 +521,11 @@ impl Editor {
                     crate::icons::paint_logo(ui.painter(), Rect::from_center_size(pos2(l.center().x, l.top() + 42.0), vec2(84.0, 84.0)));
                     kit::text(ui.painter(), pos2(l.center().x, l.top() + 116.0), Align2::CENTER_CENTER, "Time to update", t::TYPE_TITLE + 4.0, W::Bold, t::text());
                     kit::text(ui.painter(), pos2(l.center().x, l.top() + 144.0), Align2::CENTER_CENTER, &format!("Version {}, {}", r.name(), p.size()), t::TYPE_BODY, W::Regular, t::text_dim());
-                    let body = format!("The version you have doesn't work any more.{}{} Your games stay on this phone.", if r.notes.is_empty() { "" } else { " New: " }, dot(&r.notes));
-                    centred(ui, &body, w, t::text());
+                    centred(ui, "The version you have is too old to go on. Updating takes a tap, and your games stay on this phone.", w, t::text());
+                    if !r.notes.is_empty() {
+                        ui.add_space(8.0);
+                        centred(ui, &format!("New: {}", r.notes), w, t::text_dim());
+                    }
                     ui.add_space(20.0);
                     let quiet = matches!(s, Step::Idle);
                     if !quiet {
@@ -586,11 +594,6 @@ impl Editor {
     }
 }
 
-/// Notes as a sentence.
-fn dot(s: &str) -> String {
-    let s = s.trim();
-    if s.is_empty() || s.ends_with(['.', '!', '?']) { s.into() } else { format!("{s}.") }
-}
 fn centred(ui: &mut Ui, s: &str, w: f32, c: Color32) {
     centred_as(ui, s, w, W::Regular, c);
 }
@@ -751,7 +754,7 @@ mod tests {
         let p = Package { bytes: 43_400_000, sha256: "ab".repeat(32), part: 4194304, at: "https://rush.example/p/".into() };
         let r = Release { version: "0.12".into(), build: 90, notes: "More enemies".into(), page: String::new(), oldest: 0, file: Some(p.clone()) };
         let y = say(&r, &p, &Step::Idle, 0);
-        assert_eq!((y.title.as_str(), y.sub.as_str(), y.action), ("Version 0.12 is out", "More enemies (44 MB)", "Update"));
+        assert_eq!((y.title.as_str(), y.sub.as_str(), y.action), ("A new version is out", "More enemies (44 MB)", "Update"));
         assert_eq!(say(&r, &p, &Step::Idle, 9_000_000).sub, "9 MB of 44 MB is here already");
         assert_eq!(say(&r, &p, &Step::Idle, p.bytes).action, "Install");
         let y = say(&r, &p, &Step::Getting(21_700_000), 0);
