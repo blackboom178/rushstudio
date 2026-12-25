@@ -18,7 +18,7 @@ contributors, GPL-3.0-only).
 - The session is 16 random hex digits and the token 32, both made on the phone.
   Without the token the answer is the same whether a session exists or not.
 - An AI app that can't be given a token by hand uses OAuth 2.1 with PKCE: a page
-  asks "Let Claude (claude.ai) into RushStudio?", and the person taps Allow on
+  asks "Let Claude (claude.ai) into RushStudio?", and the person taps Approve on
   the phone, or types the token on the page. The name always comes with the
   address the app returns to, because anyone can call themselves Claude.
 - Access lasts an hour and is renewed for 30 days. The MCP panel in the app

@@ -203,7 +203,7 @@ function consent(ask, { status = 200, error = "", typed = "", online = false, id
 		`<h1>Let ${escape(ask.name)} into RushStudio?</h1>
 <p>It can look at the game you have open and change it, with the tools you left on.</p>
 ${error && `<p role="alert">${escape(error)}</p>`}
-${online ? `<p><b>Tap Allow in RushStudio on your phone.</b> Or type your token here.</p>` : ""}
+${online ? `<p><b>Tap Approve in RushStudio on your phone.</b> Or type your token here.</p>` : ""}
 <form method="POST" action="/oauth/authorize">${hidden}
 ${ask.session ? "" : `<label for="s">Your MCP link</label><input id="s" name="typed_session" required autocomplete="off" autocapitalize="none" spellcheck="false" value="${escape(typed)}" placeholder="MCP, Connect, Copy URL">`}
 <label for="t">Your token</label><input id="t" name="token" type="password" autocomplete="off" placeholder="MCP, Connect, Copy Token">

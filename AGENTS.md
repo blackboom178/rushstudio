@@ -1,7 +1,9 @@
 # AGENTS.md
 
-Notes for coding agents (and people) working on rustudio. The README covers
+Notes for coding agents (and people) working on RushStudio. The README covers
 what the project is; this is how to find your way around and check your work.
+The crates and the program are called `rustudio`, after the project RushStudio
+is built on. Text that people see says RushStudio.
 
 ## Build and test
 
@@ -25,7 +27,7 @@ signing. The separate `tools/ios/bundle.sh` uses macOS and Xcode.
 
 ## Seeing a change work
 
-Unit tests don't cover how things look or feel. rustudio has its own harness
+Unit tests don't cover how things look or feel. The program has its own harness
 for that, described in [docs/DEVELOPING.md](docs/DEVELOPING.md):
 
 - `--screenshot out.png` draws a scene and saves the window.

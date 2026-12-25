@@ -2,7 +2,7 @@
 
 ## Report a problem in private
 
-Please don't open a public issue. On this page's repository, choose
+Please don't open a public issue. In this repository, choose
 **Security**, then **Report a vulnerability**. Only the maintainers can read it.
 
 Can't use GitHub? In the app, open **Settings, Updates and problems, Report a
