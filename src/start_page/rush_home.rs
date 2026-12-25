@@ -244,6 +244,17 @@ impl Editor {
     pub(super) fn rush_start_ui(&mut self, ui: &mut Ui, screen: Rect, ins: [f32; 4], ime: f32, todo: &mut Vec<Do>) {
         let ctx = ui.ctx().clone();
         self.rush.library.ensure();
+        crate::rush::contact::check(&ctx, false);
+        if let Some(r) = crate::rush::update::required() {
+            egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t::bg())).show(ui, |ui| {
+                let full = ui.max_rect();
+                let room = Rect::from_min_max(pos2(full.left() + ins[0], full.top() + ins[1]), pos2(full.right() - ins[2], full.bottom() - ins[3]));
+                let mut c = ui.new_child(egui::UiBuilder::new().max_rect(room).id_salt("rush_required"));
+                self.rush_required_ui(&mut c, &r, room, 24.0);
+            });
+            self.rush_home_note(&ctx, screen, ins, true);
+            return;
+        }
         let wide = screen.width() >= 680.0;
         let tab = self.rush.home.tab;
         let rail = if wide { 92.0 + ins[0] } else { 0.0 };
@@ -487,10 +498,11 @@ impl Editor {
                 let ready = !r.page.is_empty();
                 let sub = if !r.notes.is_empty() { r.notes.as_str() } else if ready { "Opens in your browser" } else { "The download isn't out yet" };
                 let title = format!("Version {} is {}", r.name(), if ready { "out" } else { "coming" });
-                if kit::row(ui, Some((if ready { "download" } else { "sparkles" }, t::accent())), &title, sub, if ready { Trail::Value("Get it") } else { Trail::None }, false).clicked() && ready {
+                if self.rush_update_rows(ui, &r, false) {
+                } else if kit::row(ui, Some((if ready { "download" } else { "sparkles" }, t::accent())), &title, sub, if ready { Trail::Value("Get it") } else { Trail::None }, false).clicked() && ready {
                     crate::rush::settings::open_place(ui, &r.page);
                 }
-                if kit::row(ui, None, if ready { "Not now" } else { "Got it" }, "", Trail::None, true).clicked() {
+                if kit::row(ui, None, if ready || r.file.is_some() { "Not now" } else { "Got it" }, "", Trail::None, true).clicked() {
                     haptic(HapticKind::Tick);
                     crate::rush::contact::skip(&r);
                 }

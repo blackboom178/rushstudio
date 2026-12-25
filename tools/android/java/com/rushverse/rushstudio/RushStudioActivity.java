@@ -3,6 +3,7 @@ package com.rushverse.rushstudio;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -10,6 +11,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.graphics.Insets;
@@ -2616,6 +2620,106 @@ public class RushStudioActivity extends NativeActivity {
             return Build.SUPPORTED_ABIS[0];
         }
         return "arm64-v8a";
+    }
+
+    // ── Updates ─────────────────────────────────────────────────────────────
+
+    public String getInstallStatus() {
+        return UpdateReceiver.status;
+    }
+
+    public void resetInstallStatus() {
+        UpdateReceiver.session = -1;
+        UpdateReceiver.status = "";
+    }
+
+    public String getFreeSpace() {
+        return String.valueOf(getFilesDir().getUsableSpace());
+    }
+
+    /**
+     * Gives a newer RushStudio to Android's installer. Not from the UI thread:
+     * it copies the file. What becomes of it is in getInstallStatus.
+     */
+    public void installUpdate(String path) {
+        String why;
+        try {
+            why = checkUpdate(path);
+            if (why.isEmpty()) {
+                giveToInstaller(new File(path));
+                return;
+            }
+        } catch (IOException e) {
+            why = getFilesDir().getUsableSpace() < new File(path).length() * 2 ? "full" : "refused";
+            Log.w(TAG, "installUpdate", e);
+        } catch (Exception e) {
+            why = "refused";
+            Log.w(TAG, "installUpdate", e);
+        }
+        UpdateReceiver.status = why;
+    }
+
+    /** "" when the file is this app, newer, from the same maker. */
+    private String checkUpdate(String path) throws Exception {
+        PackageManager pm = getPackageManager();
+        // (Android 9 reads a file's certificates only when asked the old way too.)
+        @SuppressWarnings("deprecation")
+        int flags = PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
+        PackageInfo got = pm.getPackageArchiveInfo(path, flags);
+        PackageInfo have = pm.getPackageInfo(getPackageName(), flags);
+        if (got == null) {
+            return "damaged";
+        }
+        if (!getPackageName().equals(got.packageName) || got.getLongVersionCode() <= have.getLongVersionCode()) {
+            return "not-ours";
+        }
+        if (got.signingInfo == null || have.signingInfo == null) {
+            return "not-ours";
+        }
+        // The key of the running app has to be the file's key, or one it follows.
+        List<Signature> theirs = new ArrayList<>(java.util.Arrays.asList(got.signingInfo.getApkContentsSigners()));
+        if (!got.signingInfo.hasMultipleSigners()) {
+            theirs.addAll(java.util.Arrays.asList(got.signingInfo.getSigningCertificateHistory()));
+        }
+        Signature[] ours = have.signingInfo.getApkContentsSigners();
+        return ours.length > 0 && theirs.containsAll(java.util.Arrays.asList(ours)) ? "" : "not-ours";
+    }
+
+    private void giveToInstaller(File file) throws IOException {
+        PackageInstaller all = getPackageManager().getPackageInstaller();
+        for (PackageInstaller.SessionInfo old : all.getMySessions()) {
+            try {
+                all.abandonSession(old.getSessionId());
+            } catch (Exception e) {
+                Log.w(TAG, "an earlier install stays", e);
+            }
+        }
+        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(getPackageName());
+        p.setSize(file.length());
+        p.setInstallReason(PackageManager.INSTALL_REASON_USER);
+        if (Build.VERSION.SDK_INT >= 31) {
+            // They tapped Update here. Android decides whether that is enough.
+            p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        }
+        int id = all.createSession(p);
+        try (PackageInstaller.Session s = all.openSession(id)) {
+            try (InputStream in = new FileInputStream(file); OutputStream out = s.openWrite("rushstudio.apk", 0, file.length())) {
+                byte[] buf = new byte[256 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, n);
+                }
+                s.fsync(out);
+            }
+            new File(getFilesDir(), UpdateReceiver.MARK).createNewFile();
+            UpdateReceiver.session = id;
+            Intent back = new Intent(this, UpdateReceiver.class).setAction(UpdateReceiver.ACTION);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            s.commit(PendingIntent.getBroadcast(this, id, back, flags).getIntentSender());
+        } catch (IOException | RuntimeException e) {
+            all.abandonSession(id);
+            throw e;
+        }
     }
 
     // ── Secrets ─────────────────────────────────────────────────────────────

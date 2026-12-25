@@ -52,6 +52,12 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 
+# A build that asks a test site for updates must not be taken for a real one.
+if [ -n "${RUSH_TEST_SITE:-}" ]; then
+    OUT_SUFFIX="$OUT_SUFFIX-TEST"
+    echo "==> TEST BUILD: asks $RUSH_TEST_SITE for updates. Not for anyone's phone."
+fi
+
 # Locate Android SDK / NDK / build-tools / platform.
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 if [ ! -d "$SDK" ]; then

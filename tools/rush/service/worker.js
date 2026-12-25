@@ -6,6 +6,10 @@
 // It keeps the text of a report and its time, and two counters a day. No
 // address, no account, no cookie, nothing about who sent it. Only the private
 // page has a cookie: the key of its owner's own browser.
+//
+// It also holds the app file: in parts, in the KV store FILES. The owner puts a
+// new one there from the private page. Nobody gets a byte of it before the
+// button "Show it to everyone" is pressed there.
 
 const MOST_BYTES = 16 * 1024; // of one request
 const MOST_LETTERS = 2600; // of one report
@@ -51,6 +55,13 @@ async function read(request) {
 }
 
 const sha = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+const APP = "com.rushverse.rushstudio";
+const FILE = "RushStudio.apk";
+const PART = 4 * 1024 * 1024; // of the app file. KV takes 25 MiB; a phone that loses its connection loses one part
+const MOST_FILE = 200 * 1024 * 1024;
+/** SHA-256 of the certificate every real RushStudio is signed with. */
+const SIGNED_BY = "23783f885b7d5ca8f357601f5fde4b6e840fd1006e0fa8cbeb79f9c3c4a4991e";
+
 const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 /**
@@ -111,27 +122,174 @@ async function problem(request, env) {
  * opens a page of this same site, so it gets /get, which has a button to it.
  */
 async function version(env, origin) {
-	const r = await env.DB.prepare("SELECT version, build, notes, page, link FROM release ORDER BY build DESC LIMIT 1").first();
+	const r = await newest(env);
 	if (!r) return answer(404, { error: "none yet" });
-	return answer(200, { version: r.version, build: r.build, notes: r.notes || "", page: r.page || (web(r.link) ? origin + "/get" : null) });
+	const own = r.part > 0;
+	const said = { version: r.version, build: r.build, notes: r.notes || "", page: r.page || (own || web(r.link) ? origin + "/get" : null) };
+	if (own) {
+		said.file = { bytes: r.bytes, sha256: r.sha256, part: r.part, at: `${origin}/part/${r.sha256}/` };
+		// Only a version that can be fetched right here can be asked for, and it must satisfy itself.
+		if (r.oldest > 0 && r.oldest <= r.build) said.oldest = r.oldest;
+	}
+	return answer(200, said);
 }
+const newest = (env) => env.DB.prepare("SELECT version, build, notes, page, link, bytes, sha256, part, oldest FROM release ORDER BY build DESC LIMIT 1").first();
 const web = (u) => typeof u === "string" && /^https:\/\/[^\s"'<>\\]+$/.test(u);
 
 /** The page behind "Get it". Its link can be changed in the database at any time. */
 async function get(env) {
-	const r = await env.DB.prepare("SELECT version, build, notes, link, bytes, sha256 FROM release ORDER BY build DESC LIMIT 1").first();
-	if (!r || !web(r.link)) return page({ title: "Download", body: `<div class="card"><h2>The new version isn't out yet</h2><p class="dim">Come back a little later.</p></div>` }, 404);
-	const site = new URL(r.link).hostname.replace(/^www\./, "");
+	const r = await newest(env);
+	const own = r?.part > 0;
+	if (!r || (!own && !web(r.link))) return page({ title: "Download", body: `<div class="card"><h2>The new version isn't out yet</h2><p class="dim">Come back a little later.</p></div>` }, 404);
+	const link = own ? "/" + FILE : r.link;
+	const site = own ? "" : new URL(r.link).hostname.replace(/^www\./, "");
 	const size = r.bytes > 0 ? `${(r.bytes / 1e6).toFixed(1)} MB` : "";
 	const mark = /^[0-9a-f]{64}$/.test(r.sha256 || "") ? r.sha256 : "";
 	return page({
 		title: "Download",
 		body: `<div class="card hero"><small>For Android 9 or newer</small><h2 class="big">Version ${safe(r.version)}</h2><small>Build ${Number(r.build)}${size && `, ${size}`}</small>${r.notes ? `<p>${safe(r.notes)}</p>` : ""}</div>
-<a class="btn main" rel="noreferrer" href="${safe(r.link)}">Get it from ${safe(site)}</a>
-<div class="card"><h2>Installing it</h2><ol><li>Download the file${size && `. It's ${size}`}.</li><li>Open it. Android may ask you to allow installing from your browser.</li><li>Tap Update. Your games stay where they are.</li></ol><p class="dim">Don't uninstall the app you have, because that deletes the games on your phone.</p></div>
+<a class="btn main" rel="noreferrer" href="${safe(link)}">${own ? "Download" : `Get it from ${safe(site)}`}</a>
+<div class="card"><h2>Installing it</h2><ol><li>Download the file${size && `. It's ${size}`}.</li><li>Open it. Android may ask you to allow installing from your browser.</li><li>Tap Update, or Install. Your games stay where they are.</li></ol><p class="dim">Don't uninstall the app you have, because that deletes the games on your phone.</p></div>
 ${mark && `<div class="card"><h2>Is it the real file?</h2><p class="dim">Android only updates RushStudio with a file that has our signature. If it refuses, don't install that file.</p><p class="dim">To check the download itself, compare its SHA-256 with this:</p><div class="link">${mark}</div></div>`}`,
 	});
 }
+
+// ── The app file ────────────────────────────────────────────────────────────
+
+const partsOf = (r) => Math.ceil(r.bytes / r.part);
+const key = (sha256, n) => `${sha256}/${n}`;
+/** One part of the file. What it holds never changes, so Cloudflare keeps it near its readers. */
+const fetchPart = (env, sha256, n, type) => env.FILES.get(key(sha256, n), { type, cacheTtl: 86400 });
+
+/** Is this file one that everyone may have? (Or its owner is asking.) */
+async function known(request, env, sha256) {
+	const shown = await env.DB.prepare("SELECT 1 AS ok FROM release WHERE sha256 = ?1 AND part > 0").bind(sha256).first();
+	if (shown) return true;
+	return !!(await mayRead(request, env)) && !!(await env.DB.prepare("SELECT 1 AS ok FROM drafts WHERE sha256 = ?1").bind(sha256).first());
+}
+
+/** `/part/<sha256 of the whole file>/<number>`: what the app fetches. */
+async function part(request, env, sha256, n) {
+	if (!(await known(request, env, sha256))) return answer(404, { error: "nothing here" });
+	const body = await fetchPart(env, sha256, n, "stream");
+	if (!body) return answer(404, { error: "nothing here" });
+	return new Response(body, { headers: { "Content-Type": "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+}
+
+/** "bytes=5-", "bytes=5-9" or "bytes=-5" as [first, last]. Null: no such range. */
+function range(text, bytes) {
+	const m = /^bytes=(\d*)-(\d*)$/.exec(text);
+	if (!m || (!m[1] && !m[2])) return undefined;
+	const from = m[1] ? Number(m[1]) : Math.max(0, bytes - Number(m[2]));
+	const to = m[1] && m[2] ? Math.min(Number(m[2]), bytes - 1) : bytes - 1;
+	return from <= to && from < bytes ? [from, to] : null;
+}
+
+/** The whole file as one download, for people without an app that can fetch it itself. */
+async function whole(request, env, ctx) {
+	const r = await newest(env);
+	if (!r || !(r.part > 0)) return answer(404, { error: "none yet" });
+	const head = {
+		"Content-Type": "application/vnd.android.package-archive",
+		"Content-Disposition": `attachment; filename="RushStudio-${r.version.replace(/[^\w.-]/g, "")}-${Number(r.build)}.apk"`,
+		"Accept-Ranges": "bytes",
+		ETag: `"${r.sha256}"`,
+		"Cache-Control": "private, no-cache",
+		"X-Content-Type-Options": "nosniff",
+	};
+	const asked = request.headers.get("Range");
+	const same = [null, undefined, head.ETag].includes(request.headers.get("If-Range"));
+	const cut = asked && same ? range(asked, r.bytes) : undefined;
+	if (cut === null) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${r.bytes}` } });
+	const [from, to] = cut || [0, r.bytes - 1];
+	const size = to - from + 1;
+	if (cut) head["Content-Range"] = `bytes ${from}-${to}/${r.bytes}`;
+	if (request.method === "HEAD") return new Response(null, { status: cut ? 206 : 200, headers: { ...head, "Content-Length": String(size) } });
+	const { readable, writable } = new FixedLengthStream(size);
+	const pour = async () => {
+		try {
+			for (let n = Math.floor(from / r.part); n <= Math.floor(to / r.part); n++) {
+				const [a, b] = [n * r.part, Math.min((n + 1) * r.part, r.bytes)];
+				if (a >= from && b <= to + 1) {
+					const body = await fetchPart(env, r.sha256, n, "stream");
+					if (!body) throw new Error("a part is missing");
+					await body.pipeTo(writable, { preventClose: true, preventAbort: true });
+				} else {
+					const body = await fetchPart(env, r.sha256, n, "arrayBuffer");
+					if (!body) throw new Error("a part is missing");
+					const w = writable.getWriter();
+					await w.write(new Uint8Array(body, Math.max(from, a) - a, Math.min(to + 1, b) - Math.max(from, a)));
+					w.releaseLock();
+				}
+			}
+			await writable.close();
+		} catch (e) {
+			await writable.abort(e).catch(() => {});
+		}
+	};
+	ctx.waitUntil(pour());
+	return new Response(readable, { status: cut ? 206 : 200, headers: head });
+}
+
+/**
+ * The owner's browser sends a new app file: first what it is, then its parts,
+ * then "whole". Answers are JSON. Everything here is behind the private page.
+ */
+async function upload(request, env, what) {
+	const q = new URL(request.url).searchParams;
+	const sha256 = q.get("sha256") || "";
+	if (!/^[0-9a-f]{64}$/.test(sha256)) return answer(400, { error: "not a file" });
+	if (what === "new") {
+		const [build, bytes, name] = [Number(q.get("build")), Number(q.get("bytes")), q.get("version") || ""];
+		if (!Number.isSafeInteger(build) || build < 1 || !Number.isSafeInteger(bytes) || bytes < 1000 || bytes > MOST_FILE || !/^[\w.-]{1,24}$/.test(name)) return answer(400, { error: "not a file" });
+		const last = await newest(env);
+		if (last && build <= last.build) return answer(409, { error: `That's build ${build}. Build ${last.build} is already out.` });
+		await dropDrafts(env, sha256);
+		await env.DB.prepare("INSERT INTO drafts (sha256, build, version, bytes, part, at) VALUES (?1, ?2, ?3, ?4, ?5, unixepoch()) ON CONFLICT (sha256) DO UPDATE SET whole = 0").bind(sha256, build, name, bytes, PART).run();
+		return answer(200, { part: PART });
+	}
+	const d = await env.DB.prepare("SELECT * FROM drafts WHERE sha256 = ?1").bind(sha256).first();
+	if (!d) return answer(404, { error: "start again" });
+	if (what === "whole") {
+		await env.DB.prepare("UPDATE drafts SET whole = 1 WHERE sha256 = ?1").bind(sha256).run();
+		return answer(200, { ok: true });
+	}
+	const n = Number(q.get("n"));
+	if (!/^\d{1,3}$/.test(q.get("n") || "") || n >= partsOf(d)) return answer(400, { error: "no such part" });
+	const body = await request.arrayBuffer();
+	if (body.byteLength !== Math.min(d.part, d.bytes - n * d.part)) return answer(400, { error: "that part isn't whole" });
+	await env.FILES.put(key(sha256, n), body);
+	return answer(200, { ok: true });
+}
+
+const remove = (env, r) => Promise.all(Array.from({ length: partsOf(r) }, (_, n) => env.FILES.delete(key(r.sha256, n))));
+
+/** Files that were put here and never shown go, except `but`. */
+async function dropDrafts(env, but = "") {
+	const { results } = await env.DB.prepare("SELECT * FROM drafts WHERE sha256 <> ?1 LIMIT 3").bind(but).all();
+	for (const d of results) {
+		// (The same file may be out already.)
+		if (!(await env.DB.prepare("SELECT 1 AS ok FROM release WHERE sha256 = ?1").bind(d.sha256).first())) await remove(env, d);
+		await env.DB.prepare("DELETE FROM drafts WHERE sha256 = ?1").bind(d.sha256).run();
+	}
+}
+
+/** The uploaded file becomes the newest version. The one before stays for people in the middle of it. */
+async function show(env, notes) {
+	const d = await env.DB.prepare("SELECT * FROM drafts WHERE whole = 1 ORDER BY at DESC LIMIT 1").first();
+	if (!d) return;
+	notes = notes.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 150);
+	await env.DB.batch([
+		env.DB.prepare("INSERT INTO release (build, version, notes, bytes, sha256, part) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM release WHERE build >= ?1)").bind(d.build, d.version, notes, d.bytes, d.sha256, d.part),
+		env.DB.prepare("DELETE FROM drafts WHERE sha256 = ?1").bind(d.sha256),
+	]);
+	const { results } = await env.DB.prepare("SELECT build, sha256, bytes, part FROM release WHERE part > 0 ORDER BY build DESC LIMIT 1 OFFSET 2").all();
+	for (const r of results) {
+		await remove(env, r);
+		await env.DB.prepare("UPDATE release SET part = NULL WHERE build = ?1").bind(r.build).run();
+	}
+}
+
 const safe = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ── Counting ────────────────────────────────────────────────────────────────
@@ -204,6 +362,21 @@ async function numbers(request, env, origin, post) {
 	if (post) {
 		if (!fromHere(request, origin)) return page(shut(), 403);
 		const what = await read(request);
+		const form = new URLSearchParams(what || "");
+		const act = form.get("do");
+		if (["show", "drop", "back", "must", "may"].includes(act)) {
+			if (act === "show") await show(env, form.get("notes") || "");
+			if (act === "drop") await dropDrafts(env);
+			const build = Number(form.get("build"));
+			// Taking a version back: phones see the one before it again.
+			if (act === "back") {
+				const r = await env.DB.prepare("DELETE FROM release WHERE build = ?1 AND part > 0 RETURNING sha256, bytes, part").bind(build).first();
+				if (r) await remove(env, r);
+			}
+			if (act === "must") await env.DB.prepare("UPDATE release SET oldest = build WHERE build = ?1 AND part > 0").bind(build).run();
+			if (act === "may") await env.DB.prepare("UPDATE release SET oldest = NULL WHERE build = ?1").bind(build).run();
+			return new Response(null, { status: 303, headers: { Location: "/numbers#app", "Cache-Control": "no-store" } });
+		}
 		if (what === "do=leave") {
 			await env.DB.prepare("DELETE FROM doors WHERE mark = ?1").bind(mark).run();
 			return new Response(null, { status: 303, headers: { Location: "/numbers", "Set-Cookie": cookie("", 0), "Cache-Control": "no-store" } });
@@ -214,6 +387,7 @@ async function numbers(request, env, origin, post) {
 			link = `${origin}/numbers#${word}`;
 		}
 	}
+	const [out, draft] = [await newest(env), await env.DB.prepare("SELECT * FROM drafts WHERE whole = 1 ORDER BY at DESC LIMIT 1").first()];
 	const [days, all, reports, now] = await env.DB.batch([
 		env.DB.prepare(`WITH RECURSIVE d(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM d WHERE n < 29)
 			SELECT date('now', '+330 minutes', '-' || n || ' days') AS day,
@@ -223,7 +397,7 @@ async function numbers(request, env, origin, post) {
 		env.DB.prepare("SELECT count(*) AS n FROM reports"),
 		env.DB.prepare("SELECT strftime('%H:%M', 'now', '+330 minutes') AS at"),
 	]);
-	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link));
+	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link, app(out, draft)));
 }
 
 const LOGO = "data:image/webp;base64,UklGRpQEAABXRUJQVlA4WAoAAAAQAAAAUwAAUwAAQUxQSIsBAAARb6C4bSQ1t889ZmaIiADLPrZANw8ua0DRtkmRU2FmS3OAMCg+AilO7LpI1qvCoDYnYHAMbkkxdJ0mk+quP2Qj+u/IbRtJomef9KmrUnkDWeLNBB+ihjn+dL42VEyK9J1GWcxToMWVd2LYmvisW8FEmJ0SKnUwmWfHXJbZP+fZOZe2j41ZVmSnSHbPqgzLRayMWJPR2hassjoVX6X0Fr/oZUBK/N4RWv2yCDv+ZcGQlH66wagRrgZdXMB49v8D+2MfpYroA6XTVwkrzKGcUaNBiRf1MiwlKzjl+zhVNzg1HzidCZzRFM5iBmc7i7OTx7ks4DwjGZw4Ev/r+Zn38WeuN+RqR+4g5K5E7nRk90B2JGSXQ3ZOZDdGdnjkqQE8iZCnG/LERJ7CyJMdOC0gJxDkVIOclIDTF3KiQ06JwMnzG6ZZooy6cZBgUqtMQvc6wyRqzKruYZGMJvKKjllKtkzmnZ9lZM9E2E2olFzinRiHRjBbTI7pO43KngItpIg3E3yIGub40/nakK2CAABWUDgg4gIAANAQAJ0BKlQAVAA+wVakTiekJ6Ip0Xsw8BgJSI7kC1yGhW7cDncsgr6YZHFbl9XG3nvCYcIrjoVD1WaEMgo3XCcy1q3bCfehc2z0SRvKOOuat+AgHdu964t43Rf1K/BJHooXp/bTbFcnPu0q7K8UV479DHBGRnsEGoZ7sNx7q+ugYrDkkbFpqpLnTUEfbJYQAP78R1omJjtU/m1Qv0N16zYppnwCcNKlkjKL8KOdzPu1Pc0P4fMehtfGCvYRefhJjFTnuiBizMUtSPuomnXegwbfMCQrs1D9DUMmx6R7Yrt+/LLkEU2do978h+w0TiA43fYZnZrFbdxmD16GvC1mQCtlPORM88N14wZBB4gjALPu/aXMsg4Fn//xrLcKJNNA5MEVZH2SqbsPsGtMy4nNUaDotlBjs5mzd390KRTtFFkRBcRSpgFvKXzX2W1OlWfJuiiKvE1C7ukqtYpzijzn1q49+ySjAIiOsjbe6KSelCYAjOUady+B/SvSqfgVDkl1TM/CFIIq8FmnLSctRLpdMZlnZqHTB5gik0ml330MiKwW7b6/jTvHI2kg5BjGyxBoECfjd8MJU3+4b+i7rlNWIr6xD31frUzyq79g39LZzsbVHxaDrx24k6GPtb8syGxFkQrLBR2axeozfqjozX4Km9QYyV7oSMt2PibluhvJa+5Q/7Sn6E26HlxfKnt6gsrSSDggtPgrGMyLbMXpwaRM3bHxIur9XtVsM+dVzTeBs6YUdKXSAv2P+4u8/QhCgUeRQ7nl6aJ8WZKfowM+J6DV/T/kxQfPmwd0aCaZE4NBeF+Jw/v+TmHFhn/w8hlQndFLNzjHdQ3az58eXXB7joXjpSGdCaz+0smnK43c/mZgF1LIR1RN1uaz1ux+3cwOGgq4DsAbFHHOuGSKXnNCpdLUgelWLtr8E92MJIQ3JhKxAZ+9uYVf3oeT1s2AsNRrLzz//kOq8+kaJpSv1RmkKfaiP4gAAA==";
@@ -268,6 +442,9 @@ form{display:contents}[hidden]{display:none!important}
 .btn{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:14px;border-radius:16px;font-weight:650;cursor:pointer;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
 .btn.main{background:var(--press);border-color:transparent;color:#fff}
 .btn:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+hr{border:0;border-top:1px solid var(--line);margin:18px 0}.card p{margin-top:8px}.card .btn{margin:12px 0 0}.wait .btn{margin-top:10px}
+input:not([type]){width:100%;margin-top:6px;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
+.far{height:6px;border-radius:3px;background:var(--line);margin-top:12px;overflow:hidden}.far i{display:block;height:100%;width:0;background:var(--press)}
 .link{user-select:all;word-break:break-all;font:14px/1.5 ui-monospace,monospace;background:var(--bg);border-radius:12px;padding:12px;margin-top:12px}
 p+p{margin-top:8px}`;
 
@@ -284,7 +461,7 @@ function page({ title, body, script = "" }, status = 200) {
 				"X-Content-Type-Options": "nosniff",
 				"X-Robots-Tag": "noindex",
 				"Referrer-Policy": "same-origin",
-				"Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 			},
 		},
 	);
@@ -313,7 +490,72 @@ function steps(most) {
 	return { top, at: Array.from({ length: Math.round(top / step) }, (_, i) => (i + 1) * step) };
 }
 
-function sheet(days, all, reports, at, link) {
+/** The owner's card for the app file: what is out, what waits, and a place for the next one. */
+function app(out, draft) {
+	const size = (r) => `${(r.bytes / 1e6).toFixed(1)} MB`;
+	const own = out?.part > 0;
+	const must = own && out.oldest > 0;
+	const now = !out
+		? `<p class="dim">No version is out yet.</p>`
+		: `<p><b>Version ${safe(out.version)} (build ${Number(out.build)})</b> is out${own ? `, ${size(out)}. It downloads from here.` : ". Its download is on another site."}</p>`;
+	const rule = !own
+		? ""
+		: must
+			? `<p>Older versions have to update before they can go on.</p><form method="post"><input type="hidden" name="build" value="${Number(out.build)}"><button class="btn" name="do" value="may">Let older versions work again</button></form>`
+			: `<p class="dim">Updating is their choice.</p><details><summary>Make everyone update</summary><p class="dim">Phones with an older version show only the update when they open the app, within a day. Their games stay, and they can save copies. A phone without internet, or one where the update fails, can go on. The first version that knows this is build 25.</p><form method="post"><input type="hidden" name="build" value="${Number(out.build)}"><button class="btn" name="do" value="must">Older versions must update</button></form></details><details><summary>Take build ${Number(out.build)} back</summary><p class="dim">Phones see the version before it again. Whoever has it already keeps it.</p><form method="post"><input type="hidden" name="build" value="${Number(out.build)}"><button class="btn" name="do" value="back">Take it back</button></form></details>`;
+	const next = draft
+		? `<div class="wait"><p><b>Version ${safe(draft.version)} (build ${Number(draft.build)})</b>, ${size(draft)}, is here. Nobody else can see it yet.</p><form method="post"><label class="dim" for="notes">What's new, in a few words</label><input id="notes" name="notes" maxlength="150" autocomplete="off"><button class="btn main" name="do" value="show">Show it to everyone</button><button class="btn" name="do" value="drop">Delete it</button></form></div>`
+		: `<label class="btn" id="pick">Upload a new app file<input type="file" id="file" accept=".apk,application/vnd.android.package-archive" hidden></label><p class="dim" id="said">Choose the .apk. Nobody sees it until you say so.</p><div class="far" id="far" hidden><i></i></div>`;
+	return `<div class="card" id="app"><h2>The app file</h2>${now}${rule}<hr>${next}</div>`;
+}
+
+/** Runs in the owner's browser: is it the real app, which build, and up it goes. */
+const UPLOAD = `
+const said=document.getElementById("said"),far=document.getElementById("far"),file=document.getElementById("file");
+const hex=(b)=>[...new Uint8Array(b)].map((x)=>x.toString(16).padStart(2,"0")).join("");
+const sha=async(b)=>hex(await crypto.subtle.digest("SHA-256",b));
+async function look(all){
+ const v=new DataView(all),u4=(o)=>v.getUint32(o,true),u8=(o)=>Number(v.getBigUint64(o,true)),u2=(o)=>v.getUint16(o,true);
+ const text=(o,n)=>new TextDecoder().decode(new Uint8Array(all,o,n));
+ let e=all.byteLength-22;while(e>0&&u4(e)!==0x06054b50)e--;
+ if(e<=0)throw "This isn't an app file.";
+ const dir=u4(e+16);
+ if(text(dir-16,16)!=="APK Sig Block 42")throw "This app file isn't signed.";
+ let o=dir-u8(dir-24)-8+8,cert="";
+ while(o<dir-24){const n=u8(o),id=u4(o+8);if(id===0xf05368c0){
+  const data=o+12+4+4+4,digests=u4(data),certs=data+4+digests;cert=await sha(all.slice(certs+8,certs+8+u4(certs+4)));}o+=8+n}
+ if(cert!=="${SIGNED_BY}")throw "This file isn't signed with RushStudio's own key, so no phone would take it.";
+ let man=null;
+ for(let c=dir,i=0;i<u2(e+10);i++){const n=u2(c+28);if(text(c+46,n)==="AndroidManifest.xml"){
+   const at=u4(c+42),from=at+30+u2(at+26)+u2(at+28),raw=all.slice(from,from+u4(c+20));
+   man=u2(c+10)?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer():raw;break}
+  c+=46+n+u2(c+30)+u2(c+32)}
+ if(!man)throw "This isn't an app file.";
+ const m=new DataView(man),count=m.getUint32(16,true),wide=!(m.getUint32(24,true)&256),base=8+m.getUint32(28,true);
+ const word=(i)=>{if(i===0xffffffff||i>=count)return"";let p=base+m.getUint32(36+4*i,true);
+  if(wide){const n=m.getUint16(p,true);return new TextDecoder("utf-16le").decode(new Uint8Array(man,p+2,n*2))}
+  p+=m.getUint8(p)&128?2:1;let n=m.getUint8(p++);if(n&128)n=(n&127)<<8|m.getUint8(p++);return new TextDecoder().decode(new Uint8Array(man,p,n))};
+ let p=8;while(p<man.byteLength&&m.getUint16(p,true)!==0x0102)p+=m.getUint32(p+4,true);
+ const out={},n=m.getUint16(p+28,true);
+ for(let i=0,a=p+16+m.getUint16(p+24,true);i<n;i++,a+=20)out[word(m.getUint32(a+4,true))]=m.getUint8(a+15)===3?word(m.getUint32(a+16,true)):m.getUint32(a+16,true);
+ if(out.package!=="${APP}")throw "That's another app, not RushStudio.";
+ return{build:out.versionCode%1000,version:out.versionName}}
+const ask=async(what,q,body)=>{for(let i=0;;i++){let r;try{r=await fetch("/upload/"+what+"?"+new URLSearchParams(q),{method:"POST",body})}catch{}
+ if(r?.ok)return r.json();if(r&&r.status<500&&r.status!==429||i===4)throw (await r?.json().catch(()=>0))?.error||"The upload stopped. Check your internet and choose the file again.";await new Promise((d)=>setTimeout(d,1500*(i+1)))}};
+if(file)file.onchange=async()=>{const f=file.files[0];if(!f)return;file.disabled=true;
+ try{said.textContent="Looking at the file...";const all=await f.arrayBuffer(),is=await look(all),sha256=await sha(all);
+  const{part}=await ask("new",{sha256,build:is.build,version:is.version,bytes:all.byteLength});far.hidden=false;
+  const parts=Math.ceil(all.byteLength/part);
+  for(let n=0;n<parts;n++){said.textContent="Uploading version "+is.version+" (build "+is.build+"): "+Math.round(n*part/1e6)+" of "+Math.round(all.byteLength/1e6)+" MB. Keep this page open.";
+   await ask("part",{sha256,n},all.slice(n*part,(n+1)*part));far.firstChild.style.width=(n+1)/parts*100+"%"}
+  said.textContent="Checking it...";const back=new Uint8Array(all.byteLength);
+  for(let n=0;n<parts;n++){let b;for(let i=0;i<5&&!b;i++){const r=await fetch("/part/"+sha256+"/"+n,{cache:"no-store"});if(r.ok)b=await r.arrayBuffer();else await new Promise((d)=>setTimeout(d,3000))}
+   if(!b)throw "The file didn't arrive whole. Choose it again.";back.set(new Uint8Array(b),n*part)}
+  if(await sha(back)!==sha256)throw "The file didn't arrive whole. Choose it again.";
+  await ask("whole",{sha256});location.replace("/numbers");
+ }catch(x){said.textContent=typeof x==="string"?x:"This isn't an app file.";far.hidden=true;file.disabled=false;file.value=""}};`;
+
+function sheet(days, all, reports, at, link, file) {
 	const today = days[days.length - 1];
 	const { top, at: lines } = steps(Math.max(...days.map((d) => d.people)));
 	const bar = (d) => {
@@ -328,15 +570,17 @@ function sheet(days, all, reports, at, link) {
 <div class="card"><h2>Each day</h2><small>The last 30 days. Tap a bar for its numbers.</small><div class="key"><span class="dim" style="--c:var(--blue)">Came back</span><span class="dim" style="--c:var(--fresh)">New</span></div>
 <div class="plot">${lines.map((n) => `<i style="bottom:${((n / top) * 100).toFixed(2)}%" data-n="${n >= 10000 ? n / 1000 + "K" : nice(n)}"></i>`).join("")}<div class="bars">${days.map(bar).join("")}</div></div><div class="ends"><span>${short(days[0].day)}</span><span>Today</span></div>
 <details><summary>Show as a table</summary><table><tr><th>Day</th><th>Used it</th><th>New</th></tr>${[...days].reverse().map((d) => `<tr><td>${short(d.day)}</td><td>${nice(d.people)}</td><td>${nice(d.fresh)}</td></tr>`).join("")}</table></details></div>
+${file}
 <div class="card"><h2>Problem reports: ${nice(reports)}</h2><p class="dim">Read them in Cloudflare, under Storage &amp; databases, D1, rushstudio-app, reports.</p></div>
 <div class="card"><h2>What is counted</h2><p class="dim">Phones with the version that counts, once a day each, on Indian time. A phone that is offline or switched the count off isn't in here, and someone who installs the app again counts as new again.</p><p class="dim">The app has a public address for this, so anyone who tries can add made-up counts. There's a limit, but take the numbers as close, not exact.</p></div>
 ${link ? `<div class="card"><h2>Your link for another device</h2><p class="dim">It works once, for one day. Whoever opens it sees this page, so only send it to yourself.</p><div class="link">${link}</div></div>` : ""}
 <form method="post"><button class="btn" name="do" value="link">Open this on another device</button><button class="btn" name="do" value="leave">Sign out on this device</button></form>`,
+		script: UPLOAD,
 	};
 }
 
 const site = {
-	async fetch(request, env) {
+	async fetch(request, env, ctx) {
 		const { pathname, origin } = new URL(request.url);
 		const is = (path, method) => pathname === path && request.method === method;
 		try {
@@ -344,6 +588,11 @@ const site = {
 			if (is("/problem", "POST")) return await problem(request, env);
 			if (is("/count", "POST")) return await count(request, env);
 			if (is("/get", "GET")) return await get(env);
+			const piece = /^\/part\/([0-9a-f]{64})\/(\d{1,3})$/.exec(pathname);
+			if (piece && request.method === "GET") return await part(request, env, piece[1], Number(piece[2]));
+			if (is("/" + FILE, "GET") || is("/" + FILE, "HEAD")) return await whole(request, env, ctx);
+			const up = /^\/upload\/(new|part|whole)$/.exec(pathname);
+			if (up && request.method === "POST") return fromHere(request, origin) && (await mayRead(request, env)) ? await upload(request, env, up[1]) : answer(403, { error: "This page isn't open any more. Reload it." });
 			if (is("/numbers", "GET")) return await numbers(request, env, origin, false);
 			if (is("/numbers", "POST")) return await numbers(request, env, origin, true);
 			if (is("/open", "POST")) return await open(request, env, origin);

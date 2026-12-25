@@ -597,15 +597,16 @@ impl Editor {
             let have = format!("Version {} (build {})", env!("CARGO_PKG_VERSION"), contact::build_number());
             let auto = contact::auto();
             let newer = contact::newer(true);
-            let foot = if newer.as_ref().is_some_and(|r| r.page.is_empty()) {
+            let foot = if newer.as_ref().is_some_and(|r| r.page.is_empty() && r.file.is_none()) {
                 "The download isn't out yet. It will show up here."
             } else {
-                "A new version opens in your browser. RushStudio never installs anything by itself."
+                "RushStudio looks once a day. It downloads and installs only after you tap Update, and your games stay."
             };
             kit::group(ui, "New versions", foot, |ui| {
                 if let Some(r) = newer {
                     let sub = if r.notes.is_empty() { have.as_str() } else { r.notes.as_str() };
-                    if r.page.is_empty() {
+                    if self.rush_update_rows(ui, &r, false) {
+                    } else if r.page.is_empty() {
                         kit::row(ui, Some(("sparkles", t::accent())), &format!("Version {} is coming", r.name()), sub, Trail::None, false);
                     } else if kit::row(ui, Some(("download", t::accent())), &format!("Get version {}", r.name()), sub, Trail::Chevron, false).clicked() {
                         open_place(ui, &r.page);
@@ -623,7 +624,7 @@ impl Editor {
                         contact::check(&ctx, true);
                     }
                 }
-                if kit::row(ui, None, "Look once a day", "", Trail::Switch(auto), true).clicked() {
+                if kit::row(ui, None, "Tell me about new versions", "", Trail::Switch(auto), true).clicked() {
                     contact::set_auto(!auto);
                 }
             });

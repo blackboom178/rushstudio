@@ -33,6 +33,7 @@ pub mod shell;
 pub mod templates;
 pub mod terrain;
 pub mod tokens;
+pub mod update;
 mod worlds;
 
 use crate::app::Editor;
@@ -54,6 +55,8 @@ pub struct RushState {
     pub landscape_editor: bool,
     pub home: crate::start_page::HomeState,
     pub settings: settings::SettingsState,
+    /// The required update shows the games that can be copied out.
+    pub update_copies: bool,
     pub shell: shell::ShellState,
     pub screens: screens::ScreensState,
     pub library: library::LibraryState,
@@ -78,6 +81,7 @@ impl Default for RushState {
             landscape_editor: true,
             home: Default::default(),
             settings: Default::default(),
+            update_copies: false,
             shell: Default::default(),
             screens: Default::default(),
             library: Default::default(),

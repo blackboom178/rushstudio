@@ -3,8 +3,8 @@
 //! ([`branding::NEW_VERSION_URL`], [`branding::PROBLEM_URL`]); while one is
 //! empty its button does not exist anywhere in the app and nothing is sent.
 //!
-//! * A newer version is only *announced*. The button opens a web page in the
-//!   browser; the app never downloads or installs a package by itself.
+//! * A newer version is *announced*, once a day. What a tap on it does is in
+//!   [`super::update`]; nothing is downloaded before one.
 //! * A problem report is the text on the screen and nothing else: what the
 //!   person wrote, and four facts about the phone they can leave out. No
 //!   account, no project, no log, nothing in the background.
@@ -17,6 +17,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rustudio_core::branding;
 use rustudio_core::rustudio_settings as rs;
 use serde_json::{json, Value};
+
+use super::update::{self, Package};
 
 /// How long an answer about versions is good for.
 const DAY: u64 = 24 * 3600;
@@ -34,9 +36,13 @@ pub fn build_number() -> u64 {
     include_str!("../../tools/android/.build-number").trim().parse().unwrap_or(0)
 }
 
+/// Another site in place of RushStudio's, such as `http://10.0.2.2:8080`: only
+/// in an Android build made to try the updates (see `build-apk.sh`).
+pub(super) const TEST_SITE: Option<&str> = option_env!("RUSH_TEST_SITE");
+
 /// An address set in `branding`, or on a computer by a tester.
 fn address(set: Option<&str>, var: &str) -> Option<String> {
-    let test = if cfg!(target_os = "android") { None } else { std::env::var(var).ok() };
+    let test = if cfg!(target_os = "android") { TEST_SITE.and_then(|t| Some(format!("{t}{}", &set?[set?.rfind('/')?..]))) } else { std::env::var(var).ok() };
     test.or(set.map(str::to_owned)).filter(|u| host(u).is_some())
 }
 pub fn version_url() -> Option<String> {
@@ -58,7 +64,11 @@ pub(super) fn host(url: &str) -> Option<&str> {
         None => (url.strip_prefix("http://")?, true),
     };
     let h = rest.split(['/', '?', '#']).next()?;
-    if h.is_empty() || h.contains(['@', '\\', ' ']) || (local && (cfg!(target_os = "android") || !h.starts_with("127.0.0.1:"))) {
+    let here = match TEST_SITE {
+        Some(t) => t.strip_prefix("http://") == Some(h),
+        None => !cfg!(target_os = "android") && h.starts_with("127.0.0.1:"),
+    };
+    if h.is_empty() || h.contains(['@', '\\', ' ']) || (local && !here) {
         return None;
     }
     Some(h)
@@ -86,6 +96,10 @@ pub struct Release {
     pub notes: String,
     /// Where to get it. Empty while there is no download yet.
     pub page: String,
+    /// Builds before this one have to be updated. 0: all may go on.
+    pub oldest: u64,
+    /// What the app can fetch and install by itself.
+    pub file: Option<Package>,
 }
 
 impl Release {
@@ -114,7 +128,7 @@ fn release(body: &str, from: &str) -> Option<Release> {
         return None;
     }
     let version = words("version", 24);
-    (!version.is_empty()).then(|| Release { version, build: v["build"].as_u64().unwrap_or(0), notes: words("notes", 160), page: page.to_string() })
+    (!version.is_empty()).then(|| Release { version, build: v["build"].as_u64().unwrap_or(0), notes: words("notes", 160), page: page.to_string(), oldest: v["oldest"].as_u64().unwrap_or(0), file: Package::read(&v["file"], from) })
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -131,6 +145,8 @@ static LOOK: Mutex<Look> = Mutex::new(Look::Idle);
 static ASKING: AtomicBool = AtomicBool::new(false);
 /// Nothing to do by itself before this second (Home asks on every frame).
 static NOT_BEFORE: AtomicU64 = AtomicU64::new(0);
+/// The site itself answered since the app was started.
+static ANSWERED: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -138,12 +154,12 @@ pub(super) fn now() -> u64 {
 fn saved_u64(k: &str) -> u64 {
     rs::saved_value(k).and_then(|v| v.as_u64()).unwrap_or(0)
 }
+/// Do they want to hear about versions they don't have to take?
 pub fn auto() -> bool {
     rs::saved_value(AUTO).and_then(|v| v.as_bool()).unwrap_or(true)
 }
 pub fn set_auto(on: bool) {
     rs::set(AUTO, Some(Value::Bool(on)));
-    NOT_BEFORE.store(0, Relaxed);
 }
 
 pub fn look() -> Look {
@@ -160,7 +176,8 @@ enum Now {
 fn by_itself(t: u64, asked: u64, answer: Option<Release>) -> Now {
     match answer {
         // (A clock that was set back must not stop the looking for ever.)
-        Some(r) if t.abs_diff(asked) < DAY => Now::Use(r, asked.min(t) + DAY),
+        // A version that is said to be too old is worth asking about again.
+        Some(r) if t.abs_diff(asked) < DAY && !update::needed(&r) => Now::Use(r, asked.min(t) + DAY),
         _ => Now::Ask,
     }
 }
@@ -181,12 +198,10 @@ pub fn check(ctx: &egui::Context, asked: bool) {
     }
     if !asked {
         NOT_BEFORE.store(t + AGAIN, Relaxed);
-        if !auto() {
-            return;
-        }
         let answer = rs::saved_value(ANSWER).and_then(|v| release(v.as_str()?, &url));
         if let Now::Use(r, until) = by_itself(t, saved_u64(ASKED), answer) {
             NOT_BEFORE.store(until, Relaxed);
+            update::tidy_after(Some(&r));
             if let Ok(mut l) = LOOK.lock() {
                 *l = Look::Known(r);
             }
@@ -216,7 +231,9 @@ pub fn check(ctx: &egui::Context, asked: bool) {
             rs::set(ANSWER, body.map(Value::String));
             rs::set(ASKED, Some(json!(now())));
             NOT_BEFORE.store(now() + DAY, Relaxed);
+            update::tidy_after(known.as_ref());
         }
+        ANSWERED.store(known.is_some(), Relaxed);
         if let Ok(mut l) = LOOK.lock() {
             if known.is_some() || !matches!(*l, Look::Known(_)) {
                 *l = known.map_or(Look::Failed, Look::Known);
@@ -230,7 +247,15 @@ pub fn check(ctx: &egui::Context, asked: bool) {
 /// The version to tell people about, if there is one they haven't put off.
 pub fn newer(also_skipped: bool) -> Option<Release> {
     match look() {
-        Look::Known(r) if r.build > build_number() && (also_skipped || saved_u64(SKIPPED) < r.build) => Some(r),
+        Look::Known(r) if r.build > build_number() && (also_skipped || (auto() && saved_u64(SKIPPED) < r.build)) => Some(r),
+        _ => None,
+    }
+}
+/// The answer, when the site gave it since the app was started and nothing
+/// since has said otherwise.
+pub(super) fn answered_now() -> Option<Release> {
+    match look() {
+        Look::Known(r) if ANSWERED.load(Relaxed) => Some(r),
         _ => None,
     }
 }
@@ -352,6 +377,13 @@ mod tests {
         let r = release(r#"{"version":"0.12","build":30,"page":"https://rush.example/get","notes":"New\u0007 enemies"}"#, from).unwrap();
         assert_eq!((r.version.as_str(), r.build, r.notes.as_str()), ("0.12", 30, "New enemies"));
         assert_eq!(release(r#"{"version":"0.12","build":30,"page":null}"#, from).unwrap().page, "");
+        // Older answers have no file and lock nobody out; a wrong file is no file.
+        assert_eq!((r.oldest, r.file), (0, None));
+        let sha = "ab".repeat(32);
+        for (at, ok) in [("https://rush.example/part/1/", true), ("https://other.example/part/1/", false)] {
+            let r = release(&format!(r#"{{"version":"0.12","build":30,"page":null,"oldest":29,"file":{{"bytes":43000000,"sha256":"{sha}","part":4194304,"at":"{at}"}}}}"#), from).unwrap();
+            assert_eq!((r.oldest, r.file.is_some()), (29, ok));
+        }
         // Another site, plain http, not an address, not JSON: nothing to show.
         for bad in [
             r#"{"version":"0.12","build":30,"page":"https://other.example/get"}"#,
@@ -371,6 +403,10 @@ mod tests {
         let t = 1_800_000_000;
         assert_eq!(by_itself(t, t - 100, Some(r.clone())), Now::Use(r.clone(), t - 100 + DAY));
         assert_eq!(by_itself(t, t - DAY, Some(r.clone())), Now::Ask);
+        // The last answer says this build is too old: is that still so?
+        let sha = "ab".repeat(32);
+        let hard = release(&format!(r#"{{"version":"9","build":9000,"page":null,"oldest":9000,"file":{{"bytes":43000000,"sha256":"{sha}","part":4194304,"at":"https://rush.example/p/"}}}}"#), "https://rush.example/v").unwrap();
+        assert_eq!(by_itself(t, t - 100, Some(hard)), Now::Ask);
         // Asked, but nothing came back (an older build noted the time anyway).
         assert_eq!(by_itself(t, t - 100, None), Now::Ask);
         // The clock was years ahead when it last asked.

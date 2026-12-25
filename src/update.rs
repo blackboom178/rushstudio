@@ -420,7 +420,7 @@ impl Updater {
                 #[cfg(target_os = "android")]
                 {
                     let next = match download_android_apk(&r, &progress) {
-                        Ok(apk_path) => match rustudio_core::android_ffi::install_apk(&apk_path) {
+                        Ok(apk_path) => match install_here(&apk_path) {
                             Ok(()) => Stage::Installed(r, Some(apk_path)),
                             Err(e) if e == "PERMISSION_REQUIRED" => Stage::NeedPermission(r, apk_path),
                             Err(e) => Stage::Failed(r, e),
@@ -451,7 +451,7 @@ impl Updater {
             std::thread::Builder::new()
                 .name("update apk install".into())
                 .spawn(move || {
-                    let next = match rustudio_core::android_ffi::install_apk(&apk_path) {
+                    let next = match install_here(&apk_path) {
                         Ok(()) => Stage::Installed(r, Some(apk_path)),
                         Err(e) if e == "PERMISSION_REQUIRED" => Stage::NeedPermission(r, apk_path),
                         Err(e) => Stage::Failed(r, e),
@@ -691,6 +691,12 @@ fn download_android_apk(r: &Release, progress: &Progress) -> Result<PathBuf, Str
     let path = dir.join(safe_name);
     std::fs::write(&path, &data).map_err(|e| format!("can't write APK to cache: {e}"))?;
     Ok(path)
+}
+
+/// (RushStudio's own updates are in `rush::update`; this notice has no feed.)
+#[cfg(target_os = "android")]
+fn install_here(_: &Path) -> Result<(), String> {
+    Err("This notice doesn't install updates".into())
 }
 
 /// Running out of a cargo `target/{debug,release}` folder: built from source.

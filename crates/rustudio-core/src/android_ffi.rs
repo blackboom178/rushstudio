@@ -757,13 +757,27 @@ pub fn primary_abi() -> String {
     call_string("getPrimaryAbi").unwrap_or_else(|| "arm64-v8a".to_string())
 }
 
-/// RushStudio never installs packages: its updates come as a file or a store.
-pub fn can_install_packages() -> bool {
-    false
+/// Hands a newer RushStudio to Android. It is refused unless it is this app,
+/// newer, and signed by the same key. [`install_status`] says how it went.
+/// Copies the file first, so not from the thread that draws.
+pub fn install_apk(apk_path: &std::path::Path) {
+    call_void_str("installUpdate", &apk_path.to_string_lossy());
 }
 
-pub fn install_apk(_apk_path: &std::path::Path) -> Result<(), String> {
-    Err("This app doesn't install updates itself".into())
+/// Forgets what Android said before. Then [`install_status`] is about what comes.
+pub fn install_reset() {
+    call_void("resetInstallStatus");
+}
+
+/// What Android said about the last [`install_apk`]: "" while it works,
+/// "asking" while it asks the person, then "done" or why not.
+pub fn install_status() -> String {
+    call_string("getInstallStatus").unwrap_or_default()
+}
+
+/// Bytes free where the app keeps its files; 0 when that can't be told.
+pub fn free_space() -> u64 {
+    call_string("getFreeSpace").and_then(|s| s.parse().ok()).unwrap_or(0)
 }
 
 fn call_string_str(method: &str, arg: &str) -> Option<String> {

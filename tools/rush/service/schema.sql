@@ -11,3 +11,7 @@ CREATE TABLE days (day TEXT PRIMARY KEY, people INTEGER NOT NULL, fresh INTEGER 
 CREATE TABLE once (n TEXT PRIMARY KEY, day TEXT NOT NULL) WITHOUT ROWID;
 CREATE INDEX once_day ON once (day);
 CREATE TABLE doors (mark TEXT PRIMARY KEY, kind TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
+-- Since build 25: the app file itself, in parts, lies in the KV store FILES.
+ALTER TABLE release ADD COLUMN part INTEGER; -- bytes in each part; empty when `link` leads elsewhere
+ALTER TABLE release ADD COLUMN oldest INTEGER; -- builds before this one have to update
+CREATE TABLE drafts (sha256 TEXT PRIMARY KEY, build INTEGER NOT NULL, version TEXT NOT NULL, bytes INTEGER NOT NULL, part INTEGER NOT NULL, whole INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL) WITHOUT ROWID;
