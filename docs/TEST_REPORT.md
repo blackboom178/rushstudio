@@ -1,22 +1,22 @@
 # Test report
 
-Date: 2026-12-25 · RushStudio 0.11.2-rush.8 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-25 · RushStudio 0.11.2-rush.9 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
-11 emulator without hardware acceleration.
+11 and 14 emulators without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
-rush.8 changes names, the MCP service and the Licences page. The automated
-tests, the templates, MCP and the Android update ran again on it. Sections that
-say rush.7 or earlier are from those versions and were not repeated.
+rush.9 adds updates inside the app and required versions. The automated tests,
+the templates and the Android update ran again on it. Sections that say rush.8
+or earlier are from those versions and were not repeated.
 
 ## 1. Automated tests
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1067 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **92 passed**, 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1074 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| of these, `rush::` (the RushStudio layer) | ✅ **101 passed**, 0 failed |
 | `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **402** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
 | whole-app tests in `tests/`, last run on rush.7 (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
@@ -24,7 +24,7 @@ say rush.7 or earlier are from those versions and were not repeated.
 ## 2. Templates and behaviors, run in the engine
 
 Each game was played by a script that moves the character around and checks
-what the game does. All 15 runs were repeated on rush.8: no check failed.
+what the game does. All 15 runs were repeated on rush.9: no check failed.
 
 | Template | Checked |
 |---|---|
@@ -76,6 +76,32 @@ sixth within ten minutes is refused; no report can be read from outside;
 the same build shows "You have the newest version", a newer one shows the card
 on Home; with no internet the app says so and keeps the words. The test
 reports and the test version were deleted.
+
+### Updates inside the app (new in rush.9)
+
+Two test builds, 25 and 26, with the real signing key and a copy of the service
+on the test computer. The checks were made with taps on Android 14 and 11:
+
+| Case | Result |
+|---|---|
+| Download and install, Android 14 | ✅ Android asked once to allow RushStudio, then installed without another question; a notice says it is updated |
+| The same, Android 11 | ✅ Android asks to allow (and closes the app, which Android 11 does), then for one tap on Install |
+| Saved games after both | ✅ byte for byte the same |
+| The connection breaks in the middle of a part | ✅ that part is fetched again and it goes on |
+| The service answers 503 | ✅ "The download isn't answering", after four tries |
+| One changed byte | ✅ "The file came in damaged", the file is deleted |
+| An older RushStudio offered as a newer one | ✅ refused, nothing installed |
+| The right app signed with another key | ✅ refused, nothing installed |
+| 111 MB free | ✅ stops before the download is used and says how much it needs |
+| Stop, later Update | ✅ goes on from what is there |
+| "No" or Back at Android's question | ✅ "Not installed yet", with an Install button |
+| A required version | ✅ only "Time to update" is shown; a copy of a game saved from there is byte for byte the same |
+| A required version, phone without internet | ✅ the app opens as always |
+| A required version, but the download fails | ✅ "Carry on for now" opens the app (desktop build) |
+
+On the real address: a random 9.5 MB file went up in parts and came back the
+same, could not be read without the private page, and was deleted. The service's
+own tests: 15 passed.
 
 ### Saved progress, characters, screens, scripts and the game check (new in rush.7)
 
