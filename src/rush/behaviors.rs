@@ -21,7 +21,15 @@ use rbx_dom_weak::types::{Attributes, Variant};
 use rbx_dom_weak::InstanceBuilder;
 
 /// Bump when any template's code changes; older scripts are then offered a regenerate.
-pub const TEMPLATE_VERSION: i32 = 3;
+pub const TEMPLATE_VERSION: i32 = 4;
+
+/// The last version in which a behavior's own code changed.
+fn changed_in(id: &str) -> i32 {
+    match id {
+        "save_progress" | "game_pass" | "robux_item" | "rounds" => 4,
+        _ => 3,
+    }
+}
 
 pub const ATTR_KIND: &str = "RushBehavior";
 pub const ATTR_VERSION: &str = "RushBehaviorVersion";
@@ -90,14 +98,16 @@ pub enum Category {
     Progress,
     Interaction,
     Economy,
+    Robux,
     People,
     Sound,
 }
 
 impl Category {
-    pub const ALL: [Category; 8] = [
+    pub const ALL: [Category; 9] = [
         Category::Combat,
         Category::Economy,
+        Category::Robux,
         Category::People,
         Category::Hazards,
         Category::Movement,
@@ -115,6 +125,7 @@ impl Category {
             Category::Progress => "Progress",
             Category::Interaction => "Interaction",
             Category::Economy => "Coins and shop",
+            Category::Robux => "Earn Robux",
         }
     }
 }
@@ -293,14 +304,50 @@ pub fn is_modified(source: &str, attrs: &Attributes) -> bool {
 
 /// True when the script was generated from an older template revision.
 pub fn is_outdated(attrs: &Attributes) -> bool {
+    let newest = attrs.get(ATTR_KIND).and_then(attr_string).map_or(TEMPLATE_VERSION, |id| changed_in(&id));
     match attrs.get(ATTR_VERSION) {
-        Some(Variant::Float64(v)) => (*v as i32) < TEMPLATE_VERSION,
+        Some(Variant::Float64(v)) => (*v as i32) < newest,
         _ => true,
     }
 }
 
 pub fn by_id(id: &str) -> Option<&'static Behavior> {
     ALL.iter().find(|b| b.id == id)
+}
+
+/// The name a piece that sells for Robux goes by, as its script works it out.
+pub fn sells_as(b: &Behavior, v: &Values) -> Option<String> {
+    let get = |k: &str| match v.get(k) {
+        Some(Value::Text(s)) => s.clone(),
+        _ => String::new(),
+    };
+    let (own, gives) = (get(if b.id == "game_pass" { "PassName" } else { "ItemName" }), get("Gives"));
+    match b.id {
+        "game_pass" | "robux_item" if !own.is_empty() => Some(own),
+        "game_pass" => Some(gives),
+        "robux_item" => Some(match gives.as_str() {
+            "Coins" => format!("{} {}", if let Some(Value::Num(n)) = v.get("Amount") { *n as i64 } else { 500 }, get("Stat")),
+            "Nothing, it's a tip" => "Leave a tip".into(),
+            _ => gives,
+        }),
+        _ => None,
+    }
+}
+
+/// The number Roblox gave a pass or product, out of what was typed or pasted.
+/// The same sum as `numberIn` in `luau/lib_robux.luau`.
+pub fn sale_number(b: &Behavior, v: &Values) -> Option<u64> {
+    let (key, page) = if b.id == "game_pass" { ("PassId", "pass") } else { ("ProductId", "product") };
+    let Some(Value::Text(s)) = v.get(key) else { return None };
+    if let Ok(n) = s.trim().parse::<u64>() {
+        return (n > 0).then_some(n);
+    }
+    s.match_indices(page).find_map(|(at, _)| {
+        let rest = &s[at + page.len()..];
+        let after = &rest[rest.find('/')? + 1..];
+        let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+        digits.parse().ok().filter(|n| *n > 0)
+    })
 }
 
 pub fn all() -> &'static [Behavior] {
@@ -361,6 +408,8 @@ const ENEMY: &str = include_str!("luau/lib_enemy.luau");
 const WEAPON: &str = include_str!("luau/lib_weapon.luau");
 const ITEMS: &str = include_str!("luau/lib_items.luau");
 const HAND: &str = include_str!("luau/lib_hand.luau");
+const NOTE: &str = include_str!("luau/lib_note.luau");
+const ROBUX: &str = include_str!("luau/lib_robux.luau");
 
 /// The server script behind the screen maker's screens.
 pub(super) fn screens_server() -> String {
@@ -376,6 +425,10 @@ pub const EFFECTS: &[&str] = &["Coin", "Win", "Hurt", "Jump", "Boost", "Checkpoi
 
 pub const PETS: &[&str] = &["Dog", "Cat", "Dragon", "Robot"];
 pub const QUESTS: &[&str] = &["None", "Collect", "Defeat enemies", "Reach a place", "Talk to someone"];
+
+pub const PASS_GIVES: &[&str] = &["Speed shoes", "Jump boots", "Shield", "Double coins", "VIP door", "Sword", "Hammer", "Blaster"];
+pub const ROBUX_GIVES: &[&str] = &["Coins", "Skip a stage", "Full health", "Nothing, it's a tip"];
+pub const ROUND_WINS: &[&str] = &["Last one standing", "Stay alive", "Most points", "First to the goal"];
 
 const AXES: &[&str] = &["X", "Y", "Z"];
 
@@ -1259,6 +1312,67 @@ end)
         body: include_str!("luau/pet.luau"),
         screen: None,
     },
+    Behavior {
+        id: "game_pass",
+        name: "Game Pass",
+        summary: "Players pay Robux once and keep what it gives forever.",
+        icon: "ticket",
+        category: Category::Robux,
+        params: &[
+            choice("Gives", "What it gives", "A VIP door only opens for players who have the pass.", PASS_GIVES, "Speed shoes"),
+            text("PassId", "Pass number", "From your pass on Roblox. Paste its number or its address. While it's empty, players get it for free in Play and can't buy it on Roblox.", ""),
+            text("PassName", "Name on the sign", "Empty: what it gives. The price comes from Roblox by itself.", ""),
+            num("Strength", "How strong", "Speed: added to 16. Jump: added to 50. Shield: added to 100 health. Weapons: health taken per hit.", 16.0, 1.0, 500.0, 1.0, ""),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, WEAPON, ITEMS, NOTE, ROBUX],
+        body: include_str!("luau/game_pass.luau"),
+        screen: Some(include_str!("luau/vip_doors.luau")),
+    },
+    Behavior {
+        id: "robux_item",
+        name: "Robux Item",
+        summary: "Something players can buy with Robux again and again, like coins.",
+        icon: "shopping-bag",
+        category: Category::Robux,
+        params: &[
+            choice("Gives", "What it gives", "Skip a stage moves the player to the next checkpoint.", ROBUX_GIVES, "Coins"),
+            text("ProductId", "Product number", "From your developer product on Roblox. Paste its number or its address. While it's empty, players get it for free in Play and can't buy it on Roblox.", ""),
+            num("Amount", "How many coins", "", 500.0, 1.0, 1_000_000.0, 10.0, ""),
+            text("Stat", "Coins go to", "Leaderboard stat.", "Coins"),
+            text("ItemName", "Name on the sign", "Empty: what it gives. The price comes from Roblox by itself.", ""),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND, NOTE, ROBUX],
+        body: include_str!("luau/robux_item.luau"),
+        screen: None,
+    },
+    Behavior {
+        id: "rounds",
+        name: "Rounds",
+        summary: "Runs the game in rounds: players wait here, play, someone wins, and it starts again.",
+        icon: "refresh",
+        category: Category::Progress,
+        params: &[
+            choice("Win", "How to win", "Most points counts what a player earned in the round.", ROUND_WINS, "Last one standing"),
+            num("Length", "Length of a round", "", 90.0, 10.0, 1800.0, 5.0, "s"),
+            num("Break", "Break in the lobby", "", 10.0, 3.0, 120.0, 1.0, "s"),
+            num("Needed", "Players needed", "It waits until this many are here. 1 lets you try it alone.", 1.0, 1.0, 30.0, 1.0, ""),
+            text("Start", "Players start at", "The name of a part. With several parts of this name, players are spread over them.", "Round start"),
+            text("Goal", "The goal", "For First to the goal: the name of the part to reach.", "Round goal"),
+            text("Points", "Points to count", "For Most points: a leaderboard stat.", "Coins"),
+            num("Reward", "Reward for winning", "0 = only a win.", 25.0, 0.0, 1_000_000.0, 5.0, ""),
+            text("Stat", "Reward goes to", "Leaderboard stat.", "Coins"),
+            text("WinsStat", "Wins are counted in", "Leaderboard stat.", "Wins"),
+            SOUND_ON,
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[SOUND],
+        body: include_str!("luau/rounds.luau"),
+        screen: Some(include_str!("luau/rounds_screen.luau")),
+    },
 ];
 
 #[cfg(test)]
@@ -1274,13 +1388,38 @@ mod tests {
         assert_eq!(said, "ok");
     }
 
+    /// Whoever paid gets it, and gets it once.
+    #[test]
+    fn a_robux_purchase_is_given_exactly_once() {
+        let lua = mlua::Lua::new();
+        let b = by_id("robux_item").unwrap();
+        let said: String = lua.load(include_str!("luau/robux_item_test.luau")).set_name("robux_item_test").call(b.source()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(said, "ok");
+        // The app reads the same numbers as the script.
+        let num = |id: &str, k: &'static str, s: &str| {
+            let b = by_id(id).unwrap();
+            let mut v = b.defaults();
+            v.insert(k, Value::Text(s.into()));
+            sale_number(b, &v)
+        };
+        assert_eq!(num("game_pass", "PassId", " 1234 "), Some(1234));
+        assert_eq!(num("game_pass", "PassId", "https://www.roblox.com/game-pass/5678/My-Pass"), Some(5678));
+        assert_eq!(num("game_pass", "PassId", "https://create.roblox.com/dashboard/creations/experiences/12/passes/99/sales"), Some(99));
+        assert_eq!(num("robux_item", "ProductId", "https://create.roblox.com/dashboard/creations/experiences/12/developer-products/77/configure"), Some(77));
+        for s in ["", "0", "soon", "https://create.roblox.com/passes/"] {
+            assert_eq!(num("game_pass", "PassId", s), None, "{s}");
+        }
+        let name = |id: &str| sells_as(by_id(id).unwrap(), &by_id(id).unwrap().defaults());
+        assert_eq!((name("game_pass").as_deref(), name("robux_item").as_deref(), name("door")), (Some("Speed shoes"), Some("500 Coins"), None));
+    }
+
     #[test]
     fn behaviors_have_unique_ids() {
-        assert_eq!(ALL.len(), 27);
+        assert_eq!(ALL.len(), 30);
         let mut ids: Vec<_> = ALL.iter().map(|b| b.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 27);
+        assert_eq!(ids.len(), 30);
         for b in ALL {
             assert!(by_id(b.id).is_some());
             assert!(b.script_name().starts_with("Rush_"));

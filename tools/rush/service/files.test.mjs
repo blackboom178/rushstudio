@@ -17,9 +17,19 @@ const { Miniflare, Log, LogLevel, convertV4MiniflareOptions } = await import(pat
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 
+// What YouTube would say. Nothing in here goes to the internet.
+const PIC = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)]);
+const asked = [];
+const youtube = async (r) => {
+	const u = new URL(r.url);
+	asked.push(u.hostname);
+	if (u.hostname === "www.youtube.com") return Response.json({ title: "I built a game <in one day>" });
+	return u.pathname.endsWith("/mqdefault.jpg") ? new Response(PIC) : new Response("no", { status: 404 });
+};
+
 let mf, base, db, cookie;
 before(async () => {
-	mf = new Miniflare(convertV4MiniflareOptions({ log: new Log(LogLevel.ERROR), modules: true, compatibilityDate: "2026-12-01", script: readFileSync(path.join(here, "worker.js"), "utf8"), d1Databases: ["DB"], kvNamespaces: ["FILES"], port: 0 }));
+	mf = new Miniflare(convertV4MiniflareOptions({ log: new Log(LogLevel.ERROR), modules: true, compatibilityDate: "2026-12-01", script: readFileSync(path.join(here, "worker.js"), "utf8"), d1Databases: ["DB"], kvNamespaces: ["FILES"], outboundService: youtube, port: 0 }));
 	base = (await mf.ready).origin;
 	db = await mf.getD1Database("DB");
 	for (const line of readFileSync(path.join(here, "schema.sql"), "utf8").replace(/--.*$/gm, "").split(";")) if (line.trim()) await db.prepare(line).run();
@@ -165,4 +175,41 @@ test("the page reads a real app file, and refuses others", { skip: !process.env.
 	await press({ do: "drop" });
 	assert.match((await page(randomBytes(5000))).said, /isn't an app file/);
 	if (process.env.OTHER_APK) assert.match((await page(readFileSync(process.env.OTHER_APK))).said, /own key/);
+});
+
+test("news: a YouTube link is enough, and only the owner can post", async () => {
+	const news = async () => (await (await go("/news")).json()).news;
+	const all = () => db.prepare("SELECT count(*) AS n FROM news").first("n");
+	assert.deepEqual(await news(), []);
+	const body = q({ do: "post", link: "https://youtu.be/dQw4w9WgXcQ?si=1", title: "", text: "" });
+	await go("/numbers", { method: "POST", body, headers: { origin: base } });
+	await mine("/numbers", body, { origin: "https://evil.test" });
+	assert.equal(await all(), 0);
+	assert.equal((await mine("/numbers", body)).headers.get("location"), "/numbers?news=out#news");
+	const [n] = await news();
+	assert.equal(n.title, "I built a game <in one day>");
+	assert.equal(n.link, "https://youtu.be/dQw4w9WgXcQ?si=1");
+	assert.equal(n.picture, `${base}/news/pic/${n.id}`);
+	const pic = await go(`/news/pic/${n.id}`);
+	assert.equal(pic.headers.get("content-type"), "image/jpeg");
+	assert.deepEqual(Buffer.from(await pic.arrayBuffer()), PIC);
+	const html = await (await go("/numbers?news=out", { headers: { cookie } })).text();
+	assert.ok(html.includes("I built a game &#60;in one day&#62;") && html.includes("It&#39;s out.") | html.includes("It's out."));
+
+	// What can't be posted, and what needs no YouTube.
+	const before = asked.length;
+	for (const [o, why] of [[{ link: "http://a.b", title: "x" }, "link"], [{ link: "javascript:alert(1)", title: "x" }, "link"], [{ link: "https://a.b", title: " " }, "title"], [{}, "title"]]) assert.equal((await mine("/numbers", q({ do: "post", ...o }))).headers.get("location"), `/numbers?news=${why}#news`);
+	await mine("/numbers", q({ do: "post", title: "New update\nis out", text: "Rounds!", link: "https://notyoutube.com/watch?v=dQw4w9WgXcQ" }));
+	assert.equal(asked.length, before);
+	const two = await news();
+	assert.deepEqual([two.length, two[0].title, two[0].text, two[0].picture], [2, "New update is out", "Rounds!", undefined]);
+
+	// Taking it down takes the picture too. Only the newest are told and kept.
+	await press({ do: "unpost", id: n.id });
+	assert.equal((await go(`/news/pic/${n.id}`)).status, 404);
+	assert.deepEqual((await news()).map((x) => x.title), ["New update is out"]);
+	for (let i = 0; i < 35; i++) await press({ do: "post", title: "n" + i });
+	assert.deepEqual((await news()).map((x) => x.title), ["n34", "n33", "n32", "n31", "n30"]);
+	assert.equal(await all(), 30);
+	assert.equal((await go("/news/pic/1/../2")).status, 404);
 });

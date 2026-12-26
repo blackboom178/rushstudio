@@ -193,7 +193,7 @@ local function press(screen, item)
 		end
 	elseif action == "Say something" then
 		say(target)
-	elseif action == "Buy" or action == "Go to a place" then
+	elseif action == "Buy" or action == "Sell for Robux" or action == "Go to a place" then
 		remote:FireServer(screen.Name, item.Name)
 	end
 end

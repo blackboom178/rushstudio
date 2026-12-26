@@ -59,6 +59,10 @@ pub const PROBLEM_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/pro
 /// and what it never holds is in `src/rush/count.rs`. `None` = nobody is
 /// counted and Settings has no switch for it.
 pub const COUNT_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/count");
+/// Where the news on Home comes from (`src/rush/news.rs`): an https address
+/// that answers `{"news": [{"id", "title", "text", "link", "picture", "at"}]}`.
+/// `None` = no news anywhere.
+pub const NEWS_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/news");
 
 /// Where a debug report (Studio Settings > Diagnostics) can be sent: an https
 /// address that takes the text in a POST. `None` = the report can only be

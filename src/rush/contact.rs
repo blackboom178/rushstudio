@@ -41,7 +41,7 @@ pub fn build_number() -> u64 {
 pub(super) const TEST_SITE: Option<&str> = option_env!("RUSH_TEST_SITE");
 
 /// An address set in `branding`, or on a computer by a tester.
-fn address(set: Option<&str>, var: &str) -> Option<String> {
+pub(super) fn address(set: Option<&str>, var: &str) -> Option<String> {
     let test = if cfg!(target_os = "android") { TEST_SITE.and_then(|t| Some(format!("{t}{}", &set?[set?.rfind('/')?..]))) } else { std::env::var(var).ok() };
     test.or(set.map(str::to_owned)).filter(|u| host(u).is_some())
 }

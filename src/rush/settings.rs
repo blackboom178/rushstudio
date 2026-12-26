@@ -559,6 +559,7 @@ impl Editor {
                 clear_downloads();
             }
         });
+        self.rush_copies_settings(ui);
     }
 
     /// A size with a Clear that asks once more. True when confirmed.
@@ -626,6 +627,14 @@ impl Editor {
                 }
                 if kit::row(ui, None, "Tell me about new versions", "", Trail::Switch(auto), true).clicked() {
                     contact::set_auto(!auto);
+                }
+            });
+        }
+        if super::news::url().is_some() {
+            kit::group(ui, "News", "New videos and updates from Rushverse, on Home. Looking for them sends nothing about you.", |ui| {
+                let on = super::news::on();
+                if kit::row(ui, None, "Show news on Home", "", Trail::Switch(on), true).clicked() {
+                    super::news::set_on(!on);
                 }
             });
         }

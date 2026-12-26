@@ -9,6 +9,7 @@ One Cloudflare Pages project (`rushstudio-app`), one D1 database
 | `GET /get` | its download page: name, size, SHA-256 and a button |
 | `GET /RushStudio.apk` | the newest version as one file, for a browser |
 | `GET /part/<sha256>/<n>` | one part of it, for the app |
+| `GET /news`, `GET /news/pic/<id>` | the newest five pieces of news for Home, and their pictures |
 | `POST /problem` | keeps one report: its text and the time |
 | `POST /count` | adds one to today's counters: `{"new": bool, "once": "32 hex letters"}` |
 | `GET /numbers` | the private page with the user count |
@@ -23,6 +24,11 @@ in ten minutes, one report at most 2,600 letters.
 finished APK. The page reads its version, refuses another app or another signing
 key, and sends it up in parts. Nobody sees it until **Show it to everyone**.
 Phones then see it within a day.
+
+**Post news:** on the private page, under **News on Home**. A YouTube link is
+enough: its title and picture are fetched once and kept here, so phones never
+ask YouTube. Apps from build 26 on show it on Home within about three hours.
+**Take it down** removes it; phones follow at their next look.
 
 **Require a version:** **Older versions must update** on the same card. Builds
 from 25 on then show "Time to update" until they have it, and can carry on if the

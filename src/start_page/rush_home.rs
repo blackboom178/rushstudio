@@ -16,7 +16,7 @@ use crate::rush::kit::{self, Glass, Kind, Trail, W};
 use crate::rush::library::{self, Project};
 use crate::rush::motion::{self, Spring};
 use crate::rush::templates::{Difficulty, Genre};
-use crate::rush::{academy, onboarding, tokens as t, EditorMode, RushTemplate};
+use crate::rush::{academy, copies, news, onboarding, tokens as t, EditorMode, RushTemplate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HomeTab {
@@ -63,6 +63,7 @@ pub enum HomeSheet {
     Template(RushTemplate, String),
     Trash,
     Lesson(usize),
+    News,
 }
 
 pub struct HomeState {
@@ -244,6 +245,7 @@ impl Editor {
     pub(super) fn rush_start_ui(&mut self, ui: &mut Ui, screen: Rect, ins: [f32; 4], ime: f32, todo: &mut Vec<Do>) {
         let ctx = ui.ctx().clone();
         self.rush.library.ensure();
+        self.rush_copies_tick();
         crate::rush::contact::check(&ctx, false);
         if let Some(r) = crate::rush::update::required() {
             egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t::bg())).show(ui, |ui| {
@@ -417,6 +419,7 @@ impl Editor {
                         self.rush_actions(ui, vec2(w, 92.0), false, todo);
                     }
                     ui.add_space(22.0);
+                    self.rush_news(ui);
                     if self.rush.library.items.len() > 1 {
                         if section(ui, "Recent", Some("See all")) {
                             self.rush.home.tab = HomeTab::Projects;
@@ -508,6 +511,7 @@ impl Editor {
                 }
             });
         }
+        self.rush_copies_home(ui);
         if !self.autosave.pending_recoveries.is_empty() {
             let n = self.autosave.pending_recoveries.len();
             let words = if n == 1 { "1 project has unsaved work".to_string() } else { format!("{n} projects have unsaved work") };
@@ -517,6 +521,53 @@ impl Editor {
                 }
             });
         }
+    }
+
+    /// The newest thing Rushverse has to say, in one card. A tap opens it, the
+    /// cross puts it away until there is something newer.
+    fn rush_news(&mut self, ui: &mut Ui) {
+        news::check(ui.ctx());
+        let Some(n) = news::newest() else { return };
+        if section(ui, "News from Rushverse", (news::all().len() > 1).then_some("See all")) {
+            self.rush.home.show(HomeSheet::News);
+        }
+        ui.add_space(4.0);
+        let w = ui.available_width();
+        let h = 92.0;
+        let pic = news::picture(ui.ctx(), &n);
+        let mut away = None;
+        let resp = kit::pressable(ui, vec2(w, h), &n.title, |ui, r, k| {
+            let p = ui.painter();
+            p.rect_filled(r, t::radius(20), kit::pressed_fill(t::surface(), k));
+            p.rect_stroke(r, t::radius(20), Stroke::new(0.75, t::border()), StrokeKind::Inside);
+            let q = if pic.is_some() { Rect::from_min_size(r.min + vec2(8.0, 8.0), vec2(135.0, h - 16.0)) } else { Rect::from_min_size(r.min + vec2(14.0, 24.0), Vec2::splat(44.0)) };
+            news_picture(p, q, 14, pic, &n);
+            let x = Rect::from_min_size(pos2(r.right() - 44.0, r.top()), Vec2::splat(44.0));
+            away = Some(x);
+            ti::paint(p, Rect::from_center_size(x.center(), Vec2::splat(16.0)), "x", t::text_dim());
+            let (left, room) = (q.right() + 12.0, x.left() - q.right() - 12.0);
+            let g = kit::galley(p, &n.title, t::TYPE_BODY, W::Semibold, t::text(), room, 2);
+            let sub = if n.text.is_empty() || g.rows.len() > 1 { n.when() } else { n.text.clone() };
+            let s = kit::galley(p, &sub, t::TYPE_LABEL, W::Regular, t::text_dim(), r.right() - left - 14.0, if g.rows.len() > 1 { 1 } else { 2 });
+            let y = r.center().y - (g.size().y + s.size().y + 3.0) * 0.5;
+            let below = y + g.size().y + 3.0;
+            p.galley(pos2(left, y), g, t::text());
+            p.galley(pos2(left, below), s, t::text_dim());
+        });
+        if let Some(x) = away.map(|r| ui.interact(r, Id::new("rush_news_away"), Sense::click())) {
+            x.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Put this away"));
+            if x.clicked() {
+                haptic(HapticKind::Tick);
+                news::put_away(&n);
+            } else if resp.clicked() {
+                if n.link.is_empty() {
+                    self.rush.home.show(HomeSheet::News);
+                } else {
+                    crate::rush::settings::open_place(ui, &n.link);
+                }
+            }
+        }
+        ui.add_space(26.0);
     }
 
     /// The first thing on Home: carry on where you were, or begin.
@@ -826,6 +877,10 @@ impl Editor {
             if kit::button(ui, w, Some("file-import"), "Import a file", Kind::Quiet).clicked() {
                 todo.push(Do::OpenFile(None));
             }
+            if copies::can() {
+                ui.add_space(10.0);
+                kit::group(ui, "", "", |ui| self.rush_bring_row(ui, "Bring back my games", "The copies in this phone's Documents folder", true));
+            }
         } else {
             if all.len() > 5 {
                 search_field(ui, "rush_project_search", "Search projects", &mut self.rush.home.search);
@@ -1021,6 +1076,7 @@ impl Editor {
             HomeSheet::Template(x, _) => (x.name().to_string(), 0.92),
             HomeSheet::Trash => ("Recently deleted".into(), 0.7),
             HomeSheet::Lesson(i) => (academy::LESSONS[*i].title.to_string(), 0.86),
+            HomeSheet::News => ("News from Rushverse".into(), 0.86),
         };
         let mut open = self.rush.home.sheet_open;
         let mut next: Option<HomeSheet> = None;
@@ -1049,6 +1105,7 @@ impl Editor {
                     HomeSheet::Template(x, name) => self.rush_sheet_template(ui, *x, name, open, &mut next),
                     HomeSheet::Trash => self.rush_sheet_trash(ui),
                     HomeSheet::Lesson(i) => self.rush_sheet_lesson(ui, *i, open),
+                    HomeSheet::News => rush_sheet_news(ui),
                 }
                 ui.add_space(crate::android_bridge::safe_insets_for(ui.ctx())[3] + 24.0);
             });
@@ -1373,6 +1430,55 @@ fn search_field(ui: &mut Ui, id: &str, hint: &str, s: &mut String) {
 
 pub(crate) fn intro_seen() -> bool {
     onboarding::done()
+}
+
+/// The picture of a piece of news, or its icon when there is none.
+fn news_picture(p: &egui::Painter, r: Rect, radius: u8, pic: Option<Option<(egui::TextureId, Vec2)>>, n: &news::Item) {
+    match pic {
+        Some(Some(pic)) => picture(p, r, t::radius(radius), pic, 0.0),
+        Some(None) => _ = p.rect_filled(r, t::radius(radius), t::elevated()),
+        None => return kit::tile(p, r, if n.video() { "brand-youtube-filled" } else { "speakerphone" }, if n.video() { Color32::from_rgb(214, 40, 40) } else { t::accent() }),
+    }
+    if n.video() {
+        let d = if r.width() > 200.0 { 54.0 } else { 34.0 };
+        p.circle_filled(r.center(), d * 0.5, Color32::from_black_alpha(150));
+        ti::paint(p, Rect::from_center_size(r.center() + vec2(d * 0.03, 0.0), Vec2::splat(d * 0.5)), "player-play-filled", Color32::WHITE);
+    }
+}
+
+fn rush_sheet_news(ui: &mut Ui) {
+    let all = news::all();
+    if all.is_empty() {
+        kit::empty(ui, "speakerphone", "Nothing new right now", "New videos and updates from Rushverse show up here.");
+    }
+    for n in &all {
+        let w = ui.available_width();
+        let pic = news::picture(ui.ctx(), n);
+        let title = kit::galley(ui.painter(), &n.title, t::TYPE_HEADING, W::Semibold, t::text(), w - 32.0, 3);
+        let text = kit::galley(ui.painter(), &n.text, t::TYPE_BODY, W::Regular, t::text_dim(), w - 32.0, 8);
+        let foot = if n.link.is_empty() { n.when() } else { format!("{}, opens {}", n.when(), n.site()) };
+        let top = if pic.is_some() { (w * 9.0 / 16.0).min(300.0) } else { 0.0 };
+        let words = title.size().y + if n.text.is_empty() { 0.0 } else { text.size().y + 5.0 };
+        let resp = kit::pressable(ui, vec2(w, top + words + 58.0), &n.title, |ui, r, k| {
+            let p = ui.painter();
+            p.rect_filled(r, t::radius(22), kit::pressed_fill(t::elevated(), k));
+            if pic.is_some() {
+                news_picture(p, Rect::from_min_size(r.min, vec2(w, top)).shrink(6.0), 17, pic, n);
+            }
+            let mut at = pos2(r.left() + 16.0, r.top() + top + 14.0);
+            let h = title.size().y;
+            p.galley(at, title, t::text());
+            at.y += h + 5.0;
+            if !n.text.is_empty() {
+                p.galley(at, text, t::text_dim());
+            }
+            kit::text_in(p, pos2(at.x, r.bottom() - 20.0), Align2::LEFT_CENTER, &foot, t::TYPE_LABEL, W::Medium, if n.link.is_empty() { t::text_dim() } else { t::accent() }, w - 32.0);
+        });
+        if resp.clicked() && !n.link.is_empty() {
+            crate::rush::settings::open_place(ui, &n.link);
+        }
+        ui.add_space(14.0);
+    }
 }
 
 /// The last thing on Home, for whoever scrolls that far: where Rushverse is.

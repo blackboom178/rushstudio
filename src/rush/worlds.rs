@@ -1693,8 +1693,10 @@ pub struct Piece {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PieceGroup {
     Gameplay,
+    Rounds,
     Fight,
     People,
+    Robux,
     Scenery,
 }
 
@@ -1702,7 +1704,7 @@ const fn piece(id: &'static str, name: &'static str, group: PieceGroup, size: [f
     Piece { id, name, group, size }
 }
 
-pub static PIECES: [Piece; 39] = [
+pub static PIECES: [Piece; 49] = [
     piece("coin", "Coin", PieceGroup::Gameplay, [2.5, 3.0, 2.5]),
     piece("lava", "Lava", PieceGroup::Gameplay, [10.0, 1.0, 10.0]),
     piece("checkpoint", "Checkpoint", PieceGroup::Gameplay, [8.0, 8.0, 8.0]),
@@ -1718,6 +1720,16 @@ pub static PIECES: [Piece; 39] = [
     piece("shop", "Shop", PieceGroup::Gameplay, [17.0, 10.0, 8.0]),
     piece("music", "Music", PieceGroup::Gameplay, [6.0, 6.0, 4.0]),
     piece("save", "Save progress", PieceGroup::Gameplay, [6.0, 6.0, 6.0]),
+    piece("rounds", "Round lobby", PieceGroup::Rounds, [18.0, 8.0, 18.0]),
+    piece("round-arena", "Falling arena", PieceGroup::Rounds, [36.0, 9.0, 36.0]),
+    piece("round-start", "Round start", PieceGroup::Rounds, [8.0, 1.0, 8.0]),
+    piece("round-goal", "Round goal", PieceGroup::Rounds, [11.0, 10.0, 11.0]),
+    piece("pass-speed", "Speed pass", PieceGroup::Robux, [6.0, 5.4, 6.0]),
+    piece("pass-coins", "Double coins", PieceGroup::Robux, [6.0, 5.4, 6.0]),
+    piece("vip-door", "VIP door", PieceGroup::Robux, [12.0, 12.0, 3.0]),
+    piece("coin-pack", "Coin pack", PieceGroup::Robux, [6.0, 5.4, 6.0]),
+    piece("skip-stage", "Skip a stage", PieceGroup::Robux, [6.0, 5.4, 6.0]),
+    piece("tip-jar", "Tip jar", PieceGroup::Robux, [6.0, 5.4, 6.0]),
     piece("villager", "Villager", PieceGroup::People, [6.0, 7.0, 6.0]),
     piece("quest", "Quest giver", PieceGroup::People, [6.0, 8.0, 6.0]),
     piece("dog", "Dog", PieceGroup::People, [6.0, 5.0, 6.0]),
@@ -1985,6 +1997,24 @@ fn stand(at: [f32; 3], tint: Rgb, look: &str, k: f32) -> [InstanceBuilder; 2] {
     ]
 }
 
+/// A pedestal that sells something for Robux: `goods` stands on it, and the
+/// sign over it gets the price from Roblox once the game runs.
+fn robux_stand(at: [f32; 3], name: &str, tint: Rgb, job: InstanceBuilder, goods: Vec<InstanceBuilder>) -> InstanceBuilder {
+    let [x, y, z] = at;
+    let pad = pillar("Pad", [x, y + 1.25, z], 4.4, 0.3, tint, NEON);
+    let pad = goods.into_iter().fold(pad, |p, g| p.with_child(ghost(g)));
+    model(name)
+        .with_child(pillar("Foot", [x, y + 0.3, z], 6.0, 0.6, [54, 62, 82], SMOOTH))
+        .with_child(pillar("Stand", [x, y + 0.85, z], 5.0, 0.5, [72, 82, 106], SMOOTH))
+        .with_child(pad.with_child(label(&format!("{name}\nRobux"), 6.2)).with_child(job))
+}
+
+/// A coin standing on its edge, turned a little.
+fn big_coin(at: Vec3, d: f32, yaw: f32) -> [InstanceBuilder; 2] {
+    let m = rot(yaw, 0.0, 0.0) * rot(90.0, 0.0, 0.0);
+    [solid("Look", CYL, at, Vec3::new(0.36, d, d), m, SUN, SMOOTH), solid("Look", CYL, at, Vec3::new(0.44, d * 0.62, d * 0.62), m, [255, 224, 130], SMOOTH)]
+}
+
 /// Builds a piece standing on the ground at `at`.
 /// `tag` tells pairs apart (two teleporter pairs need four names).
 pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> {
@@ -2047,6 +2077,104 @@ pub fn build_piece(id: &str, at: [f32; 3], tag: u32) -> Option<InstanceBuilder> 
                 .with_child(bit("Line1", [0.0, -0.6, 0.14], [2.5, 0.25, 0.78], [150, 160, 176]))
                 .with_child(bit("Line2", [0.0, -1.2, 0.14], [2.5, 0.25, 0.78], [150, 160, 176]))
                 .with_child(with_behavior("save_progress", &[]))
+        }
+        "rounds" => {
+            let mut m = model("Round lobby")
+                .with_child(pillar("Rim", [x, y + 0.25, z], 20.0, 0.5, [54, 62, 82], SMOOTH))
+                .with_child(pillar("Lobby", [x, y + 0.45, z], 18.6, 0.9, COBALT, SMOOTH).with_child(with_behavior("rounds", &[])))
+                .with_child(ghost(pillar("Ring", [x, y + 0.5, z], 12.0, 0.9, SKY, NEON)))
+                .with_child(ghost(pillar("Middle", [x, y + 0.52, z], 10.8, 0.9, COBALT, SMOOTH)))
+                .with_child(sign(block("Banner", [x, y + 8.6, z - 8.6], [13.0, 2.4, 0.6], INK, SMOOTH), "LOBBY"));
+            for sx in [-1.0f32, 1.0] {
+                m = m.with_child(block("Post", [x + sx * 6.0, y + 4.6, z - 8.6], [0.8, 9.2, 0.8], WHITE, SMOOTH));
+            }
+            m
+        }
+        "round-arena" => {
+            let mut m = model("Falling arena").with_child(block("Lava", [x, y + 0.4, z], [42.0, 0.8, 42.0], [255, 92, 40], NEON).with_child(with_behavior("damage_block", &[("InstantKill", Value::Bool(true))])));
+            for i in 0..5i32 {
+                for k in 0..5i32 {
+                    let start = (i - 2).abs() + (k - 2).abs() == 2 && i != 2 && k != 2;
+                    let c = if start { MINT } else if (i + k) % 2 == 0 { ORANGE } else { SUN };
+                    let at = [x + (i - 2) as f32 * 8.2, y + 9.0, z + (k - 2) as f32 * 8.2];
+                    let job = with_behavior("disappearing_platform", &[("VisibleTime", Value::Num(if start { 2.0 } else { 0.8 })), ("HiddenTime", Value::Num(6.0))]);
+                    m = m.with_child(block(if start { "Round start" } else { "Tile" }, at, [7.6, 1.0, 7.6], c, SMOOTH).with_child(job));
+                }
+            }
+            for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                m = m.with_child(block("Pillar", [x + sx * 20.4, y + 5.0, z + sz * 20.4], [1.2, 10.0, 1.2], INK, SMOOTH));
+            }
+            m
+        }
+        "round-start" => model("Round start")
+            .with_child(block("Rim", [x, y + 0.2, z], [8.0, 0.4, 8.0], [54, 62, 82], SMOOTH))
+            .with_child(block("Round start", [x, y + 0.35, z], [7.0, 0.7, 7.0], MINT, SMOOTH))
+            .with_child(ghost(turned("Mark", [x, y + 0.42, z], [2.6, 0.66, 2.6], 45.0, WHITE, NEON))),
+        "round-goal" => model("Round goal")
+            .with_child(block("Round goal", [x, y + 0.4, z], [10.0, 0.8, 10.0], PLUM, NEON))
+            .with_child(block("PostL", [x - 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
+            .with_child(block("PostR", [x + 5.4, y + 4.8, z], [0.9, 9.6, 0.9], WHITE, SMOOTH))
+            .with_child(sign(block("Banner", [x, y + 9.0, z], [11.7, 2.2, 0.6], PLUM, SMOOTH), "GOAL"))
+            .with_child(pillar_of_light([x, y + 0.8, z], 7.0, 22.0, PLUM)),
+        "pass-speed" => {
+            let (c, m) = (Vec3::new(x, y + 3.0, z), rot(-58.0, 0.0, 14.0));
+            let bit = |off: [f32; 3], size: [f32; 3], c2: Rgb, mat: u32| solid("Look", BLOCK, c + m * Vec3::from(off), Vec3::from(size), m, c2, mat);
+            let goods = vec![
+                bit([0.0, -0.8, 0.0], [1.5, 0.4, 3.6], WHITE, SMOOTH),
+                bit([0.0, -0.2, 0.7], [1.3, 0.9, 2.0], CORAL, SMOOTH),
+                bit([0.0, -0.35, -0.9], [1.3, 0.6, 1.4], CORAL, SMOOTH),
+                bit([0.0, 0.6, 1.1], [1.2, 0.9, 1.1], CORAL, SMOOTH),
+                bit([0.75, 0.3, 1.0], [0.2, 0.35, 1.7], SUN, NEON),
+                bit([0.75, 0.75, 1.2], [0.2, 0.35, 1.3], SUN, NEON),
+            ];
+            let job = with_behavior("game_pass", &[("Gives", Value::Text("Speed shoes".into())), ("PassName", Value::Text("Speed pass".into()))]);
+            robux_stand(at, "Speed pass", CORAL, job, goods)
+        }
+        "pass-coins" => {
+            let mut goods: Vec<_> = big_coin(Vec3::new(x - 0.75, y + 2.9, z), 2.5, 24.0).into();
+            goods.extend(big_coin(Vec3::new(x + 0.9, y + 3.5, z - 0.5), 2.5, 24.0));
+            let job = with_behavior("game_pass", &[("Gives", Value::Text("Double coins".into()))]);
+            robux_stand(at, "Double coins", SUN, job, goods)
+        }
+        "vip-door" => model("VIP door")
+            .with_child(block("Left", [x - 4.2, y + 5.2, z], [2.0, 10.4, 2.4], INK, SMOOTH))
+            .with_child(block("Right", [x + 4.2, y + 5.2, z], [2.0, 10.4, 2.4], INK, SMOOTH))
+            .with_child(sign(block("Top", [x, y + 11.2, z], [10.4, 2.0, 2.4], SUN, SMOOTH), "VIP"))
+            .with_child(
+                block("VIP door", [x, y + 5.1, z], [6.4, 10.2, 0.8], PLUM, SMOOTH)
+                    .with_child(ghost(block("StripeL", [x - 1.6, y + 5.1, z], [0.4, 10.0, 0.9], SUN, SMOOTH)))
+                    .with_child(ghost(block("StripeR", [x + 1.6, y + 5.1, z], [0.4, 10.0, 0.9], SUN, SMOOTH)))
+                    .with_child(label("VIP door\nRobux", 0.0).with_property("StudsOffsetWorldSpace", Vector3::new(0.0, 0.6, 1.4)))
+                    .with_child(with_behavior("game_pass", &[("Gives", Value::Text("VIP door".into()))])),
+            ),
+        "coin-pack" => {
+            let mut goods = Vec::new();
+            for (dx, dz, n) in [(-0.9f32, 0.3f32, 3), (0.9, 0.4, 5), (0.0, -0.9, 7)] {
+                for i in 0..n {
+                    let c = if i % 2 == 0 { SUN } else { [255, 224, 130] };
+                    goods.push(pillar("Look", [x + dx, y + 1.6 + i as f32 * 0.36, z + dz], 1.7, 0.34, c, SMOOTH));
+                }
+            }
+            robux_stand(at, "500 Coins", MINT, with_behavior("robux_item", &[]), goods)
+        }
+        "skip-stage" => {
+            let mut goods = Vec::new();
+            let m = rot(30.0, 0.0, 0.0);
+            for dx in [-1.0f32, 0.8] {
+                for k in [-1.0f32, 1.0] {
+                    goods.push(solid("Look", BLOCK, Vec3::new(x, y + 3.4 + k * 0.62, z) + m * Vec3::new(dx, 0.0, 0.0), Vec3::new(0.46, 2.1, 0.46), m * rot(0.0, 0.0, k * 42.0), WHITE, NEON));
+                }
+            }
+            robux_stand(at, "Skip a stage", COBALT, with_behavior("robux_item", &[("Gives", Value::Text("Skip a stage".into()))]), goods)
+        }
+        "tip-jar" => {
+            let mut goods = vec![
+                clear(pillar("Look", [x, y + 2.8, z], 2.6, 2.6, [200, 226, 255], SMOOTH), 0.55),
+                pillar("Look", [x, y + 4.2, z], 2.9, 0.3, WHITE, SMOOTH),
+                pillar("Look", [x, y + 2.1, z], 2.2, 1.1, SUN, SMOOTH),
+            ];
+            goods.extend(big_coin(Vec3::new(x + 0.2, y + 4.9, z), 1.5, 30.0));
+            robux_stand(at, "Leave a tip", CORAL, with_behavior("robux_item", &[("Gives", Value::Text("Nothing, it's a tip".into()))]), goods)
         }
         "villager" => person("Mira", at, "Villager", &[]),
         "quest" => person(
@@ -2198,7 +2326,7 @@ mod tests {
             let dom = WeakDom::new(InstanceBuilder::new("Folder").with_child(b));
             assert!(dom.descendants().any(|i| doc::is_a(i.class.as_str(), "BasePart")), "{}", p.id);
             let works = dom.descendants().any(|i| i.class == "Script");
-            assert_eq!(works, p.group != PieceGroup::Scenery, "{}", p.id);
+            assert_eq!(works, p.group != PieceGroup::Scenery && !matches!(p.id, "round-start" | "round-goal"), "{}", p.id);
         }
         assert!(build_piece("nothing", [0.0; 3], 1).is_none());
         for b in super::super::behaviors::all() {
@@ -2243,7 +2371,7 @@ mod tests {
             let mut dom = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
             floor(&mut dom, [2048.0, 2048.0], [134, 206, 120], SMOOTH);
             spawn(&mut dom, [0.0, 0.2, 60.0], 0.0, 4.0, None);
-            for (i, p) in PIECES.iter().filter(|p| p.group != PieceGroup::Scenery).enumerate() {
+            for (i, p) in PIECES.iter().filter(|p| !matches!(p.group, PieceGroup::Scenery | PieceGroup::Rounds | PieceGroup::Robux)).enumerate() {
                 put(&mut dom, folder(&format!("P_{}", p.id)).with_child(build_piece(p.id, [i as f32 * 40.0, 0.0, 0.0], 7).unwrap()));
             }
             put(&mut dom, block("Button", [0.0, 0.5, -60.0], [4.0, 1.0, 4.0], CORAL, NEON).with_child(with_behavior("button", &[("ResetTime", Value::Num(2.0))])));
@@ -2264,6 +2392,24 @@ mod tests {
             }
             mood(&mut f, DAY);
             camera(&mut f, [26.0, 24.0, 58.0], [-2.0, 0.0, 4.0]);
+            // A whole game in rounds, and one with everything that sells for Robux.
+            let rounds: &[(&str, [f32; 3])] = &[("rounds", [0.0, 0.0, 40.0]), ("round-arena", [0.0, 0.0, 0.0]), ("round-start", [60.0, 0.0, 20.0]), ("round-goal", [60.0, 0.0, -40.0]), ("coin", [60.0, 0.0, 0.0])];
+            let robux: &[(&str, [f32; 3])] = &[
+                ("pass-speed", [-20.0, 0.0, 10.0]), ("pass-coins", [-10.0, 0.0, 10.0]), ("coin-pack", [0.0, 0.0, 10.0]), ("skip-stage", [10.0, 0.0, 10.0]), ("tip-jar", [20.0, 0.0, 10.0]),
+                ("vip-door", [0.0, 0.0, -10.0]), ("save", [-30.0, 0.0, 10.0]), ("checkpoint", [40.0, 0.0, 0.0]), ("coin", [30.0, 0.0, 10.0]),
+            ];
+            for (name, list) in [("rounds", rounds), ("robux", robux)] {
+                let mut v = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
+                floor(&mut v, [2048.0, 2048.0], [134, 206, 120], SMOOTH);
+                spawn(&mut v, [0.0, 0.2, 60.0], 0.0, 6.0, None);
+                for (i, (id, at)) in list.iter().enumerate() {
+                    put(&mut v, folder(&format!("P_{id}")).with_child(build_piece(id, *at, i as u32).unwrap()));
+                }
+                mood(&mut v, DAY);
+                camera(&mut v, [20.0, 26.0, 62.0], [0.0, 2.0, 10.0]);
+                let v = rustudio_core::doc::Document::from_template_dom(v, name.into());
+                std::fs::write(dir.join(format!("{name}.rbxl")), v.encode_all(false).unwrap()).unwrap();
+            }
             // Everyone and every pet, with something to do for them.
             let mut v = crate::start_page::templates::builtin(crate::start_page::templates::DEFAULT_PLACE_ID).unwrap();
             floor(&mut v, [2048.0, 2048.0], [134, 206, 120], SMOOTH);

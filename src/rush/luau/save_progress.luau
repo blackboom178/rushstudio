@@ -20,6 +20,8 @@ if workspace:GetAttribute("RushSaving") then
 	return
 end
 workspace:SetAttribute("RushSaving", true)
+-- Pieces that sell for Robux may ask to save at once, see "RushSaveNow".
+workspace:SetAttribute("RushSavesAtOnce", true)
 
 local EVERY = math.max(30, setting("Every", 60))
 -- Another server that is still saving this player gets this long to finish.
@@ -28,7 +30,7 @@ local SERVER = HttpService:GenerateGUID(false)
 
 -- What is kept besides the scores: attributes of the player with these names.
 -- In your own scripts, player:SetAttribute("SaveSomething", value) is kept too.
-local KEPT = { "Save", "RushCheckpoint", "RushMultiplier", "RushBonusHealth", "RushBonusSpeed", "RushBonusJump", "RushItem", "RushQuest", "RushPet" }
+local KEPT = { "Save", "RushCheckpoint", "RushMultiplier", "RushBonusHealth", "RushBonusSpeed", "RushBonusJump", "RushItem", "RushQuest", "RushPet", "RushBought" }
 local CLASSES = { IntValue = "number", NumberValue = "number", StringValue = "string", BoolValue = "boolean" }
 
 local store
@@ -135,14 +137,7 @@ local function load(player)
 	return nil, why
 end
 
-local function save(player, leaving)
-	if state[player] ~= "ready" then
-		return
-	end
-	local stats, attributes = collect(player)
-	if leaving then
-		state[player] = "left"
-	end
+local function write(player, leaving, stats, attributes)
 	for try = 1, 3 do
 		local lost = false
 		local ok, problem = pcall(function()
@@ -163,11 +158,39 @@ local function save(player, leaving)
 			if lost then
 				state[player] = "failed"
 			end
-			return
+			return not lost
 		end
 		warn("Save progress: try " .. try .. " for " .. player.Name .. " failed: " .. tostring(problem))
 		task.wait(try)
 	end
+	return false
+end
+
+-- True once Roblox has it. One at a time for each player, or an older save could
+-- land on top of a newer one.
+local saving = {}
+local function save(player, leaving)
+	if state[player] ~= "ready" then
+		return false
+	end
+	-- Roblox empties a player who left, so what they had is read right now.
+	local stats, attributes = collect(player)
+	if leaving then
+		state[player] = "left"
+	end
+	while saving[player] do
+		task.wait(0.1)
+	end
+	if not leaving then
+		if state[player] ~= "ready" then
+			return false
+		end
+		stats, attributes = collect(player)
+	end
+	saving[player] = true
+	local ok = write(player, leaving, stats, attributes)
+	saving[player] = nil
+	return ok
 end
 
 -- Gives a record back without changing it.
@@ -299,6 +322,12 @@ local function joined(player)
 	if setting("ShowNote", true) and record.stats then
 		tell(player, "Welcome back! Your progress is here.")
 	end
+	player:GetAttributeChangedSignal("RushSaveNow"):Connect(function()
+		local want = player:GetAttribute("RushSaveNow")
+		if save(player, false) and player.Parent then
+			player:SetAttribute("RushSavedAt", math.max(want, player:GetAttribute("RushSavedAt") or 0))
+		end
+	end)
 	while state[player] == "ready" do
 		task.wait(EVERY)
 		if state[player] == "ready" and player.Parent then
@@ -326,7 +355,7 @@ game:BindToClose(function()
 		end)
 	end
 	local until_ = os.clock() + 25
-	while left > 0 and os.clock() < until_ do
+	while (left > 0 or next(saving)) and os.clock() < until_ do
 		task.wait(0.1)
 	end
 end)

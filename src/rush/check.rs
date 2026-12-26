@@ -138,6 +138,29 @@ fn many(n: usize, one: &str, more: &str) -> String {
     }
 }
 
+/// Something in the game that sells for Robux.
+pub(super) struct ForSale {
+    pub name: String,
+    /// It has its number from Roblox.
+    pub number: bool,
+    pub kind: &'static str,
+    /// What a player loses when they leave a game without "Save progress".
+    pub kept: bool,
+    pub part: Ref,
+}
+
+pub(super) fn for_sale(d: &Document) -> Vec<ForSale> {
+    let mut out: Vec<ForSale> = Vec::new();
+    for i in d.dom.descendants().filter(|i| i.class == "Script") {
+        let Some((b, a)) = attrs(i).and_then(|a| Some((behaviors::kind_of(a)?, a))) else { continue };
+        let v = b.read(a);
+        let Some(name) = behaviors::sells_as(b, &v) else { continue };
+        let kept = b.id == "robux_item" && matches!(v.get("Gives"), Some(Value::Text(s)) if s == "Coins" || s == "Skip a stage");
+        out.push(ForSale { name, number: behaviors::sale_number(b, &v).is_some(), kind: b.id, kept, part: i.parent() });
+    }
+    out
+}
+
 /// Looks the whole game over.
 pub fn check(d: &Document) -> Report {
     let mut out = Report::default();
@@ -281,6 +304,20 @@ pub fn check(d: &Document) -> Report {
         add(Level::Look, format!("{} code from somewhere else", if outside.len() == 1 { "1 script loads".to_string() } else { format!("{} scripts load", outside.len()) }), format!("\"{}\" runs code that isn't in your game, so someone else can change what it does. That's often how free models take over a game. Keep it only if you know who made it.", name(outside[0])), Some(outside[0]), None);
     }
 
+    // ── Robux ──
+    let sale = for_sale(d);
+    let bare: Vec<&ForSale> = sale.iter().filter(|s| !s.number).collect();
+    if let Some(s) = bare.first() {
+        let title = if bare.len() == 1 { format!("\"{}\" can't be bought yet", s.name) } else { format!("{} things for Robux can't be bought yet", bare.len()) };
+        let what = if s.kind == "game_pass" { "a pass" } else { "a developer product" };
+        add(Level::Look, title, format!("\"{}\" has no number from Roblox. Publish your game, make {what} for it on Roblox, then put its number in Behaviors.", s.name), Some(s.part), None);
+    }
+    if saves.is_empty() {
+        if let Some(s) = sale.iter().find(|s| s.kept) {
+            add(Level::Look, "What players pay for isn't saved".into(), format!("Someone who buys \"{}\" loses it when they leave. Add the Save progress piece, under Add, Game.", s.name), Some(s.part), None);
+        }
+    }
+
     // ── What behaviors point at ──
     for &(r, _) in &scripts {
         let Some(i) = d.dom.get_by_ref(r) else { continue };
@@ -295,6 +332,8 @@ pub fn check(d: &Document) -> Report {
         let (what, target, there) = match b.id {
             "teleporter" | "button" => ("part", get("Target"), names.contains(get("Target"))),
             "open_screen" => ("screen", get("Screen"), screen_names.contains(&get("Screen"))),
+            "rounds" if get("Win") == "First to the goal" && !names.contains(get("Goal")) => ("part", get("Goal"), false),
+            "rounds" => ("part", get("Start"), names.contains(get("Start"))),
             "talking_character" => match get("Quest") {
                 "Reach a place" => ("part", get("Target"), names.contains(get("Target"))),
                 "Talk to someone" => ("character", get("Target"), people.contains(get("Target"))),
@@ -318,6 +357,7 @@ pub fn check(d: &Document) -> Report {
             let (what, there) = match action.as_str() {
                 "Open a screen" => ("screen", screen_names.contains(&target.as_str())),
                 "Go to a place" => ("part", names.contains(target.as_str())),
+                "Sell for Robux" => ("Robux piece", sale.iter().any(|s| s.name == *target)),
                 _ => continue,
             };
             if !there {

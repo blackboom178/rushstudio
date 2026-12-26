@@ -780,6 +780,31 @@ pub fn free_space() -> u64 {
     call_string("getFreeSpace").and_then(|s| s.parse().ok()).unwrap_or(0)
 }
 
+/// Where copies of the games may go: "store", "ask", or a folder.
+pub fn copies_place() -> String {
+    call_string("copiesPlace").unwrap_or_default()
+}
+/// Android 9: asks whether the app may write there.
+pub fn copies_ask() {
+    call_void("copiesAsk");
+}
+/// Whether the folder with the copies exists.
+pub fn copies_seen() -> bool {
+    call_bool("copiesSeen")
+}
+/// Copies `file` there as `name`, in place of the copy `old`. Its address, or
+/// "!full" and "!failed".
+pub fn copies_put(name: &str, file: &std::path::Path, old: &str) -> String {
+    call_string_str("copiesPut", &format!("{name}\n{}\n{old}", file.to_string_lossy())).unwrap_or_else(|| "!failed".into())
+}
+pub fn copies_drop(id: &str) -> bool {
+    call_string_str("copiesDrop", id).as_deref() == Some("ok")
+}
+/// Which of these addresses still have a copy behind them.
+pub fn copies_alive(ids: &str) -> Option<String> {
+    call_string_str("copiesAlive", ids)
+}
+
 fn call_string_str(method: &str, arg: &str) -> Option<String> {
     let m = CString::new(method).ok()?;
     with_activity(|env, act, cls| unsafe {

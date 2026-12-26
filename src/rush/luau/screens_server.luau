@@ -70,6 +70,14 @@ remote.OnServerEvent:Connect(function(player, screenName, buttonName)
 		else
 			remote:FireClient(player, "say", why .. ".")
 		end
+	elseif action == "Sell for Robux" then
+		-- The piece itself knows its number and what it gives.
+		local sell = shared.RushSell and shared.RushSell[get(button, "Target", "")]
+		if sell then
+			sell(player)
+		else
+			remote:FireClient(player, "say", "This isn't for sale yet.")
+		end
 	elseif action == "Go to a place" then
 		local name = get(button, "Target", "")
 		local place = workspace:FindFirstChild(name, true)

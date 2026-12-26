@@ -308,7 +308,7 @@ fn piece_jpg(id: &str) -> Option<&'static [u8]> {
             match id { $($f => Some(include_bytes!(concat!("../../assets/rush/pieces/", $f, ".jpg")).as_slice()),)* _ => None }
         };
     }
-    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "shop" "music" "save" "villager" "quest" "dog" "cat" "dragon" "robot-pet" "slimes" "zombies" "robots" "ghosts" "boss" "waves" "sword" "hammer" "blaster" "health" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
+    pics!("shape-block" "shape-ball" "shape-cylinder" "shape-wedge" "shape-corner" "shape-spawn" "coin" "lava" "rounds" "round-arena" "round-start" "round-goal" "pass-speed" "pass-coins" "vip-door" "coin-pack" "skip-stage" "tip-jar" "checkpoint" "finish" "mover" "vanish" "spinner" "jump-pad" "speed-pad" "teleporter" "door" "upgrade" "shop" "music" "save" "villager" "quest" "dog" "cat" "dragon" "robot-pet" "slimes" "zombies" "robots" "ghosts" "boss" "waves" "sword" "hammer" "blaster" "health" "tree" "pine" "rock" "house" "palm" "lamp" "tent" "cloud")
 }
 
 fn piece_picture(ctx: &Context, id: &'static str) -> Option<egui::TextureId> {
@@ -1136,7 +1136,7 @@ impl Editor {
 
     fn rush_add_tabs(&mut self, ui: &mut Ui) {
         let pro = self.rush.mode == EditorMode::Pro;
-        let names: &[&str] = if pro { &["Shapes", "Game", "Fight", "People", "Scenery", "Objects"] } else { &["Gameplay", "Fight", "People", "Scenery", "Shapes"] };
+        let names: &[&str] = if pro { &["Shapes", "Game", "Fight", "People", "Robux", "Scenery", "Objects"] } else { &["Game", "Fight", "People", "Robux", "Scenery", "Shapes"] };
         let w = ui.available_width();
         let sel = self.rush.shell.add_tab.min(names.len() - 1);
         if let Some(i) = kit::segmented(ui, Id::new("rush_add_tab"), names, sel, w, 42.0) {
@@ -1149,11 +1149,12 @@ impl Editor {
         let pro = self.rush.mode == EditorMode::Pro;
         let tab = self.rush.shell.add_tab;
         let kind = match (pro, tab) {
-            (true, 0) | (false, 4) => 0,
+            (true, 0) | (false, 5) => 0,
             (true, 1) | (false, 0) => 1,
-            (true, 4) | (false, 3) => 2,
+            (true, 5) | (false, 4) => 2,
             (true, 2) | (false, 1) => 4,
             (true, 3) | (false, 2) => 5,
+            (true, 4) | (false, 3) => 6,
             _ => 3,
         };
         let w = ui.available_width();
@@ -1205,11 +1206,12 @@ impl Editor {
                     self.rush_added(&ctx, name);
                 }
             }
-            1 | 2 | 4 | 5 => {
+            1 | 2 | 4 | 5 | 6 => {
                 let group = match kind {
                     1 => PieceGroup::Gameplay,
                     2 => PieceGroup::Scenery,
                     4 => PieceGroup::Fight,
+                    6 => PieceGroup::Robux,
                     _ => PieceGroup::People,
                 };
                 let list: Vec<_> = worlds::PIECES.iter().filter(|p| p.group == group).collect();
@@ -1217,6 +1219,7 @@ impl Editor {
                 if kind != 2 {
                     let words = match kind {
                         1 => "These already work. Drop one in and press Play.",
+                        6 => "Players pay Robux, and Roblox pays you. In Play everything is free to try.",
                         4 => "Drop in enemies and a weapon, and you have a fighting game. Tap one, then Behaviors, to change it.",
                         _ => "Characters talk and give quests, and pets follow whoever adopts them. Tap one, then Behaviors, to change what it says.",
                     };
@@ -1227,6 +1230,24 @@ impl Editor {
                     haptic(HapticKind::Click);
                     *open = false;
                     self.rush_add_piece(&ctx, list[i]);
+                }
+                if kind == 1 {
+                    ui.add_space(14.0);
+                    kit::label(ui, "Rounds", t::TYPE_HEADING, W::Semibold, t::text());
+                    ui.add_space(4.0);
+                    kit::label(ui, "A lobby, a timer, a winner, and it starts again. Add the lobby and an arena, and it's a game.", t::TYPE_BODY, W::Regular, t::text_dim());
+                    ui.add_space(12.0);
+                    let list: Vec<_> = worlds::PIECES.iter().filter(|p| p.group == PieceGroup::Rounds).collect();
+                    let items: Vec<_> = list.iter().map(|p| (p.id, p.name)).collect();
+                    if let Some(i) = picture_grid(ui, &items) {
+                        haptic(HapticKind::Click);
+                        *open = false;
+                        self.rush_add_piece(&ctx, list[i]);
+                    }
+                }
+                if kind == 6 {
+                    ui.add_space(10.0);
+                    super::robux::help(ui);
                 }
             }
             _ => {

@@ -73,6 +73,8 @@ public class RushStudioActivity extends NativeActivity {
     private static final int REQ_FILE_DIALOG = 41001;
     private static final int REQ_FOLDER_DIALOG = 41002;
     private static final int REQ_SAVE_DIALOG = 41003;
+    private static final int REQ_COPIES_DIALOG = 41004;
+    private static final int REQ_COPIES_ALLOW = 41005;
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
@@ -1914,7 +1916,8 @@ public class RushStudioActivity extends NativeActivity {
     }
 
     public String runFileDialog(int mode, String title, String defaultName, String extensionsCsv) {
-        // Open single (0), multiple (1), folder (2), or save/export (3) via Storage Access Framework.
+        // Open single (0), multiple (1), folder (2), save/export (3), or the folder
+        // with the copies of games (4) via Storage Access Framework.
         CountDownLatch latch;
         synchronized (fileDialogLock) {
             if (fileDialogLatch != null) {
@@ -1934,6 +1937,13 @@ public class RushStudioActivity extends NativeActivity {
                     intent.setType("application/octet-stream");
                     intent.putExtra(Intent.EXTRA_TITLE, pendingSaveDefaultName);
                     startActivityForResult(intent, REQ_SAVE_DIALOG);
+                } else if (mode == 4) {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    // Opens right in it, where the phone's own Files app allows that.
+                    intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + COPIES));
+                    startActivityForResult(intent, REQ_COPIES_DIALOG);
                 } else if (mode == 2) {
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -2017,6 +2027,24 @@ public class RushStudioActivity extends NativeActivity {
             flusher.setDaemon(true);
             flusher.start();
             finishFileDialog(staged.getAbsolutePath());
+            return;
+        }
+        if (requestCode == REQ_COPIES_DIALOG) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                finishFileDialog(null);
+                return;
+            }
+            final Uri treeUri = data.getData();
+            new Thread(() -> {
+                String found = "";
+                try {
+                    found = fetchCopies(treeUri);
+                } catch (Throwable t) {
+                    Log.w(TAG, "copies-fetch failed", t);
+                } finally {
+                    finishFileDialog(found.isEmpty() ? "none" : found);
+                }
+            }, "copies-fetch").start();
             return;
         }
         if (requestCode == REQ_FOLDER_DIALOG) {
@@ -2720,6 +2748,203 @@ public class RushStudioActivity extends NativeActivity {
             all.abandonSession(id);
             throw e;
         }
+    }
+
+    // ── Copies of the games in the phone's Documents folder ─────────────────
+    // They are there so that uninstalling the app doesn't take the games along.
+    // From Android 10 on an app may put files there without asking, and only
+    // sees its own. Android 9 has to ask first; the app then writes them itself.
+
+    /** The folder, as Android names it. */
+    private static final String COPIES = "Documents/RushStudio";
+
+    /** "store" (Android looks after the files), "ask", or a path to write to. */
+    public String copiesPlace() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return "store";
+        }
+        boolean may = checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        @SuppressWarnings("deprecation")
+        File root = android.os.Environment.getExternalStorageDirectory();
+        return may ? new File(root, COPIES).getAbsolutePath() : "ask";
+    }
+
+    /** Android 9: asks whether the app may write there. */
+    public void copiesAsk() {
+        runOnUiThread(() -> requestPermissions(
+            new String[] { android.Manifest.permission.WRITE_EXTERNAL_STORAGE }, REQ_COPIES_ALLOW));
+    }
+
+    /** Is there such a folder already, perhaps from before this install? */
+    public boolean copiesSeen() {
+        try {
+            @SuppressWarnings("deprecation")
+            File root = android.os.Environment.getExternalStorageDirectory();
+            return new File(root, COPIES).isDirectory();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Android 10 and newer: writes a copy and returns its address. What it gets
+     * is three lines: the name, the file, and the copy it takes the place of.
+     * That one is only deleted when the new one is complete.
+     */
+    @android.annotation.TargetApi(29)
+    public String copiesPut(String what) {
+        String[] a = what.split("\n", -1);
+        if (a.length != 3 || Build.VERSION.SDK_INT < 29) {
+            return "!failed";
+        }
+        String name = safeName(a[0]);
+        File src = new File(a[1]);
+        android.content.ContentResolver r = getContentResolver();
+        Uri made = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, COPIES + "/");
+            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+            made = r.insert(android.provider.MediaStore.Files.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (made == null) {
+                return "!failed";
+            }
+            long n = 0;
+            try (android.os.ParcelFileDescriptor fd = r.openFileDescriptor(made, "w");
+                 InputStream in = new FileInputStream(src);
+                 FileOutputStream out = new FileOutputStream(fd.getFileDescriptor())) {
+                byte[] buf = new byte[65536];
+                for (int k; (k = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, k);
+                    n += k;
+                }
+                out.getFD().sync();
+            }
+            if (n == 0 || n != src.length()) {
+                throw new IOException("the game changed while it was copied");
+            }
+            if (!a[2].isEmpty()) {
+                copiesDrop(a[2]);
+            }
+            v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            try {
+                r.update(made, v, null, null);
+            } catch (RuntimeException e) {
+                // Something else has that name: it keeps the one Android gave it.
+                v.remove(android.provider.MediaStore.MediaColumns.DISPLAY_NAME);
+                r.update(made, v, null, null);
+            }
+            return made.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "copiesPut", e);
+            if (made != null) {
+                try {
+                    r.delete(made, null, null);
+                } catch (Exception again) {
+                    Log.w(TAG, "a half copy stays until Android clears it", again);
+                }
+            }
+            return getFilesDir().getUsableSpace() < src.length() + (16L << 20) ? "!full" : "!failed";
+        }
+    }
+
+    /** Deletes a copy by its address. */
+    public String copiesDrop(String id) {
+        try {
+            Uri u = Uri.parse(id);
+            if (DocumentsContract.isDocumentUri(this, u)) {
+                return DocumentsContract.deleteDocument(getContentResolver(), u) ? "ok" : "no";
+            }
+            if (!"media".equals(u.getAuthority())) {
+                return "no";
+            }
+            return getContentResolver().delete(u, null, null) > 0 ? "ok" : "no";
+        } catch (Exception e) {
+            return "no";
+        }
+    }
+
+    /** Which of these copies (one address a line) are still there. */
+    public String copiesAlive(String ids) {
+        StringBuilder there = new StringBuilder();
+        for (String id : ids.split("\n")) {
+            try (Cursor c = getContentResolver().query(Uri.parse(id), new String[] { "_id" }, null, null, null)) {
+                if (c == null || c.getCount() > 0) {
+                    there.append(id).append('\n');
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "copiesAlive", e);
+            }
+        }
+        return there.toString();
+    }
+
+    /**
+     * Reads every place in the folder they picked (or in RushStudio's folder
+     * inside it) into the app. A line for each: file, address, when it was
+     * changed, name.
+     */
+    private String fetchCopies(Uri tree) {
+        String root = DocumentsContract.getTreeDocumentId(tree);
+        File dir = new File(getCacheDir(), "copies");
+        deleteRecursive(dir);
+        dir.mkdirs();
+        StringBuilder all = new StringBuilder();
+        String inside = fetchCopiesIn(tree, root, dir, all);
+        if (all.length() == 0 && inside != null) {
+            fetchCopiesIn(tree, inside, dir, all);
+        }
+        return all.toString().trim();
+    }
+
+    /** Returns the RushStudio folder in this one, if there is one. */
+    private String fetchCopiesIn(Uri tree, String folder, File dir, StringBuilder all) {
+        String[] want = {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_SIZE,
+        };
+        String inside = null;
+        int n = 0;
+        try (Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder), want, null, null, null)) {
+            while (c != null && c.moveToNext() && n < 2000) {
+                String name = c.getString(1);
+                if (name == null) {
+                    continue;
+                }
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) {
+                    if (name.equals("RushStudio")) {
+                        inside = c.getString(0);
+                    }
+                    continue;
+                }
+                String lower = name.toLowerCase(java.util.Locale.ROOT);
+                if (!(lower.endsWith(".rbxl") || lower.endsWith(".rbxlx")) || c.getLong(4) > MAX_IMPORT_BYTES) {
+                    continue;
+                }
+                Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+                File dst = new File(dir, "g" + n++ + (lower.endsWith("x") ? ".rbxlx" : ".rbxl"));
+                try (InputStream in = getContentResolver().openInputStream(doc); OutputStream out = new FileOutputStream(dst)) {
+                    byte[] buf = new byte[65536];
+                    for (int k; (k = in.read(buf)) > 0; ) {
+                        out.write(buf, 0, k);
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "a copy can't be read: " + name, e);
+                    dst.delete();
+                    continue;
+                }
+                all.append(dst.getAbsolutePath()).append('\t').append(doc).append('\t').append(c.getLong(3)).append('\t')
+                    .append(name.replaceAll("\\p{Cntrl}", "_")).append('\n');
+            }
+        }
+        return inside;
     }
 
     // ── Secrets ─────────────────────────────────────────────────────────────

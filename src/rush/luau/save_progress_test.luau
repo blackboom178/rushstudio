@@ -86,8 +86,16 @@ local function player(name, id)
 	function p:GetAttribute(k)
 		return self.attributes[k]
 	end
+	local changed = {}
 	function p:SetAttribute(k, v)
 		self.attributes[k] = v
+		if changed[k] then
+			changed[k].fire()
+		end
+	end
+	function p:GetAttributeChangedSignal(k)
+		changed[k] = changed[k] or event()
+		return changed[k]
 	end
 	function p:GetAttributes()
 		return self.attributes
@@ -329,4 +337,27 @@ coins.Value = 12
 f.leave(p)
 run(5)
 check(kept() == 12 and records.player7.attributes.SaveGood == 4 and records.player7.attributes.SaveBad == nil, "endless numbers are left out")
+
+-- 7. Something paid with Robux is saved at once, and only then counts as saved.
+records = {}
+p = player("Ana", 7)
+coins = score(p, 0)
+f = start()
+f.join(p)
+run(3)
+coins.Value = 512
+p.attributes.RushBought = " receipt1"
+p:SetAttribute("RushSaveNow", 1)
+run(3)
+check(kept() == 512 and p.attributes.RushSavedAt == 1 and records.player7.attributes.RushBought == " receipt1", "a purchase is saved at once")
+broken = true
+p:SetAttribute("RushSaveNow", 2)
+run(20)
+check(p.attributes.RushSavedAt == 1, "it doesn't claim a save that failed")
+broken = false
+coins.Value = 600
+p:SetAttribute("RushSaveNow", 3)
+p:SetAttribute("RushSaveNow", 4)
+run(5)
+check(kept() == 600 and p.attributes.RushSavedAt == 4, "and saves again when Roblox is back")
 return "ok"

@@ -10,6 +10,9 @@
 // It also holds the app file: in parts, in the KV store FILES. The owner puts a
 // new one there from the private page. Nobody gets a byte of it before the
 // button "Show it to everyone" is pressed there.
+//
+// And it holds the news that the app shows on Home. The owner writes it on the
+// private page too.
 
 const MOST_BYTES = 16 * 1024; // of one request
 const MOST_LETTERS = 2600; // of one report
@@ -290,6 +293,74 @@ async function show(env, notes) {
 	}
 }
 
+// ── News ────────────────────────────────────────────────────────────────────
+
+const NEWS_SHOWN = 5;
+const NEWS_KEPT = 30;
+const MOST_PICTURE = 600 * 1024;
+
+/** What the app reads for Home, newest first. */
+async function news(env, origin) {
+	const { results } = await env.DB.prepare("SELECT id, title, text, link, picture, at FROM news ORDER BY id DESC LIMIT ?1").bind(NEWS_SHOWN).all();
+	return answer(200, { news: results.map((n) => ({ id: n.id, title: n.title, text: n.text || undefined, link: n.link || undefined, picture: n.picture ? `${origin}/news/pic/${n.id}` : undefined, at: n.at })) });
+}
+
+async function newsPicture(env, id) {
+	const body = await env.FILES.get("news/" + id, { type: "stream", cacheTtl: 86400 });
+	if (!body) return answer(404, { error: "nothing here" });
+	return new Response(body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+}
+
+/** The eleven letters that name a YouTube video, or null. */
+function video(link) {
+	let u;
+	try {
+		u = new URL(link);
+	} catch {
+		return null;
+	}
+	const at = u.hostname.replace(/^(www|m)\./, "");
+	const id = at === "youtu.be" ? u.pathname.slice(1) : at === "youtube.com" ? (u.pathname === "/watch" ? u.searchParams.get("v") : /^\/(?:shorts|live)\/([^/]+)/.exec(u.pathname)?.[1]) : null;
+	return /^[\w-]{11}$/.test(id || "") ? id : null;
+}
+
+/** A video's own title and picture, from YouTube. Either may be missing. */
+async function about(id) {
+	const get = (u) => fetch(u, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r : null)).catch(() => null);
+	const [said, big] = await Promise.all([get(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`), get(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`)]);
+	const title = said ? (await said.json().catch(() => null))?.title : "";
+	for (const r of [big, big ? null : await get(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`)]) {
+		const b = r && new Uint8Array(await r.arrayBuffer());
+		if (b?.length > 1000 && b.length <= MOST_PICTURE && b[0] === 0xff && b[1] === 0xd8) return { title, picture: b };
+	}
+	return { title };
+}
+
+/** Puts one piece of news out. Answers a word for the page: why not, or "out". */
+async function publish(env, form) {
+	const words = (k, most) => [...(form.get(k) || "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim()].slice(0, most).join("");
+	const link = words("link", 400);
+	if (link && !web(link)) return "link";
+	const id = link && video(link);
+	const from = id ? await about(id) : {};
+	const title = words("title", 80) || [...String(from.title || "").trim()].slice(0, 80).join("");
+	if (!title) return "title";
+	const row = await env.DB.prepare("INSERT INTO news (title, text, link, picture, at) VALUES (?1, ?2, ?3, 0, unixepoch()) RETURNING id").bind(title, words("text", 240), link).first();
+	if (from.picture) {
+		// The picture is there before the app is told about it.
+		await env.FILES.put("news/" + row.id, from.picture);
+		await env.DB.prepare("UPDATE news SET picture = 1 WHERE id = ?1").bind(row.id).run();
+	}
+	const { results } = await env.DB.prepare("SELECT id FROM news ORDER BY id DESC LIMIT 5 OFFSET ?1").bind(NEWS_KEPT).all();
+	for (const old of results) await unpost(env, old.id);
+	return "out";
+}
+
+async function unpost(env, id) {
+	const r = await env.DB.prepare("DELETE FROM news WHERE id = ?1 RETURNING picture").bind(id).first();
+	if (r?.picture) await env.FILES.delete("news/" + id);
+}
+
 const safe = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ── Counting ────────────────────────────────────────────────────────────────
@@ -377,6 +448,10 @@ async function numbers(request, env, origin, post) {
 			if (act === "may") await env.DB.prepare("UPDATE release SET oldest = NULL WHERE build = ?1").bind(build).run();
 			return new Response(null, { status: 303, headers: { Location: "/numbers#app", "Cache-Control": "no-store" } });
 		}
+		if (act === "post" || act === "unpost") {
+			const said = act === "post" ? await publish(env, form) : (await unpost(env, Number(form.get("id"))), "gone");
+			return new Response(null, { status: 303, headers: { Location: `/numbers?news=${said}#news`, "Cache-Control": "no-store" } });
+		}
 		if (what === "do=leave") {
 			await env.DB.prepare("DELETE FROM doors WHERE mark = ?1").bind(mark).run();
 			return new Response(null, { status: 303, headers: { Location: "/numbers", "Set-Cookie": cookie("", 0), "Cache-Control": "no-store" } });
@@ -388,7 +463,7 @@ async function numbers(request, env, origin, post) {
 		}
 	}
 	const [out, draft] = [await newest(env), await env.DB.prepare("SELECT * FROM drafts WHERE whole = 1 ORDER BY at DESC LIMIT 1").first()];
-	const [days, all, reports, now] = await env.DB.batch([
+	const [days, all, reports, now, out5] = await env.DB.batch([
 		env.DB.prepare(`WITH RECURSIVE d(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM d WHERE n < 29)
 			SELECT date('now', '+330 minutes', '-' || n || ' days') AS day,
 			coalesce((SELECT people FROM days WHERE day = date('now', '+330 minutes', '-' || n || ' days')), 0) AS people,
@@ -396,8 +471,9 @@ async function numbers(request, env, origin, post) {
 		env.DB.prepare("SELECT coalesce(sum(fresh), 0) AS total, min(day) AS since FROM days"),
 		env.DB.prepare("SELECT count(*) AS n FROM reports"),
 		env.DB.prepare("SELECT strftime('%H:%M', 'now', '+330 minutes') AS at"),
+		env.DB.prepare("SELECT id, title, link, picture, date(at, 'unixepoch', '+330 minutes') AS day FROM news ORDER BY id DESC LIMIT ?1").bind(NEWS_SHOWN),
 	]);
-	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link, app(out, draft)));
+	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link, app(out, draft) + writing(out5.results, new URL(request.url).searchParams.get("news"))));
 }
 
 const LOGO = "data:image/webp;base64,UklGRpQEAABXRUJQVlA4WAoAAAAQAAAAUwAAUwAAQUxQSIsBAAARb6C4bSQ1t889ZmaIiADLPrZANw8ua0DRtkmRU2FmS3OAMCg+AilO7LpI1qvCoDYnYHAMbkkxdJ0mk+quP2Qj+u/IbRtJomef9KmrUnkDWeLNBB+ihjn+dL42VEyK9J1GWcxToMWVd2LYmvisW8FEmJ0SKnUwmWfHXJbZP+fZOZe2j41ZVmSnSHbPqgzLRayMWJPR2hassjoVX6X0Fr/oZUBK/N4RWv2yCDv+ZcGQlH66wagRrgZdXMB49v8D+2MfpYroA6XTVwkrzKGcUaNBiRf1MiwlKzjl+zhVNzg1HzidCZzRFM5iBmc7i7OTx7ks4DwjGZw4Ev/r+Zn38WeuN+RqR+4g5K5E7nRk90B2JGSXQ3ZOZDdGdnjkqQE8iZCnG/LERJ7CyJMdOC0gJxDkVIOclIDTF3KiQ06JwMnzG6ZZooy6cZBgUqtMQvc6wyRqzKruYZGMJvKKjllKtkzmnZ9lZM9E2E2olFzinRiHRjBbTI7pO43KngItpIg3E3yIGub40/nakK2CAABWUDgg4gIAANAQAJ0BKlQAVAA+wVakTiekJ6Ip0Xsw8BgJSI7kC1yGhW7cDncsgr6YZHFbl9XG3nvCYcIrjoVD1WaEMgo3XCcy1q3bCfehc2z0SRvKOOuat+AgHdu964t43Rf1K/BJHooXp/bTbFcnPu0q7K8UV479DHBGRnsEGoZ7sNx7q+ugYrDkkbFpqpLnTUEfbJYQAP78R1omJjtU/m1Qv0N16zYppnwCcNKlkjKL8KOdzPu1Pc0P4fMehtfGCvYRefhJjFTnuiBizMUtSPuomnXegwbfMCQrs1D9DUMmx6R7Yrt+/LLkEU2do978h+w0TiA43fYZnZrFbdxmD16GvC1mQCtlPORM88N14wZBB4gjALPu/aXMsg4Fn//xrLcKJNNA5MEVZH2SqbsPsGtMy4nNUaDotlBjs5mzd390KRTtFFkRBcRSpgFvKXzX2W1OlWfJuiiKvE1C7ukqtYpzijzn1q49+ySjAIiOsjbe6KSelCYAjOUady+B/SvSqfgVDkl1TM/CFIIq8FmnLSctRLpdMZlnZqHTB5gik0ml330MiKwW7b6/jTvHI2kg5BjGyxBoECfjd8MJU3+4b+i7rlNWIr6xD31frUzyq79g39LZzsbVHxaDrx24k6GPtb8syGxFkQrLBR2axeozfqjozX4Km9QYyV7oSMt2PibluhvJa+5Q/7Sn6E26HlxfKnt6gsrSSDggtPgrGMyLbMXpwaRM3bHxIur9XtVsM+dVzTeBs6YUdKXSAv2P+4u8/QhCgUeRQ7nl6aJ8WZKfowM+J6DV/T/kxQfPmwd0aCaZE4NBeF+Jw/v+TmHFhn/w8hlQndFLNzjHdQ3az58eXXB7joXjpSGdCaz+0smnK43c/mZgF1LIR1RN1uaz1ux+3cwOGgq4DsAbFHHOuGSKXnNCpdLUgelWLtr8E92MJIQ3JhKxAZ+9uYVf3oeT1s2AsNRrLzz//kOq8+kaJpSv1RmkKfaiP4gAAA==";
@@ -446,7 +522,9 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}.card p{margin-top:8p
 input:not([type]){width:100%;margin-top:6px;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit}
 .far{height:6px;border-radius:3px;background:var(--line);margin-top:12px;overflow:hidden}.far i{display:block;height:100%;width:0;background:var(--press)}
 .link{user-select:all;word-break:break-all;font:14px/1.5 ui-monospace,monospace;background:var(--bg);border-radius:12px;padding:12px;margin-top:12px}
-p+p{margin-top:8px}`;
+p+p{margin-top:8px}
+.news{display:flex;gap:14px;align-items:center}.news img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;flex:none}.news p{margin:0;overflow-wrap:anywhere}
+input::placeholder{color:var(--dim)}`;
 
 /** Every page of this site. `script` runs only with its own one-time number. */
 function page({ title, body, script = "" }, status = 200) {
@@ -461,7 +539,7 @@ function page({ title, body, script = "" }, status = 200) {
 				"X-Content-Type-Options": "nosniff",
 				"X-Robots-Tag": "noindex",
 				"Referrer-Policy": "same-origin",
-				"Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data: 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 			},
 		},
 	);
@@ -507,6 +585,14 @@ function app(out, draft) {
 		? `<div class="wait"><p><b>Version ${safe(draft.version)} (build ${Number(draft.build)})</b>, ${size(draft)}, is here. Nobody else can see it yet.</p><form method="post"><label class="dim" for="notes">What's new, in a few words</label><input id="notes" name="notes" maxlength="150" autocomplete="off"><button class="btn main" name="do" value="show">Show it to everyone</button><button class="btn" name="do" value="drop">Delete it</button></form></div>`
 		: `<label class="btn" id="pick">Upload a new app file<input type="file" id="file" accept=".apk,application/vnd.android.package-archive" hidden></label><p class="dim" id="said">Choose the .apk. Nobody sees it until you say so.</p><div class="far" id="far" hidden><i></i></div>`;
 	return `<div class="card" id="app"><h2>The app file</h2>${now}${rule}<hr>${next}</div>`;
+}
+
+/** The owner's card for the news on Home. */
+function writing(list, said) {
+	const why = { link: "That link doesn't look right. It has to start with https://", title: "Give it a title. Only a YouTube video brings its own.", out: "It's out.", gone: "It's gone." }[said];
+	const one = (n) => `<hr><div class="news">${n.picture ? `<img src="/news/pic/${Number(n.id)}" alt="" loading="lazy">` : ""}<div><p><b>${safe(n.title)}</b></p><small>${short(n.day)}${n.link ? `, ${safe(new URL(n.link).hostname.replace(/^www\./, ""))}` : ""}</small></div></div><details><summary>Take it down</summary><form method="post"><input type="hidden" name="id" value="${Number(n.id)}"><button class="btn" name="do" value="unpost">Yes, take it down</button></form></details>`;
+	return `<div class="card" id="news"><h2>News on Home</h2><p class="dim">Everyone whose app has news sees the newest one on Home within about three hours. Nobody gets a phone notification.</p>${why ? `<p><b>${why}</b></p>` : ""}
+<form method="post"><p><label class="dim" for="nl">Link, if there is one. For a YouTube video that's all you need.</label><input id="nl" name="link" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://"></p><p><label class="dim" for="nt">Title</label><input id="nt" name="title" maxlength="80" autocomplete="off"></p><p><label class="dim" for="nx">A few words more, if you like</label><input id="nx" name="text" maxlength="240" autocomplete="off"></p><button class="btn main" name="do" value="post">Post it for everyone</button></form>${list.map(one).join("")}</div>`;
 }
 
 /** Runs in the owner's browser: is it the real app, which build, and up it goes. */
@@ -588,6 +674,9 @@ const site = {
 			if (is("/problem", "POST")) return await problem(request, env);
 			if (is("/count", "POST")) return await count(request, env);
 			if (is("/get", "GET")) return await get(env);
+			if (is("/news", "GET")) return await news(env, origin);
+			const pic = /^\/news\/pic\/(\d{1,9})$/.exec(pathname);
+			if (pic && request.method === "GET") return await newsPicture(env, pic[1]);
 			const piece = /^\/part\/([0-9a-f]{64})\/(\d{1,3})$/.exec(pathname);
 			if (piece && request.method === "GET") return await part(request, env, piece[1], Number(piece[2]));
 			if (is("/" + FILE, "GET") || is("/" + FILE, "HEAD")) return await whole(request, env, ctx);

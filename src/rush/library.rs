@@ -161,6 +161,12 @@ fn move_test_saves(from: &Path, to: &Path) {
     let _ = std::fs::rename(from, to);
 }
 
+/// What belongs to a game goes where it goes.
+fn take_along(root: &Path, from: &Path, to: &Path) {
+    move_test_saves(from, to);
+    super::copies::moved(root, from, to);
+}
+
 pub fn rename(root: &Path, file: &Path, to: &str) -> Result<PathBuf, String> {
     let to = clean_name(to)?;
     let from = stem(file);
@@ -173,7 +179,7 @@ pub fn rename(root: &Path, file: &Path, to: &str) -> Result<PathBuf, String> {
     let ext = file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or(EXT.into());
     let target = root.join(format!("{to}.{ext}"));
     io(std::fs::rename(file, &target), "rename it")?;
-    move_test_saves(file, &target);
+    take_along(root, file, &target);
     let old = backups_dir(root, &from);
     if old.is_dir() {
         let new = backups_dir(root, &to);
@@ -208,7 +214,7 @@ pub fn trash(root: &Path, file: &Path, now: SystemTime) -> Result<PathBuf, Strin
         k += 1;
     }
     io(std::fs::rename(file, &target), "delete it")?;
-    move_test_saves(file, &target);
+    take_along(root, file, &target);
     Ok(target)
 }
 
@@ -233,7 +239,7 @@ pub fn untrash(root: &Path, d: &Deleted) -> Result<PathBuf, String> {
     let ext = d.file.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or(EXT.into());
     let target = root.join(format!("{}.{ext}", free_name(root, &d.name)));
     io(std::fs::rename(&d.file, &target), "bring it back")?;
-    move_test_saves(&d.file, &target);
+    take_along(root, &d.file, &target);
     Ok(target)
 }
 
@@ -372,6 +378,7 @@ impl LibraryState {
         self.items = list(&root);
         self.trash = deleted(&root);
         self.loaded = true;
+        super::copies::soon();
     }
 }
 

@@ -202,6 +202,9 @@ impl Editor {
                 for p in b.params {
                     param_editor(ui, p, &mut values);
                 }
+                if b.category == Category::Robux {
+                    super::robux::help(ui);
+                }
                 let label = match existing {
                     Some(_) => "Save changes".to_string(),
                     None => format!("Add to {part_name}"),
@@ -423,6 +426,7 @@ fn category_color(c: Category) -> egui::Color32 {
         Category::Progress => t::success(),
         Category::Interaction => egui::Color32::from_rgb(150, 110, 235),
         Category::Economy => egui::Color32::from_rgb(226, 150, 22),
+        Category::Robux => egui::Color32::from_rgb(24, 164, 96),
     }
 }
 

@@ -27,12 +27,13 @@ const SCRIPT: &str = "RushScreens";
 
 /// What the design is drawn on, in the same units as the offsets it saves.
 const DEVICES: [(&str, Vec2); 4] = [("Phone", vec2(800.0, 360.0)), ("Upright", vec2(390.0, 720.0)), ("Tablet", vec2(1024.0, 700.0)), ("Computer", vec2(1440.0, 760.0))];
-const ACTIONS: [(&str, &str); 7] = [
+const ACTIONS: [(&str, &str); 8] = [
     ("Nothing", ""),
     ("Open a screen", "Shows another screen"),
     ("Close this screen", "Hides the screen the button is on"),
     ("Start the game", "Closes the menu, and players can walk"),
     ("Buy", "Pays with a score and gets something"),
+    ("Sell for Robux", "Sells a game pass or Robux item"),
     ("Go to a place", "Moves the player to a part"),
     ("Say something", "Shows a short message"),
 ];
@@ -1149,6 +1150,7 @@ impl Editor {
                         let first = match *name {
                             "Open a screen" => screens(&self.game.doc).into_iter().find(|s| Some(s.0) != self.rush.screens.screen).map_or(String::new(), |s| s.1),
                             "Go to a place" => self.rush.screens.picked.clone().unwrap_or_default(),
+                            "Sell for Robux" => super::check::for_sale(&self.game.doc).into_iter().next().map_or(String::new(), |s| s.name),
                             "Say something" => "Hello!".into(),
                             _ => String::new(),
                         };
@@ -1193,6 +1195,22 @@ impl Editor {
                     let (words, ink) = if found { ("Found in your game.", t::success()) } else { ("Nothing in your game has this name yet.", t::warning()) };
                     kit::label(ui, words, t::TYPE_LABEL, W::Medium, ink);
                     ui.add_space(18.0);
+                }
+                "Sell for Robux" => {
+                    let list = super::check::for_sale(&self.game.doc);
+                    if list.is_empty() {
+                        kit::label(ui, "First add something to sell: in the editor, Add, then Robux. What it gives and its number on Roblox are set there.", t::TYPE_BODY, W::Regular, t::text_dim());
+                        ui.add_space(18.0);
+                    } else {
+                        kit::group(ui, "What does it sell?", "These are the Robux pieces in your game.", |ui| {
+                            for (i, s) in list.iter().enumerate() {
+                                if kit::row(ui, None, &s.name, if s.number { "" } else { "No number from Roblox yet" }, Trail::Check(s.name == target), i + 1 == list.len()).clicked() {
+                                    attrs.insert("Target".into(), Variant::String(s.name.clone()));
+                                    changed = true;
+                                }
+                            }
+                        });
+                    }
                 }
                 "Say something" => {
                     head(ui, "Message");
