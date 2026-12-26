@@ -126,6 +126,7 @@ local function count()
 end
 
 local function playOne()
+	way = setting("Win", "Last one standing")
 	local before, falls = {}, {}
 	local first = nil
 	starts = called(setting("Start", "Round start"))

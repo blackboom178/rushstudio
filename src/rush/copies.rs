@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use egui::Ui;
 use rustudio_core::rustudio_settings as rs;
@@ -257,8 +257,10 @@ struct Work {
     /// How many games came back, once they have.
     back: Option<Result<Back, ()>>,
     picking: bool,
+    /// Android's question is up since then, and when it was last looked at.
+    asked: Option<(Instant, Instant)>,
 }
-static WORK: Mutex<Work> = Mutex::new(Work { busy: false, again: false, looked: false, trouble: None, done: false, back: None, picking: false });
+static WORK: Mutex<Work> = Mutex::new(Work { busy: false, again: false, looked: false, trouble: None, done: false, back: None, picking: false, asked: None });
 fn work<R>(f: impl FnOnce(&mut Work) -> R) -> R {
     f(&mut WORK.lock().unwrap_or_else(|e| e.into_inner()))
 }
@@ -483,6 +485,17 @@ impl Editor {
                 self.rush.home.tab = crate::start_page::HomeTab::Projects;
             }
         }
+        // They answered Android's question: begin, or leave the row as it is.
+        if let Some((since, looked)) = work(|w| w.asked) {
+            if looked.elapsed().as_millis() > 700 {
+                let yes = matches!(shelf(), Some(Ok(_)));
+                work(|w| w.asked = (!yes && since.elapsed().as_secs() < 90).then(|| (since, Instant::now())));
+                if yes {
+                    work(|w| w.trouble = None);
+                    soon();
+                }
+            }
+        }
         // Said once, when the first copies are there.
         if self.rush.note.is_none() && work(|w| std::mem::take(&mut w.done)) && rs::saved_value(TOLD).is_none() && !self.rush.library.items.is_empty() {
             rs::set(TOLD, Some(Value::Bool(true)));
@@ -495,9 +508,10 @@ impl Editor {
         if x == Trouble::Ask {
             #[cfg(target_os = "android")]
             rustudio_core::android_ffi::copies_ask();
+            work(|w| w.asked = Some((Instant::now(), Instant::now())));
+            return;
         }
         work(|w| w.trouble = None);
-        // (Android's question is up meanwhile; coming back looks again.)
         soon();
     }
 

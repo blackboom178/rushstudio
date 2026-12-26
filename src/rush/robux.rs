@@ -4,7 +4,7 @@
 
 use egui::Ui;
 
-use super::kit::{self, Trail, W};
+use super::kit::{self, Trail};
 use super::tokens as t;
 
 /// Where a game's passes and products are made. Roblox's own page.
@@ -12,12 +12,12 @@ const CREATIONS: &str = "https://create.roblox.com/dashboard/creations";
 
 /// The steps between a piece and the first Robux.
 pub(super) fn help(ui: &mut Ui) {
-    kit::group(ui, "To sell it for real", "", |ui| {
+    kit::group(ui, "To sell it for real", "A pass is bought once and kept forever. A product, like coins, can be bought again and again.", |ui| {
         let steps = [
             ("Publish your game", "Roblox only sells in a published game"),
             ("Make the pass or product", "On your game's page: Monetization, then Passes or Developer Products"),
             ("Copy its number", "The three dots on its picture, then Copy Asset ID"),
-            ("Paste it here", "Tap the piece, then Behaviors. Publish again after that"),
+            ("Paste it in the piece", "Tap the piece, then Behaviors. Then publish again"),
         ];
         for (i, (name, sub)) in steps.iter().enumerate() {
             let icon = ["number-1", "number-2", "number-3", "number-4"][i];
@@ -27,6 +27,4 @@ pub(super) fn help(ui: &mut Ui) {
             super::settings::open_place(ui, CREATIONS);
         }
     });
-    kit::label(ui, "A pass is bought once and kept forever. A product, like coins, can be bought again and again.", t::TYPE_LABEL, W::Regular, t::text_dim());
-    ui.add_space(20.0);
 }
