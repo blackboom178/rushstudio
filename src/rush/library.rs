@@ -444,6 +444,9 @@ impl Editor {
         } else {
             return false;
         };
+        if result.is_ok() {
+            super::copies::soon();
+        }
         match result {
             Ok(_) if quiet => {}
             Ok(_) => {

@@ -102,7 +102,7 @@ indices per lesson).
 
 - Roblox: its own content, assets, sign-in and publishing, as upstream does.
 - `rushstudio-app.pages.dev` (`tools/rush/service`): is there a newer version,
-  its file when someone taps Update, a problem report when someone sends one, and the daily user count for those
-  who left it on. It says nothing about who or which phone.
+  its file when someone taps Update, a problem report when someone sends one, the news on Home (`src/rush/news.rs`),
+  and the daily user count for those who left it on. It says nothing about who or which phone.
 - `rushstudio-mcp.pages.dev` (`tools/rush/mcp`): only while MCP is switched on,
   so that AI apps on other devices can reach the app.

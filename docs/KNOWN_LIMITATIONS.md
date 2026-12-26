@@ -35,8 +35,6 @@ matter for a public release.
 
 ## Spec items not implemented yet
 
-- A Rushverse news screen. The only official links
-  are YouTube and Instagram, both under Support Rushverse.
 - Plain-language wording across the whole Properties panel. Easy mode's own
   controls (Paint, Behaviors, the selection bar) use plain words; Pro's
   Properties panel keeps Roblox's property names.
@@ -53,8 +51,13 @@ matter for a public release.
 
 ## Projects
 
-- Projects live in the app's own storage. **Uninstalling the app deletes
-  them.** Export a copy first. The Dec 14 build had another key and has to
+- Projects live in the app's own storage, which Android deletes with the app.
+  Copies in Documents/RushStudio stay and can be brought back. They hold what was
+  saved last, one copy of each game, on the same phone: a lost phone takes them
+  along. Another app that may read all files can see them, and people can delete
+  them. Android 9 asks for permission first; that path ran only in the automated
+  tests, not on an Android 9 device.
+- Whoever switches the copies off should export a copy before uninstalling. The Dec 14 build had another key and has to
   be uninstalled before this one can be installed; Dec 23 and later update in place.
 - Up to the last versions listed in Settings → Storage are kept per project.
   They are not a replacement for an exported copy.
@@ -98,6 +101,30 @@ matter for a public release.
 - The game check reads a game, it doesn't play it. "Nothing is broken" means
   that none of the mistakes it knows are there.
 - Talking characters are built from blocks and stand where you put them.
+
+## Robux pieces and rounds
+
+- **Nothing was bought on Roblox itself.** The pieces ran in Play, where they are
+  free, and the receipt code against a stand-in for Roblox's. Try one cheap
+  product in the published game before you count on it.
+- The game's owner has to make each pass and product on Roblox and paste its
+  number. The app can't do that.
+- Coins and skipped stages that were paid for only last when the game has Save
+  Progress. The game check says so.
+- Roblox lets one script answer for all products of a game. If your own script
+  sets `MarketplaceService.ProcessReceipt`, don't mix it with Robux Item pieces.
+- A VIP door opens on the device of whoever has the pass. That keeps honest
+  players out; a cheater can walk through any door on Roblox that is only shut on
+  the player's side.
+- Rounds move players and count winners. They don't put back what a round used
+  up: use pieces that come back by themselves, as the falling arena does. One
+  Rounds piece runs the whole game.
+- "Last one standing" with one player is won by staying alive until the time is up.
+
+## News
+
+- The app looks about every three hours while Home is open. Nobody gets a
+  notification. Versions before rush.10 don't show news.
 
 ## Engine (inherited from Rustudio)
 

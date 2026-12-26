@@ -1,22 +1,22 @@
 # Test report
 
-Date: 2026-12-25 · RushStudio 0.11.2-rush.9 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-26 · RushStudio 0.11.2-rush.10 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 and 14 emulators without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
-rush.9 adds updates inside the app and required versions. The automated tests,
-the templates and the Android update ran again on it. Sections that say rush.8
-or earlier are from those versions and were not repeated.
+rush.10 adds copies outside the app, Robux pieces, rounds and news. The automated
+tests, all game runs and the update on Android ran again on it. Sections that say
+rush.9 or earlier are from those versions and were not repeated.
 
 ## 1. Automated tests
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1074 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **101 passed**, 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1084 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| of these, `rush::` (the RushStudio layer) | ✅ **111 passed**, 0 failed |
 | `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **402** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
 | whole-app tests in `tests/`, last run on rush.7 (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
@@ -24,7 +24,7 @@ or earlier are from those versions and were not repeated.
 ## 2. Templates and behaviors, run in the engine
 
 Each game was played by a script that moves the character around and checks
-what the game does. All 15 runs were repeated on rush.9: no check failed.
+what the game does. All 15 runs were repeated on rush.10: no check failed.
 
 | Template | Checked |
 |---|---|
@@ -42,7 +42,7 @@ what the game does. All 15 runs were repeated on rush.9: no check failed.
 | Coin Simulator | coins, upgrade |
 | Baseplate | builds, opens, saves (nothing to play) |
 
-All 27 behaviors ran in Play inside these games and in the test places for the
+All 30 behaviors ran in Play inside these games and in the test places for the
 ready-made pieces (teleporter, speed and jump pads, spinner, mover, door,
 button, spawn point, vanishing platform).
 
@@ -61,6 +61,20 @@ enemies, a boss and the waves pad, dropped in as they come from the Add sheet:
 | Health pack heals; the shop takes 40 coins and gives the shield | ✅ |
 | 20 enemies from the waves pad at once | no fewer frames than with none |
 
+### Rounds and Robux pieces (new in rush.10)
+
+| Checked | Result |
+|---|---|
+| Rounds: lobby, countdown, sent to a start, timer, back to the lobby, next round | ✅ |
+| Who falls is out; nobody left means nobody wins; the reward is paid once | ✅ |
+| All four ways to win, with one player | ✅ |
+| Rounds with several players | not tried: Play has one |
+| All six Robux pieces, pressed in Play: speed, double coins, 500 coins, next stage, tip, VIP door on that player's screen only | ✅ |
+| The speed pass still works after respawning; the last stage and a second purchase say so | ✅ |
+| Receipts against a stand-in for Roblox: sent twice, sent while a save fails, progress that couldn't load, a player who left, someone else's product | ✅ each purchase given exactly once, or kept for later |
+| Without a number nothing is given away in a published game | ✅ |
+| **A real pass or product on Roblox** | ❌ not tried |
+
 ### Sound
 
 What the engine played was logged and recorded to a file in all 15 runs: every
@@ -76,6 +90,24 @@ sixth within ten minutes is refused; no report can be read from outside;
 the same build shows "You have the newest version", a newer one shows the card
 on Home; with no internet the app says so and keeps the words. The test
 reports and the test version were deleted.
+
+### Copies outside the app (new in rush.10)
+
+On Google's Android 14 and 11 emulators, with games named in Hindi and with an
+emoji:
+
+| Checked | Android 14 | Android 11 |
+|---|---|---|
+| Updating copies every game to Documents/RushStudio by itself | ✅ | ✅ |
+| After an uninstall the copies are there, byte for byte | ✅ | ✅ |
+| A fresh install offers to bring them back, opens the right folder, and all games return unchanged with their dates | ✅ | ✅ |
+| Renaming renames the copy; deleting keeps it until the game is gone for good | ✅ | not repeated |
+| A full phone says so, leaves no half file, and catches up when there is space | ✅ | not repeated |
+
+Android 9 asks for permission first. That path was not run on an Android 9 device
+or emulator.
+
+News showed on both emulators, picture included, from a local copy of the service.
 
 ### Updates inside the app (new in rush.9)
 

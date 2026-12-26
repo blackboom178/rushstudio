@@ -3,6 +3,35 @@
 RushStudio is a modified version of Rustudio 0.11.2. This file lists what was
 changed, and when, as the GPL asks.
 
+## RushStudio 0.11.2-rush.10 (2026-12-26), Rushverse
+
+### Added
+- **Copies outside the app.** Every game is copied to Documents/RushStudio on the
+  phone after each save, so it survives an uninstall. A renamed game renames its
+  copy, a game that is deleted for good takes its copy with it. After a fresh
+  install, Home offers to bring the games back. A switch is in Settings, Storage.
+- **Earning Robux without code.** A Robux tab in Add with six pieces: a speed
+  pass, double coins, a VIP door, a coin pack, skip a stage and a tip jar, on two
+  new behaviors, Game Pass and Robux Item. The sign shows the price that Roblox
+  gives. In Play everything is free to try. Each purchase is given exactly once,
+  also when Roblox sends it twice or a save fails in between. A screen's button
+  can sell them too, and the game check says what can't be bought yet.
+- **Rounds without code.** A lobby, a falling arena, a start and a goal, on a new
+  Rounds behavior: a break, a timer, a winner, and again. Four ways to win: last
+  one standing, stay alive, most points, first to the goal.
+- **News from Rushverse** on Home, with a switch in Settings. The owner posts it
+  on the private page of the service; a YouTube link is enough. Pictures come
+  from the service, so looking at Home tells YouTube nothing.
+
+### Changed
+- Save Progress saves one player at a time and can save at once when a purchase
+  asks for it. Games made earlier keep their own copy of the script and are
+  offered the new one in Behaviors.
+- Only scripts whose code really changed are now offered "Update to the newest
+  version".
+- Android asks for storage on Android 9 only (`WRITE_EXTERNAL_STORAGE`, up to
+  API 28), and only when copies are wanted there.
+
 ## RushStudio 0.11.2-rush.9 (2026-12-25), Rushverse
 
 ### Added

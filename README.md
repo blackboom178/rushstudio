@@ -39,6 +39,10 @@ bosses, weapons, a shop, music, characters that talk and give quests, pets that
 follow you, and progress that is saved. Each one is a readable Luau script you
 can open and learn from.
 
+**Rounds and Robux, also without code.** A lobby, a timer, a winner, and again.
+Game passes, coin packs and a VIP door that sell for Robux once you give them
+their number from Roblox.
+
 **Pro mode: everything.** Explorer, Properties, a Luau editor with autocomplete,
 terrain, animation, plugins, a profiler, and 24 ready-made scripts to put in.
 
@@ -47,6 +51,9 @@ that fit every phone.
 
 **A game check.** Before you publish it finds what is broken, says it in plain
 words, and fixes it with a tap where it can.
+
+**Your games are safe.** After every save the phone keeps a copy in Documents,
+and after a fresh install RushStudio brings them back.
 
 **Your AI helper, if you want one.** Switch on MCP and Claude, or another AI app,
 can look at the open game and change it. It is off until you turn it on, and
@@ -101,7 +108,7 @@ two small services whose code is here:
 
 - [`tools/rush/service`](tools/rush/service): is there a newer version, the
   app file itself for an update you tapped, the
-  problem reports you choose to send, and a count of how many people used the app
+  problem reports you choose to send, the news on Home, and a count of how many people used the app
   today. The count says nothing about you or your phone, the app asks first, and
   Settings has a switch for it.
 - [`tools/rush/mcp`](tools/rush/mcp): the way in for AI apps, only while you have
