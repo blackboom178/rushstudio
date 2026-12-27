@@ -220,6 +220,12 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
 
 ## 5. Android
 
+rush.10: see "Copies outside the app" above, on Android 14 and 11. After that the
+signed x86_64 release build was installed over rush.8 on Android 14: it started, a
+game made before the update was still there, and it was copied to Documents by
+itself. The arm64 file for phones: 43,557,383 bytes, versionCode 1102026, signed
+with the same key as rush.9. It has not been started on anything here.
+
 rush.9: see "Updates inside the app" above, on Android 14 and 11. The arm64 file for
 phones: 43,401,735 bytes, versionCode 1102025, signed with the same key as rush.8,
 and two more permissions (`REQUEST_INSTALL_PACKAGES`,
