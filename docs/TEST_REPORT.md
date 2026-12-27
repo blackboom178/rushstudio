@@ -7,8 +7,8 @@ Date: 2026-12-27 · RushStudio 0.11.2-rush.11 · Machine: Linux x86_64, 4 vCPU,
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
-rush.11 makes every window, screen and panel fit the phone. The app's own tests,
-all game runs and the update on Android ran again on it. Sections that say
+rush.11 makes every window, screen and panel fit the phone. The automated tests and
+all game runs ran again on it, the update on Android did not (see 5). Sections that say
 rush.10 or earlier are from those versions and were not repeated.
 
 ## 1. Automated tests
@@ -233,8 +233,12 @@ the same windows with real answers from Roblox, and on a real phone.
 
 ## 5. Android
 
-rush.11: ANDROID11
-
+rush.11: the arm64 file for phones is 43,651,591 bytes, versionCode 1102027, signed
+with the same key as rush.10, with the same permissions. **It was not started on
+Android.** Both emulators failed while starting up (Android's own system process
+crashed in a loop, before the app was involved), so the update over rush.10 is
+untested too. The code for windows and screens is the same on a computer, where
+all of the above ran.
 
 rush.10: see "Copies outside the app" above, on Android 14 and 11. After that the
 signed x86_64 release build was installed over rush.8 on Android 14: it started, a
