@@ -209,8 +209,8 @@ impl ThemeCustomizerDialog {
         let mut switch_script_preset: Option<String> = None;
 
         let screen = ctx.content_rect();
-        let max_w = (screen.width() - 24.0).max(320.0);
-        let max_h = (screen.height() - 32.0).max(300.0);
+        let max_w = (screen.width() - 24.0).max(crate::rush::kit::floor(320.0));
+        let max_h = (screen.height() - 32.0).max(crate::rush::kit::floor(300.0));
         let default_w = max_w.clamp(430.0_f32.min(max_w), 488.0_f32.min(max_w));
         let default_h = max_h.clamp(540.0_f32.min(max_h), 700.0_f32.min(max_h));
         let default_pos = Pos2::new(
@@ -225,7 +225,7 @@ impl ThemeCustomizerDialog {
             .resizable(true)
             .default_pos(default_pos)
             .default_size(Vec2::new(default_w, default_h))
-            .min_size(Vec2::new(370.0_f32.min(max_w), 400.0_f32.min(max_h)))
+            .min_size(Vec2::new(crate::rush::kit::floor(370.0).min(max_w), crate::rush::kit::floor(400.0).min(max_h)))
             .show(ctx, |ui| {
                 // --- Status banner ---
                 if let Some((is_err, msg)) = &self.status.clone() {
@@ -385,15 +385,15 @@ impl ThemeCustomizerDialog {
                 ui.separator();
 
                 // Reserve space at bottom for the fixed footer bar.
-                let footer_h = 34.0;
-                let scroll_h = (ui.available_height() - footer_h - 6.0).max(120.0);
+                let footer_h = if !crate::rush::kit::touch() { 34.0 } else if ui.available_width() < 420.0 { 106.0 } else { 58.0 };
+                let scroll_h = (ui.available_height() - footer_h - 6.0).max(if crate::rush::kit::touch() { 60.0 } else { 120.0 });
 
                 egui::ScrollArea::vertical()
                     .id_salt(("theme_customizer_scroll", self.active_tab as u8))
                     .max_height(scroll_h)
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        let content_w = (ui.available_width() - 12.0).max(260.0);
+                        let content_w = (ui.available_width() - 12.0).max(crate::rush::kit::floor(260.0));
                         ui.set_width(content_w);
                         ui.add_space(4.0);
 
@@ -1101,7 +1101,7 @@ fn draw_rgba_row(
 
 /// Compact multi-surface live preview inside the UI Theme tab header.
 fn draw_mini_preview(ui: &mut egui::Ui, t: &UiTheme) {
-    let w = ui.available_width().max(220.0);
+    let w = ui.available_width().max(crate::rush::kit::floor(220.0));
     let h = 64.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let p = ui.painter();
@@ -1206,7 +1206,7 @@ fn draw_script_preview(ui: &mut egui::Ui, st: &ScriptTheme) {
     let lines: Vec<&str> = LUAU_PREVIEW_SNIPPET.lines().collect();
     let pad_y = 6.0;
     let h = lines.len() as f32 * line_h + pad_y * 2.0;
-    let w = ui.available_width().max(240.0);
+    let w = ui.available_width().max(crate::rush::kit::floor(240.0));
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let p = ui.painter_at(rect);
 

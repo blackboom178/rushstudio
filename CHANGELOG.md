@@ -3,6 +3,40 @@
 RushStudio is a modified version of Rustudio 0.11.2. This file lists what was
 changed, and when, as the GPL asks.
 
+## RushStudio 0.11.2-rush.11 (2026-12-27), Rushverse
+
+### Fixed
+- **Windows and warnings fit the phone.** Many of them were laid out for a
+  computer, so on a phone they ran off both sides: the Team Create warning first
+  of all, with its buttons out of reach. A window that is too wide now breaks its
+  rows, one that is too tall scrolls, and it keeps clear of the camera, the
+  system's bars and the keyboard. This is done in one place, for every window
+  (`vendor/egui/src/containers/fit.rs`).
+- The Team Create warning, leaving with unsaved changes, a place that someone
+  else saved, saving over a copy and a save that failed each have a phone layout:
+  the words in full, and buttons under each other.
+- The bottom menu on Home no longer covers the lower part of a window.
+- Buttons at the end of a row are no longer drawn over the words before them:
+  when both don't fit, the buttons go on the next line. It showed in Recover
+  Unsaved Work, Auto Saves, Customize Theme and others.
+- Open from Roblox, Manage Collaborators, Manage Addons and Experience Settings
+  have a layout for a phone held upright. Lists no longer spill out of a window.
+- Settings of Studio: the list of pages scrolls when the phone is held sideways.
+- Titles, page headings and the labels of the bottom bar get a little smaller
+  before they lose words or touch each other.
+- What scrolls under the top bar of a page no longer shows through it.
+- Text fields and small buttons in windows are tall enough for a finger, badges
+  are as tall as their words, and the cards on Projects have one width.
+- Held sideways, windows give their content more of the little height there is.
+- In Pro, the tools no longer lie over the top of an open panel.
+- A very long word in a wrapping row no longer lands outside the window
+  (`vendor/epaint`, line breaking).
+
+### Added
+- A check that opens every window, screen, sheet and panel on six screen sizes
+  and looks for anything outside the screen, cut off or drawn over something else
+  (`src/rush/fit_tests.rs`). `RUSH_DIALOG=team-create` opens one on a computer.
+
 ## RushStudio 0.11.2-rush.10 (2026-12-26), Rushverse
 
 ### Added

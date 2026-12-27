@@ -461,6 +461,22 @@ pub(crate) fn with_test_reporter<T>(cancel: Arc<AtomicBool>, f: impl FnOnce() ->
     f()
 }
 
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl ExportJobs {
+    pub(crate) fn sample(&mut self, error: &str) {
+        self.job = Some(Job {
+            rx: mpsc::channel().1,
+            cancel: Arc::new(AtomicBool::new(false)),
+            progress: Progress { label: "Writing a-rather-long-file-name-for-the-model.glb".into(), fraction: Some(0.4), detail: "Textures 14 of 36, 12.4 MB written so far".into() },
+            format: Format::Gltf,
+            result: Some(Err(error.into())),
+            dismiss_elapsed: Duration::ZERO,
+            last_tick: None,
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

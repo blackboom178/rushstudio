@@ -85,6 +85,10 @@ impl Default for HomeState {
 }
 
 impl HomeState {
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+    pub(crate) fn on_roblox(&mut self) {
+        self.place = 1;
+    }
     pub fn show(&mut self, s: HomeSheet) {
         self.sheet = Some(s);
         self.sheet_open = true;
@@ -187,8 +191,10 @@ fn section(ui: &mut Ui, title: &str, link: Option<&str>) -> bool {
     ui.horizontal(|ui| {
         ui.set_height(h);
         let w = ui.available_width();
-        let (r, _) = ui.allocate_exact_size(vec2(w - if link.is_some() { 90.0 } else { 0.0 }, h), Sense::hover());
-        kit::text_in(ui.painter(), r.left_center(), Align2::LEFT_CENTER, title, t::TYPE_TITLE, W::Bold, t::text(), r.width());
+        let (r, _) = ui.allocate_exact_size(vec2(w - if link.is_some() { 74.0 } else { 0.0 }, h), Sense::hover());
+        // A long title gets a little smaller before it loses words.
+        let size = kit::fit_size(ui.painter(), title, t::TYPE_TITLE, W::Bold, r.width());
+        kit::text_in(ui.painter(), r.left_center(), Align2::LEFT_CENTER, title, size, W::Bold, t::text(), r.width());
         if let Some(l) = link {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| hit = kit::link(ui, l).clicked());
         }
@@ -308,7 +314,12 @@ impl Editor {
             Rect::from_center_size(pos2(screen.center().x, screen.bottom() - ins[3].max(12.0) - 33.0), vec2(w, 66.0))
         };
         egui::Area::new(Id::new("rush_tab_bar")).order(egui::Order::Middle).fixed_pos(bar.min).constrain(false).show(ctx, |ui| {
-            ctx.move_to_top(ui.layer_id());
+            // Over the page, but under any window.
+            if egui::containers::fit::windows_up(ctx) {
+                ctx.move_to_bottom(ui.layer_id());
+            } else {
+                ctx.move_to_top(ui.layer_id());
+            }
             ui.allocate_rect(bar, Sense::click());
             if !wide {
                 // Content softens into the page before it meets the bar.
@@ -480,7 +491,13 @@ impl Editor {
                 let c = Rect::from_center_size(a.center(), Vec2::splat(38.0));
                 self.game.account.paint_head(ui, c, *uid, uname);
             }
-            _ => {
+            // Signed in, but whose face it is isn't known yet.
+            Some(_) => {
+                let c = Rect::from_center_size(a.center(), Vec2::splat(38.0));
+                ui.painter().rect_filled(c, t::radius(255), kit::pressed_fill(t::elevated(), k));
+                rustudio_engine::ti::paint(ui.painter(), c.shrink(9.0), "user", t::text());
+            }
+            None => {
                 let c = a.shrink2(vec2(0.0, 4.0));
                 ui.painter().rect_filled(c, t::radius(255), kit::pressed_fill(t::elevated(), k));
                 kit::text(ui.painter(), c.center(), Align2::CENTER_CENTER, name, t::TYPE_BODY, W::Semibold, t::text());
@@ -642,6 +659,7 @@ impl Editor {
         let gap = 10.0;
         let cell = if stacked { vec2(size.x, (size.y - gap * 2.0) / 3.0) } else { vec2((size.x - gap * 2.0) / 3.0, size.y) };
         let mut hit = None;
+        let size = items.iter().map(|i| kit::fit_size(ui.painter(), i.1, t::TYPE_BODY + 0.5, W::Semibold, cell.x - 22.0)).fold(f32::INFINITY, f32::min);
         let mut draw = |ui: &mut Ui| {
             for (i, (icon, name, sub)) in items.into_iter().enumerate() {
                 let main = i == 0;
@@ -655,7 +673,7 @@ impl Editor {
                         kit::text_in(p, pos2(r.left() + 58.0, r.center().y + 11.0), Align2::LEFT_CENTER, sub, t::TYPE_LABEL, W::Regular, dim, r.width() - 68.0);
                     } else {
                         ti::paint(p, Rect::from_center_size(pos2(r.left() + 27.0, r.top() + 29.0), Vec2::splat(26.0)), icon, ink);
-                        kit::text_in(p, pos2(r.left() + 14.0, r.bottom() - 23.0), Align2::LEFT_CENTER, name, t::TYPE_BODY + 0.5, W::Semibold, ink, r.width() - 20.0);
+                        kit::text_in(p, pos2(r.left() + 14.0, r.bottom() - 23.0), Align2::LEFT_CENTER, name, size, W::Semibold, ink, r.width() - 20.0);
                     }
                 });
                 if resp.clicked() {

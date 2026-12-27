@@ -1102,7 +1102,7 @@ pub fn draw_global_find_window(
         let id = egui::Id::new("mobile_script_global_find");
         let area = egui::Modal::default_area(id)
             .anchor(Align2::CENTER_CENTER, safe.center() - screen.center());
-        let response = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
+        let response = egui::Modal::new(id).area(area).frame(crate::rush::kit::dialog_frame(frame)).show(ctx, |ui| {
             ui.set_width((safe.width() - 40.0).clamp(220.0, 560.0));
             ui.set_height((safe.height() - 40.0).clamp(105.0, 400.0));
             ui.horizontal(|ui| {

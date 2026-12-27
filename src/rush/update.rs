@@ -377,6 +377,14 @@ pub fn required() -> Option<Release> {
     contact::answered_now().filter(needed)
 }
 /// Does this answer say that the running build is too old, and can it be helped?
+/// A newer version that has to be installed.
+#[cfg(test)]
+pub(super) fn sample() -> Release {
+    let mine = contact::build_number();
+    let p = Package { bytes: 43_000_000, sha256: "ab".repeat(32), part: 4_194_304, at: "https://rush.example/p/".into() };
+    Release { version: "2026.12.31".into(), build: mine + 2, notes: "Every window fits your phone now, and the bottom menu no longer covers them.".into(), page: "https://rush.example/get".into(), oldest: mine + 1, file: Some(p) }
+}
+
 pub(super) fn needed(r: &Release) -> bool {
     let mine = contact::build_number();
     r.oldest > mine && r.build >= r.oldest && r.file.is_some()

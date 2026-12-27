@@ -575,21 +575,21 @@ impl Editor {
             (650.0, 360.0)
         };
         let width = (ctx.content_rect().width() - 64.0).clamp(250.0, max_width);
-        let body_height = (ctx.content_rect().height() - 220.0).clamp(100.0, max_body_height);
+        let body_height = (ctx.content_rect().height() - if crate::rush::kit::touch() { 268.0 } else { 220.0 }).clamp(if crate::rush::kit::touch() { 76.0 } else { 100.0 }, max_body_height);
         let mut visible_icons = Vec::new();
         let modal = egui::Modal::new(egui::Id::new("roblox_destination"))
             .backdrop_color(theme::bg().gamma_multiply_u8(100))
-            .frame(egui::Frame::new()
+            .frame(crate::rush::kit::dialog_frame(egui::Frame::new()
                 .inner_margin(egui::Margin::same(20))
                 .fill(theme::panel())
                 .stroke(egui::Stroke::new(1.0, theme::divider()))
-                .corner_radius(10))
+                .corner_radius(10)))
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(title).size(22.0).strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add_enabled(!blocked, Button::new("×").frame(false))
+                        if ui.add_enabled(!blocked, Button::new(RichText::new("×").size(if crate::rush::kit::touch() { 26.0 } else { 14.0 })).frame(false))
                             .on_hover_text("Close").clicked()
                         {
                             ui.close();
@@ -1444,6 +1444,33 @@ fn paint_tile_label(
     let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
     let origin = left_center - egui::vec2(0.0, galley.size().y * 0.5);
     painter.galley(origin, galley, color);
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_publish(&mut self, what: &str, error: &str) {
+        let me = crate::rush::show::origin(false);
+        let mode = VersionType::Published;
+        self.cloud.sample_upload(self.game.doc.id, mode, (what == "publish-error").then(|| error.to_string()));
+        let exp = |id: u64, name: &str| Experience {
+            id,
+            name: name.into(),
+            root_place_id: Some(id),
+            creator_type: CreatorKind::User,
+            creator_id: 1,
+            creator_name: me.creator_name.clone(),
+            updated: "2026-12-27T08:15:31Z".into(),
+            team_create: Some(false),
+        };
+        let mut p = Picker::new(mode, self.game.doc.id);
+        p.groups = Some(Ok(vec![GroupInfo { id: 5, name: "A group of builders with a long name".into(), role: "Owner".into(), can_edit: Some(true) }]));
+        p.experiences = Some(vec![exp(1, &me.experience), exp(2, "My Obby"), exp(3, "Kart Nights")]);
+        if what == "publish-new" {
+            p.page = Page::NewExperience;
+        }
+        self.account_destination = Some(p);
+    }
 }
 
 #[cfg(test)]

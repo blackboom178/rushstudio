@@ -375,7 +375,7 @@ pub fn show_permission_modal(
 
     let modal_resp = egui::Modal::new(egui::Id::new(("addon_permission_modal", &prompt.addon_id)))
         .show(ctx, |ui| {
-            ui.set_width(440.0_f32.min((ctx.content_rect().width() - 40.0).max(300.0)));
+            ui.set_width(440.0_f32.min((ctx.content_rect().width() - if crate::rush::kit::touch() { 76.0 } else { 40.0 }).max(crate::rush::kit::floor(300.0))));
             ui.horizontal(|ui| {
                 let (icon_r, _) = ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
                 ti::paint(ui.painter(), icon_r, "shield-lock", theme::warn());

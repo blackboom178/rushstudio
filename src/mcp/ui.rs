@@ -1605,3 +1605,14 @@ mod tests {
         assert!(super::relay_unready_warning(true, Some(&super::RelayState::Connected)).is_none());
     }
 }
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_mcp(&mut self) {
+        use rustudio_core::time::Instant;
+        self.mcp_ensure_init();
+        let args = serde_json::json!({ "code": "for i = 1, 100 do local part = Instance.new(\"Part\") part.Parent = workspace.Folder.WithALongName end", "datamodel": "Edit" });
+        self.mcp.confirm.push_back((super::server::Job { tool: "run_luau".into(), args, client: "An AI app with a long name".into(), reply: super::server::ReplySink::Channel(std::sync::mpsc::channel().0) }, 1, Instant::now()));
+    }
+}

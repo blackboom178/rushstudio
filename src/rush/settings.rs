@@ -115,6 +115,11 @@ impl Default for SettingsState {
 }
 
 impl SettingsState {
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+    pub(crate) fn open_on(&mut self, cat: Cat) {
+        self.cat = Some(cat);
+        self.open = true;
+    }
     pub fn show(&mut self, c: Cat) {
         self.cat = Some(c);
         self.open = true;

@@ -818,7 +818,7 @@ impl Editor {
             .inner_margin(egui::Margin::ZERO);
 
         egui::Modal::new(egui::Id::new("autosave_recovery_prompt"))
-            .frame(modal_frame)
+            .frame(crate::rush::kit::dialog_frame(modal_frame).inner_margin(egui::Margin::ZERO))
             .backdrop_color(egui::Color32::from_black_alpha(120))
             .show(ctx, |ui| {
                 ui.set_width(modal_w);
@@ -899,7 +899,7 @@ impl Editor {
                 ui.painter().rect_filled(sep, 0.0, theme::divider());
 
                 egui::Frame::NONE
-                    .fill(theme::panel_dark())
+                    .fill(if crate::rush::kit::touch() { egui::Color32::TRANSPARENT } else { theme::panel_dark() })
                     .inner_margin(egui::Margin::symmetric(18, 10))
                     .show(ui, |ui| {
                         ui.allocate_ui_with_layout(
@@ -1037,7 +1037,7 @@ impl Editor {
             && self.live_team_create_ids().is_none();
 
         let screen = ctx.content_rect();
-        let win_size = egui::vec2(640.0, 440.0).min(screen.size() - egui::Vec2::splat(40.0));
+        let win_size = egui::vec2(640.0, if crate::rush::kit::touch() { 640.0 } else { 440.0 }).min(screen.size() - egui::Vec2::splat(40.0));
         let win_frame = egui::Frame::window(&ctx.global_style())
             .fill(theme::panel())
             .inner_margin(egui::Margin::ZERO)
@@ -1051,14 +1051,14 @@ impl Editor {
             .collapsible(false)
             .resizable(true)
             .frame(win_frame)
-            .min_size(egui::vec2(480.0, 320.0))
+            .min_size(egui::vec2(crate::rush::kit::floor(480.0), crate::rush::kit::floor(320.0)))
             .default_size(win_size)
             .default_pos(screen.center() - win_size * 0.5)
             .show(ctx, |ui| {
                 let avail = ui.available_rect_before_wrap();
                 let full = egui::Rect::from_min_size(
                     avail.min,
-                    egui::vec2(avail.width().max(320.0), avail.height().max(240.0)),
+                    egui::vec2(avail.width().max(crate::rush::kit::floor(320.0)), avail.height().max(crate::rush::kit::floor(240.0))),
                 );
                 ui.allocate_rect(full, egui::Sense::hover());
 
@@ -1439,6 +1439,7 @@ fn tag_badge(ui: &mut egui::Ui, label: &str, tint: egui::Color32) {
         .corner_radius(egui::CornerRadius::same(3))
         .inner_margin(egui::Margin::symmetric(6, 2))
         .show(ui, |ui| {
+            ui.spacing_mut().interact_size.y = 0.0;
             ui.label(RichText::new(label).size(10.5).strong().color(tint));
         });
 }
@@ -1493,11 +1494,8 @@ fn paint_recovery_card(
         .inner_margin(egui::Margin::symmetric(12, 10))
         .show(ui, |ui| {
             let full_w = ui.available_width();
-            ui.allocate_ui_with_layout(
-                egui::vec2(full_w, 54.0),
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
+            let narrow = crate::rush::kit::touch() && full_w < 420.0;
+            let mut buttons = |ui: &mut egui::Ui| {
 
                     let del_fg = if style.can_delete {
                         theme::error()
@@ -1544,10 +1542,8 @@ fn paint_recovery_card(
                         act.recover = true;
                     }
 
-                    ui.add_space(6.0);
-
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.vertical(|ui| {
+            };
+            let words = |ui: &mut egui::Ui| {
                             ui.spacing_mut().item_spacing.y = 3.0;
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 7.0;
@@ -1602,7 +1598,26 @@ fn paint_recovery_card(
                                 )
                                 .truncate(),
                             );
-                        });
+            };
+            if narrow {
+                ui.vertical(|ui| words(ui));
+                ui.add_space(8.0);
+                ui.allocate_ui_with_layout(egui::vec2(full_w, 40.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    buttons(ui);
+                });
+                return;
+            }
+            ui.allocate_ui_with_layout(
+                egui::vec2(full_w, 54.0),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    buttons(ui);
+                    ui.add_space(6.0);
+
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.vertical(|ui| words(ui));
                     });
                 },
             );
@@ -2336,3 +2351,13 @@ mod tests {
         assert_eq!(sanitize_title_stem("   "), "Untitled");
     }
 }
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl AutoSaveState {
+    pub(crate) fn sample(&mut self, entries: Vec<RecoveryEntry>) {
+        self.browser_open = true;
+        self.browser_entries = entries;
+    }
+}
+

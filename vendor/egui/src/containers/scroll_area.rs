@@ -825,6 +825,11 @@ impl ScrollArea {
                 .max_rect(content_max_rect),
         );
 
+        if direction_enabled[0] {
+            // RushStudio patch: what scrolls sideways has all the room it wants.
+            content_ui.style_mut().narrow = false;
+        }
+
         {
             // Clip the content, but only when we really need to:
             let mut content_clip_rect = ui.clip_rect();

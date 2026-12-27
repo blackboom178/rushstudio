@@ -2326,7 +2326,7 @@ impl AssetManager {
                             icon(ui.painter(), ir, item.kind.icon(), kind_color(item.kind));
                             ui.add_enabled(
                                 matches!(item.status, ImportStatus::Pending),
-                                egui::TextEdit::singleline(&mut item.display_name).desired_width(180.0),
+                                egui::TextEdit::singleline(&mut item.display_name).desired_width(if crate::rush::kit::touch() { (ui.available_width() - 130.0).clamp(80.0, 180.0) } else { 180.0 }),
                             );
                             ui.label(RichText::new(item.asset_type).size(11.5).color(theme::text_dim()));
                             ui.label(RichText::new(format_bytes(item.size_bytes)).size(11.0).color(theme::text_dim()));
@@ -2642,4 +2642,32 @@ fn draw_error_state(ui: &mut egui::Ui, msg: &str, mut on_retry: impl FnMut()) {
             on_retry();
         }
     });
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl crate::app::Editor {
+    pub(crate) fn rush_show_assets(&mut self, what: &str, name: &str, error: &str) {
+        use super::{ImportItem, ImportModal};
+        let am = &mut self.asset_manager;
+        match what {
+            "folder" => am.folder_dialog = Some(FolderDialog::Rename { folder_id: "1".into(), name: name.into() }),
+            "place" => am.place_dialog = Some(PlaceDialog::Create { universe_id: 1, name: name.into(), open_after: true, submitting: false, error: Some(error.into()), focus_requested: false }),
+            _ => {
+                let item = |status| ImportItem {
+                    path: "/data/user/0/com.rushverse.rushstudio/cache/a-long-picture-name.png".into(),
+                    bytes: None,
+                    display_name: name.into(),
+                    description: String::new(),
+                    asset_type: "Image",
+                    kind: AssetKind::Image,
+                    mime: "image/png",
+                    size_bytes: 1_234_567,
+                    status,
+                    missing_companions: Vec::new(),
+                };
+                am.import_modal = Some(ImportModal { items: vec![item(ImportStatus::Pending), item(ImportStatus::Failed(error.into()))], companions: Default::default(), target_group: None, target_folder: None, uploading: false });
+            }
+        }
+    }
 }

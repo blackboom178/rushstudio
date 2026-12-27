@@ -892,13 +892,19 @@ impl Dialog {
 
         let top = sr.max.y + 6.0;
         let bottom = full.max.y - 44.0;
-        let list_w = (full.width() / 3.0).round();
+        let list_w = if crate::rush::kit::touch() { (full.width() / 3.0).max(94.0f32.min(full.width() * 0.45)) } else { full.width() / 3.0 }.round();
         let list = Rect::from_min_max(Pos2::new(full.min.x, top), Pos2::new(full.min.x + list_w, bottom));
         p.rect_filled(list, 0.0, c::list());
+        // (It scrolls: a phone held sideways hasn't room for all of them.)
+        let mut pages = ui.new_child(egui::UiBuilder::new().id_salt("studio_settings_pages").max_rect(list).layout(egui::Layout::top_down(egui::Align::Min)));
+        pages.set_clip_rect(list.intersect(ui.clip_rect()));
+        egui::ScrollArea::vertical().id_salt("studio_settings_list").auto_shrink([false, false]).show(&mut pages, |ui| {
+        let start = ui.cursor().min;
+        let p = ui.painter().clone();
         for (n, &i) in visible.iter().enumerate() {
             // (rustudio's page sits apart from Studio's, below a rule.)
             let gap = if i == RUSTUDIO_PAGE && n > 0 { 9.0 } else { 0.0 };
-            let r = Rect::from_min_size(Pos2::new(list.min.x, list.min.y + n as f32 * list_row_h() + gap), Vec2::new(list_w, list_row_h()));
+            let r = Rect::from_min_size(Pos2::new(list.min.x, start.y + n as f32 * list_row_h() + gap), Vec2::new(list_w, list_row_h()));
             if gap > 0.0 {
                 p.hline(list.min.x + 4.0..=list.max.x - 4.0, r.min.y - gap / 2.0, egui::Stroke::new(1.0, c::divider()));
             }
@@ -915,6 +921,8 @@ impl Dialog {
                 self.editing = None;
             }
         }
+        ui.allocate_space(Vec2::new(1.0, visible.len() as f32 * list_row_h() + 9.0));
+        });
 
         let grid = Rect::from_min_max(Pos2::new(list.max.x + 5.0, top), Pos2::new(full.max.x - 2.0, bottom));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(grid).layout(egui::Layout::top_down(egui::Align::Min)));
@@ -994,7 +1002,7 @@ impl Dialog {
             .iter()
             .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(DEFS[i].label.to_string(), font.clone(), c::text()).size().x))
             .fold(0.0f32, f32::max);
-        let col = (22.0 + label_w + 8.0).min((w * 0.55).max(120.0));
+        let col = (22.0 + label_w + 8.0).min(if crate::rush::kit::touch() { w * 0.7 } else { (w * 0.55).max(120.0) });
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let mut cat = "";
         for &i in &rows {
@@ -1246,7 +1254,7 @@ impl Dialog {
             .iter()
             .map(|&i| ui.fonts_mut(|f| f.layout_no_wrap(OPTS[i].label.to_string(), font.clone(), c::text()).size().x))
             .fold(0.0f32, f32::max);
-        let col = (22.0 + label_w + 8.0).min((w * 0.55).max(120.0));
+        let col = (22.0 + label_w + 8.0).min(if crate::rush::kit::touch() { w * 0.7 } else { (w * 0.55).max(120.0) });
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let mut cat = "";
         for &i in &rows {
@@ -2115,6 +2123,15 @@ fn enum_from_lua(v: &mlua::Value, en: &str, items: &[(&str, u32, &str)]) -> Opti
             items.iter().find(|x| x.0 == &*s).map(|x| x.1)
         }
         _ => None,
+    }
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Dialog {
+    pub(crate) fn sample(&mut self, reset: bool) {
+        self.open = true;
+        self.confirm_reset = reset;
     }
 }
 

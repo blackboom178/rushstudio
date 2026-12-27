@@ -33,6 +33,10 @@ pub mod screens;
 pub mod script_library;
 pub mod settings;
 pub mod shell;
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+pub(crate) mod show;
+#[cfg(test)]
+pub(crate) mod fit_tests;
 pub mod templates;
 pub mod terrain;
 pub mod tokens;
@@ -220,6 +224,8 @@ impl Editor {
             // The first-run setup wizard (theme, layout, sign-in) goes first.
             return;
         }
+        #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+        self.rush_show_from_env();
         self.rush_onboarding_ui(ctx);
         self.rush_count_ui(ctx);
         self.rush_academy_ui(ctx);

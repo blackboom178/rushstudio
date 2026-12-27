@@ -433,6 +433,15 @@ impl Grid {
         ui: &mut Ui,
         add_contents: Box<dyn FnOnce(&mut Ui) -> R + 'c>,
     ) -> InnerResponse<R> {
+        if ui.style().narrow {
+            // RushStudio patch: a table can't break its rows, so on a phone it scrolls
+            // sideways in place of making the whole window too wide.
+            let shown = crate::ScrollArea::horizontal()
+                .id_salt((self.id_salt, "sideways"))
+                .auto_shrink([false, true])
+                .show(ui, |ui| self.show_dyn(ui, add_contents));
+            return shown.inner;
+        }
         let Self {
             id_salt,
             num_columns,

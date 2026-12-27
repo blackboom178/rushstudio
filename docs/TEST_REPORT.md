@@ -1,22 +1,22 @@
 # Test report
 
-Date: 2026-12-26 · RushStudio 0.11.2-rush.10 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-27 · RushStudio 0.11.2-rush.11 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 and 14 emulators without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
-rush.10 adds copies outside the app, Robux pieces, rounds and news. The automated
-tests, all game runs and the update on Android ran again on it. Sections that say
-rush.9 or earlier are from those versions and were not repeated.
+rush.11 makes every window, screen and panel fit the phone. The app's own tests,
+all game runs and the update on Android ran again on it. Sections that say
+rush.10 or earlier are from those versions and were not repeated.
 
 ## 1. Automated tests
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1084 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **111 passed**, 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1094 passed**, 0 failed, 22 ignored (upstream's ignores) |
+| of these, `rush::` (the RushStudio layer) | ✅ **121 passed**, 0 failed |
 | `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **402** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
 | whole-app tests in `tests/`, last run on rush.7 (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
@@ -24,7 +24,7 @@ rush.9 or earlier are from those versions and were not repeated.
 ## 2. Templates and behaviors, run in the engine
 
 Each game was played by a script that moves the character around and checks
-what the game does. All 15 runs were repeated on rush.10: no check failed.
+what the game does. All 15 runs were repeated on rush.11: no check failed.
 
 | Template | Checked |
 |---|---|
@@ -218,7 +218,23 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
   looped and played
 - projects: rename, duplicate, delete and undo, checked on disk
 
+### Everything fits the phone (new in rush.11)
+
+`src/rush/fit_tests.rs` opens all 61 windows and warnings, and every screen, sheet
+and panel, on six sizes: 360x780, 320x568, 412x892, 780x360 (sideways), 800x1200,
+and 277x600, which is what a phone has left with very large text. It fails when
+anything lies outside the screen, words are cut off, or words are drawn over
+others. The windows that need a Roblox sign-in, Team Create, a failed save or a
+failed download are filled with made-up answers with long names. All pass. Most
+were also looked at in pictures, upright, sideways and on the smallest phone.
+
+On 277x600 a few old windows are drawn up to a fifth smaller to fit. Not seen:
+the same windows with real answers from Roblox, and on a real phone.
+
 ## 5. Android
+
+rush.11: ANDROID11
+
 
 rush.10: see "Copies outside the app" above, on Android 14 and 11. After that the
 signed x86_64 release build was installed over rush.8 on Android 14: it started, a

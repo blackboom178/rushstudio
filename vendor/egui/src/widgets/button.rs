@@ -306,6 +306,9 @@ impl<'a> Button<'a> {
         // Min size height always equal or greater than interact size if not small
         if !small {
             min_size.y = min_size.y.at_least(ui.spacing().interact_size.y);
+        } else if crate::containers::fit::in_touch_window(ui) {
+            // RushStudio patch: small, but not too small for a finger.
+            min_size.y = min_size.y.at_least(32.0);
         }
 
         if limit_image_size {

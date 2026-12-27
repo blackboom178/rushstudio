@@ -492,6 +492,13 @@ impl TextEdit<'_> {
             drag_to_select,
         } = self;
 
+        // RushStudio patch: in a dialog on a phone, a field is as tall as the buttons are.
+        let (margin, min_size, align) = if !multiline && min_size.y == 0.0 && frame.is_none() && crate::containers::fit::in_touch_window(ui) {
+            (Margin { left: margin.left.max(10), right: margin.right.max(10), ..margin }, vec2(min_size.x, ui.spacing().interact_size.y.min(40.0)), Align2([align.x(), Align::Center]))
+        } else {
+            (margin, min_size, align)
+        };
+
         let text_color = text_color
             .or_else(|| ui.visuals().override_text_color)
             // .unwrap_or_else(|| ui.style().interact(&response).text_color()); // too bright

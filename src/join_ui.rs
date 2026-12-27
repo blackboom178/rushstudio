@@ -174,7 +174,9 @@ enum Mark {
 
 fn step_row(ui: &mut egui::Ui, label: &str, mark: Mark, detail: Option<(String, Color32)>) {
     let w = ui.available_width();
-    let (r, _) = ui.allocate_exact_size(egui::vec2(w, 24.0), egui::Sense::hover());
+    let timed = if matches!(mark, Mark::Later) { 0.0 } else { 58.0 };
+    let words = ui.painter().layout(label.to_string(), egui::FontId::proportional(13.0), Color32::PLACEHOLDER, (w - 28.0 - timed).max(60.0));
+    let (r, _) = ui.allocate_exact_size(egui::vec2(w, words.size().y.max(18.0) + 6.0), egui::Sense::hover());
     let ir = egui::Rect::from_center_size(egui::pos2(r.min.x + 9.0, r.center().y), egui::vec2(16.0, 16.0));
     let p = ui.painter();
     let (text, time) = match &mark {
@@ -195,12 +197,10 @@ fn step_row(ui: &mut egui::Ui, label: &str, mark: Mark, detail: Option<(String, 
             (theme::text_dim().gamma_multiply(0.7), String::new())
         }
     };
-    let font = egui::FontId::proportional(13.0);
-    p.text(egui::pos2(r.min.x + 28.0, r.center().y), egui::Align2::LEFT_CENTER, label, font.clone(), text);
+    p.galley(egui::pos2(r.min.x + 28.0, r.center().y - words.size().y * 0.5), words, text);
     p.text(egui::pos2(r.max.x, r.center().y), egui::Align2::RIGHT_CENTER, time, egui::FontId::monospace(12.0), theme::text_dim());
     if let Some((d, c)) = detail {
-        ui.horizontal(|ui| {
-            ui.add_space(28.0);
+        egui::Frame::new().inner_margin(egui::Margin { left: 28, ..Default::default() }).show(ui, |ui| {
             ui.add(egui::Label::new(RichText::new(d).size(12.0).color(c)).wrap());
         });
         ui.add_space(2.0);
@@ -222,11 +222,11 @@ impl Editor {
         let mut retry = false;
         egui::Modal::new(egui::Id::new("join_modal"))
             .frame(
-                egui::Frame::new()
+                crate::rush::kit::dialog_frame(egui::Frame::new()
                     .fill(theme::panel_dark())
                     .stroke(egui::Stroke::new(1.0, theme::divider()))
                     .corner_radius(8.0)
-                    .inner_margin(22.0),
+                    .inner_margin(22.0)),
             )
             .show(ctx, |ui| {
                 ui.set_width(400.0);
@@ -386,6 +386,26 @@ impl Editor {
             self.cloud.cancel_open();
             self.info("Cancelled opening the place");
         }
+    }
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl JoinProgress {
+    pub(crate) fn sample(what: &str, name: &str, error: &str) -> Self {
+        let mut j = Self::new(123_456_789_012_345);
+        (j.name, j.experience) = ("Lobby and matchmaking".into(), name.into());
+        if what != "open-failed" {
+            j.lookup = Some(Duration::from_millis(840));
+            j.stage = Some(JoinStage::Matchmaking);
+            j.waiting = Some((12, "The server is not ready yet, please wait a moment".into()));
+        }
+        if what != "join" {
+            j.error = Some(error.into());
+            j.failed_after = Some(Duration::from_secs(61));
+            j.total_failed_after = j.failed_after;
+        }
+        j
     }
 }
 

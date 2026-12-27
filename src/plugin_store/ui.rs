@@ -255,7 +255,7 @@ pub fn show_with_suite(
         .open(&mut open)
         .default_pos(def_pos)
         .default_size([win_w, win_h])
-        .min_width(480.0_f32.min(max_w))
+        .min_width(crate::rush::kit::floor(480.0).min(max_w))
         .collapsible(false)
         .show(ctx, |ui| {
             if m.ui.find {

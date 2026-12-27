@@ -6,6 +6,7 @@ pub(crate) mod area;
 mod close_tag;
 pub mod collapsing_header;
 mod combo_box;
+pub mod fit;
 pub mod frame;
 pub mod menu;
 pub mod modal;

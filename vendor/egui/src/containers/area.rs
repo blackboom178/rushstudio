@@ -299,6 +299,17 @@ impl Area {
         self
     }
 
+    /// RushStudio patch: keep to the room there is as well, if it moves at all.
+    pub(crate) fn fit_into(mut self, fit: &super::fit::Fit) -> Self {
+        if !fit.on {
+            return self;
+        }
+        let room = fit.local_room();
+        let both = self.constrain_rect.map_or(room, |r| fit.local(r).intersect(room));
+        self.constrain_rect = Some(if both.width() > 60.0 && both.height() > 60.0 { both } else { room });
+        self
+    }
+
     /// Where the "root" of the area is.
     ///
     /// For instance, if you set this to [`Align2::RIGHT_TOP`]

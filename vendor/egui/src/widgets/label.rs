@@ -189,7 +189,13 @@ impl Label {
         let available_width = ui.available_width();
 
         let wrap_mode = self.wrap_mode.unwrap_or_else(|| ui.wrap_mode());
+        // RushStudio patch: in a row that was made to break for a phone, the words
+        // stay in a column beside what they belong to while there's room for one.
+        let left = ui.available_size_before_wrap().x;
+        let column = ui.style().narrow && ui.layout().main_wrap() && left < available_width && left > available_width * 0.4;
+        let available_width = if column { left - 0.5 } else { available_width };
         if wrap_mode == TextWrapMode::Wrap
+            && !column
             && ui.layout().main_dir() == Direction::LeftToRight
             && ui.layout().main_wrap()
             && available_width.is_finite()
@@ -237,6 +243,10 @@ impl Label {
                     layout_job.wrap.max_width = available_width;
                 }
                 TextWrapMode::Truncate => {
+                    // RushStudio patch: in a row that may break, take what is left of the
+                    // line before starting another.
+                    let left = ui.available_size_before_wrap().x;
+                    let available_width = if ui.style().narrow && ui.layout().main_wrap() && left > 64.0 { left - 0.5 } else { available_width };
                     layout_job.wrap.max_width = available_width;
                     layout_job.wrap.max_rows = 1;
                     layout_job.wrap.break_anywhere = true;

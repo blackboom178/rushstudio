@@ -977,7 +977,7 @@ impl Editor {
         let footer_bg = if dark { theme::panel_dark() } else { theme::faint_bg() };
         let screen = ctx.content_rect();
         let max_size = (screen.size() - Vec2::new(32.0, 48.0)).max(Vec2::new(360.0, 320.0));
-        let def_size = Vec2::new(640.0, 490.0).min(max_size);
+        let def_size = Vec2::new(640.0, if crate::rush::kit::touch() { 680.0 } else { 490.0 }).min(max_size);
         let def_pos = screen.center() - def_size * 0.5;
 
         let window_frame = egui::Frame::window(&ctx.global_style())
@@ -991,7 +991,7 @@ impl Editor {
             .resizable(true)
             .default_pos(def_pos)
             .default_size(def_size)
-            .min_size(Vec2::new(480.0, 360.0).min(max_size))
+            .min_size(Vec2::new(crate::rush::kit::floor(480.0), crate::rush::kit::floor(360.0)).min(max_size))
             .max_size(max_size)
             .constrain_to(screen)
             .frame(window_frame)
@@ -1021,8 +1021,9 @@ impl Editor {
                     return;
                 };
 
-                let footer_h = 52.0;
-                let pad_x = 24.0;
+                let narrow = crate::rush::kit::touch() && ui.available_width() < 560.0;
+                let footer_h = if narrow { 94.0 } else { 52.0 };
+                let pad_x = if narrow { 14.0 } else { 24.0 };
                 let content_h = (ui.available_height() - footer_h).max(160.0);
 
                 // -------------------------------- Main content area
@@ -1031,13 +1032,19 @@ impl Editor {
                     Vec2::new(ui.available_width(), content_h),
                 );
                 let _ = ui.allocate_rect(content_rect, Sense::empty());
+                // A phone on its side has room beside, not below: the list goes there.
+                let beside = !narrow && crate::rush::kit::low(ctx);
+                let slim = narrow || beside;
+                let inner = content_rect.shrink2(Vec2::new(if beside { 4.0 } else { pad_x }, 0.0));
+                let half = (inner.width() * 0.5).floor();
                 let mut body_ui = ui.new_child(
                     egui::UiBuilder::new()
-                        .max_rect(content_rect.shrink2(Vec2::new(pad_x, 0.0)))
+                        .max_rect(if beside { inner.with_max_x(inner.min.x + half - 8.0) } else { inner })
                         .layout(Layout::top_down(Align::Min)),
                 );
 
-                body_ui.add_space(16.0);
+                body_ui.set_clip_rect(content_rect.intersect(ui.clip_rect()));
+                body_ui.add_space(if crate::rush::kit::touch() { 8.0 } else { 16.0 });
 
                 // 1. Search bar (always at top like Studio's CollaboratorSearchWidget)
                 let can_manage = self
@@ -1047,7 +1054,7 @@ impl Editor {
                     .is_some_and(|s| s.can_manage);
                 let search_bar_rect = self.draw_studio_search_bar(&mut body_ui, can_manage);
 
-                body_ui.add_space(14.0);
+                body_ui.add_space(if crate::rush::kit::touch() { 6.0 } else { 14.0 });
 
                 // 2. Collaborators section header + subtle inline Team Create toggle
                 let snap_opt = self.collaborate.snapshot.clone();
@@ -1112,6 +1119,13 @@ impl Editor {
                         .corner_radius(4.0)
                         .inner_margin(Margin::symmetric(10, 7))
                         .show(&mut body_ui, |ui| {
+                            if slim && self.cloud.join.is_none() {
+                                ui.label(RichText::new("Team Create is on, and you're editing a copy.").size(12.0).color(theme::warn()));
+                                if ui.add_enabled(!(header_busy || self.cloud_upload_pending()), egui::Button::new("Join the live session")).clicked() {
+                                    want_join_tc = true;
+                                }
+                                return;
+                            }
                             ui.horizontal(|ui| {
                                 if self.cloud.join.is_some() {
                                     ui.add(egui::Spinner::new().size(13.0));
@@ -1164,13 +1178,15 @@ impl Editor {
                 // Inline confirmation only when turning Team Create off.
                 if self.collaborate.confirm_disable_tc {
                     body_ui.add_space(6.0);
-                    body_ui.horizontal(|ui| {
+                    let row = if slim { Layout::left_to_right(Align::Center).with_main_wrap(true) } else { Layout::left_to_right(Align::Center) };
+                    let buttons = if slim { row } else { Layout::right_to_left(Align::Center) };
+                    body_ui.allocate_ui_with_layout(Vec2::new(body_ui.available_width(), 24.0), row, |ui| {
                         ui.label(
                             RichText::new("Turn off Team Create and disconnect active editors?")
                                 .size(12.0)
                                 .color(theme::warn()),
                         );
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.with_layout(buttons, |ui| {
                             if ui.small_button("Cancel").clicked() {
                                 self.collaborate.confirm_disable_tc = false;
                             }
@@ -1202,13 +1218,20 @@ impl Editor {
                 } else {
                     0.0
                 };
-                let list_h = (body_ui.available_height() - err_reserve).max(80.0);
+                let mut list_ui = beside.then(|| {
+                    let mut list_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner.with_min_x(inner.min.x + half + 8.0)).layout(Layout::top_down(Align::Min)));
+                    list_ui.set_clip_rect(content_rect.intersect(ui.clip_rect()));
+                    list_ui
+                });
+                let list_ui = list_ui.as_mut().unwrap_or(&mut body_ui);
+                let list_h = (list_ui.available_height() - err_reserve).max(if narrow { 30.0 } else { 80.0 });
 
                 egui::ScrollArea::vertical()
                     .id_salt("collab_list_scroll")
                     .max_height(list_h)
                     .auto_shrink([false, false])
-                    .show(&mut body_ui, |ui| {
+                    .show(list_ui, |ui| {
+                        ui.set_clip_rect(ui.clip_rect().intersect(content_rect));
                         if let Some(snap) = &snap_opt {
                             self.draw_studio_collaborators_list(
                                 ui,
@@ -1270,9 +1293,11 @@ impl Editor {
                     Stroke::new(1.0, theme::divider()),
                 );
 
+                // (On a narrow phone the links stand over the buttons.)
+                let links_rect = if narrow { footer_rect.with_max_y(footer_rect.min.y + 38.0) } else { footer_rect };
                 let mut footer_ui = ui.new_child(
                     egui::UiBuilder::new()
-                        .max_rect(footer_rect.shrink2(Vec2::new(pad_x, 0.0)))
+                        .max_rect(links_rect.shrink2(Vec2::new(pad_x, 0.0)))
                         .layout(Layout::left_to_right(Align::Center)),
                 );
 
@@ -1283,7 +1308,7 @@ impl Editor {
                             .frame(false),
                     )
                 };
-                if link_btn(&mut footer_ui, "View all permissions in Creator Hub").clicked() {
+                if link_btn(&mut footer_ui, if narrow { "Creator Hub" } else { "View all permissions in Creator Hub" }).clicked() {
                     open_url = Some(format!(
                         "https://create.roblox.com/dashboard/creations/experiences/{uid}/collaboration"
                     ));
@@ -1308,6 +1333,13 @@ impl Editor {
                 let busy = self.collaborate.saving || self.collaborate.toggling_tc;
                 let save_enabled = can_manage && dirty_count > 0 && !busy;
 
+                if narrow {
+                    footer_ui = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(footer_rect.with_min_y(footer_rect.min.y + 38.0).shrink2(Vec2::new(pad_x, 0.0)))
+                            .layout(Layout::left_to_right(Align::Center)),
+                    );
+                }
                 footer_ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let save_fill = if save_enabled {
                         theme::accent()
@@ -1405,12 +1437,12 @@ impl Editor {
         let avail = ui.available_rect_before_wrap();
         let full = Rect::from_min_size(
             avail.min,
-            Vec2::new(avail.width().max(320.0), avail.height().max(260.0)),
+            Vec2::new(avail.width().max(crate::rush::kit::floor(320.0)), avail.height().max(crate::rush::kit::floor(260.0))),
         );
         ui.allocate_rect(full, Sense::hover());
 
-        let card_w = (full.width() - 48.0).clamp(280.0, 440.0);
-        let card_h = 236.0f32.min((full.height() - 32.0).max(200.0));
+        let card_w = (full.width() - if crate::rush::kit::touch() { 24.0 } else { 48.0 }).clamp(crate::rush::kit::floor(280.0), 440.0);
+        let card_h = if crate::rush::kit::touch() { 262.0 } else { 236.0f32 }.min((full.height() - 32.0).max(200.0));
         let card_rect = Rect::from_center_size(full.center(), Vec2::new(card_w, card_h));
 
         let card_bg = if dark { theme::panel_dark() } else { theme::faint_bg() };
@@ -1426,7 +1458,7 @@ impl Editor {
 
         let mut card_ui = ui.new_child(
             egui::UiBuilder::new()
-                .max_rect(card_rect.shrink2(Vec2::new(28.0, 22.0)))
+                .max_rect(card_rect.shrink2(Vec2::new(if crate::rush::kit::touch() { 16.0 } else { 28.0 }, 22.0)))
                 .layout(Layout::top_down(Align::Center)),
         );
         card_ui.add_space(4.0);
@@ -1834,14 +1866,19 @@ impl Editor {
                 Stroke::new(1.0, row_divider),
             );
 
-            let right_w = if entry.is_owner || !snap.can_manage {
+            let phone = crate::rush::kit::touch();
+            let right_w = if entry.is_owner && phone {
+                56.0
+            } else if entry.is_owner || !snap.can_manage {
                 120.0
+            } else if phone {
+                142.0
             } else {
                 190.0
             };
             let left_rect = Rect::from_min_max(
                 row_rect.min,
-                Pos2::new((row_rect.max.x - right_w).max(row_rect.min.x + 120.0), row_rect.max.y),
+                Pos2::new((row_rect.max.x - right_w).max(row_rect.min.x + if phone { 40.0 } else { 100.0 }), row_rect.max.y),
             );
             let right_rect = Rect::from_min_max(
                 Pos2::new(left_rect.max.x + 4.0, row_rect.min.y),
@@ -1853,8 +1890,10 @@ impl Editor {
                     .max_rect(left_rect)
                     .layout(Layout::left_to_right(Align::Center)),
             );
-            left_ui.set_clip_rect(left_rect);
+            left_ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
 
+            // With so little room the name matters more than the picture.
+            if !phone || left_rect.width() > 96.0 {
             draw_avatar(
                 &mut left_ui,
                 &self.collaborate.avatars,
@@ -1865,6 +1904,7 @@ impl Editor {
                 presence,
             );
             left_ui.add_space(10.0);
+            }
 
             left_ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
@@ -2031,7 +2071,7 @@ impl Editor {
         );
         let left_rect = Rect::from_min_max(
             row_rect.min,
-            Pos2::new((row_rect.max.x - 140.0).max(row_rect.min.x + 120.0), row_rect.max.y),
+            Pos2::new((row_rect.max.x - if peer.is_some() { 140.0 } else { 60.0 }).max(row_rect.min.x + 100.0), row_rect.max.y),
         );
         let right_rect = Rect::from_min_max(
             Pos2::new(left_rect.max.x + 4.0, row_rect.min.y),
@@ -2042,7 +2082,7 @@ impl Editor {
                 .max_rect(left_rect)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        left_ui.set_clip_rect(left_rect);
+        left_ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
         draw_avatar(
             &mut left_ui,
             &self.collaborate.avatars,
@@ -2111,7 +2151,7 @@ impl Editor {
         );
         let left_rect = Rect::from_min_max(
             row_rect.min,
-            Pos2::new((row_rect.max.x - 140.0).max(row_rect.min.x + 120.0), row_rect.max.y),
+            Pos2::new((row_rect.max.x - 140.0).max(row_rect.min.x + 100.0), row_rect.max.y),
         );
         let right_rect = Rect::from_min_max(
             Pos2::new(left_rect.max.x + 4.0, row_rect.min.y),
@@ -2122,7 +2162,7 @@ impl Editor {
                 .max_rect(left_rect)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        left_ui.set_clip_rect(left_rect);
+        left_ui.set_clip_rect(left_rect.intersect(ui.clip_rect()));
         draw_avatar(
             &mut left_ui,
             &self.collaborate.avatars,
@@ -2191,6 +2231,46 @@ impl Editor {
                 *open_script_guid = Some((peer.script_guid.clone(), line));
             }
         }
+    }
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_collaborators(&mut self, what: &str) {
+        if what != "collaborators" {
+            return;
+        }
+        let me = crate::rush::show::origin(true);
+        let who = |id: u64, name: &str, action, owner| CollaboratorEntry {
+            subject_type: rustudio_account::collaborators::SubjectType::User,
+            subject_id: id,
+            name: name.into(),
+            display_name: Some(format!("{name} the Great")),
+            group_id: None,
+            group_name: None,
+            role_rank: None,
+            action,
+            allowed_actions: vec![CollaboratorAction::Play, CollaboratorAction::Edit],
+            is_owner: owner,
+        };
+        let c = &mut self.collaborate;
+        c.was_open = true;
+        c.loaded_universe = Some(me.universe_id);
+        c.snapshot = Some(CollaborateSnapshot {
+            universe_id: me.universe_id,
+            owner_type: me.creator_type,
+            owner_id: me.creator_id,
+            owner_name: me.creator_name.clone(),
+            can_manage: true,
+            can_cloud_edit: true,
+            can_collaborate: Some(true),
+            team_create_enabled: Some(true),
+            team_create_reason: None,
+            collaborators: vec![who(1, &me.creator_name, CollaboratorAction::Admin, true), who(2, "another_builder_with_a_name", CollaboratorAction::Edit, false), who(3, "tester", CollaboratorAction::Play, false)],
+            active_members: Vec::new(),
+            friends: Vec::new(),
+        });
     }
 }
 

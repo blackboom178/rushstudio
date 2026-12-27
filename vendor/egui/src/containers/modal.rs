@@ -86,29 +86,64 @@ impl Modal {
             mem.top_modal_layer() == Some(area.layer())
         });
         let any_popup_open = crate::Popup::is_any_open(ctx);
+        // RushStudio patch: see `fit.rs`.
+        let (id, layer) = (area.layer().id, area.layer());
+        let fit = super::fit::Fit::load(ctx, id);
+        let area = area.fit_into(&fit);
+        let mut size = Vec2::ZERO;
         let InnerResponse {
             inner: (inner, backdrop_response),
             response,
         } = area.show(ctx, |ui| {
-            let bg_rect = ui.ctx().content_rect();
+            let bg_rect = fit.local(ui.ctx().content_rect());
             let bg_sense = Sense::CLICK | Sense::DRAG;
+            let clip = ui.clip_rect();
+            if fit.on {
+                ui.set_clip_rect(bg_rect);
+            }
             let mut backdrop = ui.new_child(UiBuilder::new().sense(bg_sense).max_rect(bg_rect));
             backdrop.set_min_size(bg_rect.size());
             ui.painter().rect_filled(bg_rect, 0.0, backdrop_color);
             let backdrop_response = backdrop.response();
+            ui.set_clip_rect(clip);
 
-            let frame = frame.unwrap_or_else(|| Frame::popup(ui.style()));
+            let touch = super::window::touch_style(ui.ctx()).filter(|_| fit.on);
+            let frame = frame.unwrap_or_else(|| match &touch {
+                Some(s) => Frame::window(s).inner_margin(18.0),
+                None => Frame::popup(ui.style()),
+            });
 
             // We need the extra scope with the sense since frame can't have a sense and since we
             // need to prevent the clicks from passing through to the backdrop.
             let inner = ui
                 .scope_builder(UiBuilder::new().sense(Sense::CLICK | Sense::DRAG), |ui| {
-                    frame.show(ui, content).inner
+                    if !fit.on {
+                        return frame.show(ui, content).inner;
+                    }
+                    let room = fit.local_room().size();
+                    let edge = frame.total_margin().sum();
+                    let shown = frame.show(ui, |ui| {
+                        if let Some(s) = touch {
+                            ui.set_style(s);
+                        }
+                        fit.style(ui);
+                        // (With a little for the bar at the side.)
+                        ui.set_max_width((room.x - edge.x - if fit.scroll { 8.0 } else { 0.0 }).max(60.0));
+                        if fit.scroll {
+                            crate::ScrollArea::vertical().max_height((room.y - edge.y).max(60.0)).show(ui, content).inner
+                        } else {
+                            content(ui)
+                        }
+                    });
+                    size = shown.response.rect.size();
+                    shown.inner
                 })
                 .inner;
 
             (inner, backdrop_response)
         });
+
+        fit.done(ctx, id, layer, size);
 
         ModalResponse {
             response,

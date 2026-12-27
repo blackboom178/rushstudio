@@ -93,8 +93,8 @@ impl ManageAddonsDialog {
         let mut actions = PendingUiActions::default();
 
         let screen = ctx.content_rect();
-        let max_w = (screen.width() - 24.0).max(320.0);
-        let max_h = (screen.height() - 32.0).max(280.0);
+        let max_w = (screen.width() - 24.0).max(crate::rush::kit::floor(320.0));
+        let max_h = (screen.height() - 32.0).max(crate::rush::kit::floor(280.0));
         let default_w = max_w.clamp(720.0_f32.min(max_w), 920.0_f32.min(max_w));
         let default_h = max_h.clamp(500.0_f32.min(max_h), 680.0_f32.min(max_h));
         let default_pos = Pos2::new(
@@ -109,7 +109,7 @@ impl ManageAddonsDialog {
             .resizable(true)
             .default_pos(default_pos)
             .default_size(Vec2::new(default_w, default_h))
-            .min_size(Vec2::new(660.0_f32.min(max_w), 440.0_f32.min(max_h)))
+            .min_size(Vec2::new(crate::rush::kit::floor(660.0).min(max_w), crate::rush::kit::floor(440.0).min(max_h)))
             .show(ctx, |ui| {
                 // Status banner (when set)
                 if let Some((is_err, msg)) = &self.status {
@@ -149,6 +149,27 @@ impl ManageAddonsDialog {
 
                 // Main split: left navigation rail + right content pane.
                 let avail = ui.available_rect_before_wrap();
+                if crate::rush::kit::touch() && avail.width() < 560.0 {
+                    // A phone held upright: the sections on top.
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                        for (sec, icon, label) in [(Section::Addons, "package", "Addons"), (Section::Appearance, "palette", "Appearance"), (Section::KeymapsSnippets, "keyboard", "Keys")] {
+                            if crate::cloud_ui::picker_tab_pill(ui, icon, label, self.section == sec).clicked() {
+                                self.section = sec;
+                            }
+                        }
+                    });
+                    ui.add_space(6.0);
+                    let rest = ui.available_rect_before_wrap();
+                    let mut body_ui = ui.new_child(egui::UiBuilder::new().max_rect(rest));
+                    match self.section {
+                        Section::Addons => self.draw_addons_tab(&mut body_ui, &snap, host, &mut actions),
+                        Section::Appearance => self.draw_appearance_tab(&mut body_ui, &snap, &mut actions),
+                        Section::KeymapsSnippets => self.draw_keymaps_snippets_tab(&mut body_ui, &snap, &mut actions),
+                    }
+                    ui.allocate_rect(rest, Sense::hover());
+                    return;
+                }
                 let rail_w = 186.0_f32.min((avail.width() * 0.28).max(174.0));
                 let rail_rect =
                     Rect::from_min_max(avail.min, Pos2::new(avail.min.x + rail_w, avail.max.y));
@@ -327,15 +348,29 @@ impl ManageAddonsDialog {
         host: &AddonHost,
         actions: &mut PendingUiActions,
     ) {
+        // A phone on its side: all of it scrolls, since its parts can't share so little height.
+        if crate::rush::kit::touch() && ui.available_height() < 340.0 {
+            egui::ScrollArea::vertical().id_salt("addons_low").auto_shrink([false, false]).show(ui, |ui| {
+                let (whole, _) = ui.allocate_exact_size(Vec2::new(ui.available_width() - 6.0, 520.0), Sense::hover());
+                self.draw_addons_tab(&mut ui.new_child(egui::UiBuilder::new().max_rect(whole)), snap, host, actions);
+            });
+            return;
+        }
         // Header action bar: search + uniform package actions.
-        let search_w = (ui.available_width() - 360.0).clamp(130.0, 210.0);
-        ui.horizontal(|ui| {
+        let narrow = crate::rush::kit::touch() && ui.available_width() < 560.0;
+        let search_w = if narrow { ui.available_width() - 14.0 } else { (ui.available_width() - 360.0).clamp(130.0, 210.0) };
+        let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+            if narrow { ui.vertical(|ui| add(ui)) } else { ui.horizontal(|ui| add(ui)) };
+        };
+        let tools = if narrow { Layout::left_to_right(Align::Center).with_main_wrap(true) } else { Layout::right_to_left(Align::Center) };
+        row(ui, &mut |ui: &mut egui::Ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.search)
                     .hint_text("Search installed addons…")
                     .desired_width(search_w),
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let room = Vec2::new(ui.available_width(), if narrow { 40.0 } else { ui.available_height() });
+            ui.allocate_ui_with_layout(room, tools, |ui| {
                 #[cfg(not(target_arch = "wasm32"))]
                 if ui
                     .button("Open Folder")
@@ -372,7 +407,7 @@ impl ManageAddonsDialog {
 
         ui.add_space(4.0);
         // Compact filter chips row.
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (f, label) in [
                 (AddonFilter::All, "All"),
                 (AddonFilter::Enabled, "Enabled"),
@@ -435,12 +470,17 @@ impl ManageAddonsDialog {
             Pos2::new(list_rect.max.x + 10.0, avail.min.y),
             avail.max,
         );
+        let (list_rect, detail_rect, line) = if narrow {
+            // Under each other.
+            let y = avail.min.y + avail.height() * 0.42;
+            (avail.with_max_y(y), avail.with_min_y(y + 10.0), [Pos2::new(avail.min.x, y + 4.5), Pos2::new(avail.max.x, y + 4.5)])
+        } else {
+            let x = list_rect.max.x + 4.5;
+            (list_rect, detail_rect, [Pos2::new(x, avail.min.y), Pos2::new(x, avail.max.y)])
+        };
 
         ui.painter().line_segment(
-            [
-                Pos2::new(list_rect.max.x + 4.5, avail.min.y),
-                Pos2::new(list_rect.max.x + 4.5, avail.max.y),
-            ],
+            line,
             Stroke::new(1.0, theme::divider()),
         );
 
@@ -880,7 +920,7 @@ impl ManageAddonsDialog {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 // Reserve scrollbar gutter so right-aligned controls and cards never clip.
-                let content_w = (viewport_w - 14.0).max(320.0);
+                let content_w = (viewport_w - 14.0).max(crate::rush::kit::floor(320.0));
                 ui.set_width(content_w);
                 ui.set_max_width(content_w);
 
@@ -1113,7 +1153,7 @@ impl ManageAddonsDialog {
             .id_salt("addons_keymaps_snippets_tab")
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                let content_w = (viewport_w - 14.0).max(320.0);
+                let content_w = (viewport_w - 14.0).max(crate::rush::kit::floor(320.0));
                 ui.set_width(content_w);
                 ui.set_max_width(content_w);
                 let combo_w = 200.0_f32.min((content_w * 0.36).max(140.0));

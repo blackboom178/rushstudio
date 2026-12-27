@@ -97,6 +97,22 @@ pub fn galley(p: &Painter, s: &str, size: f32, w: W, color: Color32, wrap: f32, 
 }
 
 /// Several centred lines; place the result at its middle, not its left edge.
+/// `size`, or as much smaller as it takes for `s` to fit in `room` (to a point).
+pub fn fit_size(p: &Painter, s: &str, size: f32, w: W, room: f32) -> f32 {
+    let wide = |size: f32| galley(p, s, size, w, Color32::WHITE, f32::INFINITY, 1).size().x;
+    let whole = wide(size);
+    if whole <= room {
+        return size;
+    }
+    // (Letters don't shrink evenly, so the first guess can still be a little wide.)
+    let least = size * 0.72;
+    let mut now = (size * room / whole - 0.1).max(least);
+    while now > least && wide(now) > room - 0.5 {
+        now = (now - 0.4).max(least);
+    }
+    now
+}
+
 pub fn galley_centred(p: &Painter, s: &str, size: f32, w: W, color: Color32, wrap: f32, rows: usize) -> Arc<Galley> {
     let mut j = job(s, size, w, color, wrap, rows);
     j.halign = egui::Align::Center;
@@ -557,6 +573,25 @@ pub fn touch() -> bool {
     rustudio_core::rustudio_settings::mobile_ui()
 }
 
+/// The least width or height of something laid out for a computer: on a phone
+/// it gives way, down to what the smallest one has.
+pub fn floor(v: f32) -> f32 {
+    if touch() { v.min(200.0) } else { v }
+}
+
+/// The frame of a dialog from Rustudio: on a phone, the one all the others have.
+pub fn dialog_frame(computer: egui::Frame) -> egui::Frame {
+    if !touch() {
+        return computer;
+    }
+    egui::Frame::new()
+        .fill(t::bg())
+        .stroke(Stroke::new(0.75, t::border()))
+        .corner_radius(t::radius(26))
+        .shadow(egui::Shadow { offset: [0, 8], blur: 44, spread: 0, color: Color32::from_black_alpha(120) })
+        .inner_margin(egui::Margin::same(20))
+}
+
 /// Gives the plain widgets inside a panel (buttons, boxes, menus, ticks) the
 /// app's shapes, sizes and type, so panels that come from Rustudio belong.
 pub fn panel_style(ui: &mut Ui) {
@@ -566,19 +601,36 @@ pub fn panel_style(ui: &mut Ui) {
 /// Every window that comes from Rustudio gets the sheet's look on a phone:
 /// its shape and type, a title on the left, a close button for a finger, and
 /// controls of a size to tap.
+/// Whether the screen is a phone's on its side.
+pub fn low(ctx: &Context) -> bool {
+    touch() && ctx.content_rect().height() < 480.0
+}
+
 pub fn style_windows(ctx: &Context, on: bool) {
+    if on {
+        let mut edges = crate::android_bridge::safe_insets_for(ctx);
+        edges[3] = edges[3].max(crate::android_bridge::ime_height_for(ctx));
+        egui::containers::fit::set_window_edges(edges);
+    }
+    #[cfg(test)]
+    let on_ = on && std::env::var_os("RUSH_NO_FIT").is_none();
+    #[cfg(not(test))]
+    let on_ = on;
+    egui::containers::fit::set_fit_windows(on_);
     let id = Id::new("rush_window_style");
-    let now = (on, t::bg(), t::accent());
-    if ctx.data(|d| d.get_temp::<(bool, Color32, Color32)>(id)) == Some(now) {
+    // Sideways there is little height: what frames the content gives it some.
+    let short = low(ctx);
+    let now = (on, short, t::bg(), t::accent());
+    if ctx.data(|d| d.get_temp::<(bool, bool, Color32, Color32)>(id)) == Some(now) {
         return;
     }
     ctx.data_mut(|d| d.insert_temp(id, now));
     egui::containers::menu::set_touch_menus(on);
-    egui::containers::window::set_touch_windows(on.then(|| {
+    egui::containers::window::set_touch_windows(ctx, on.then(|| {
         let mut s = (*ctx.global_style()).clone();
         touch_style(&mut s);
         s.text_styles.insert(egui::TextStyle::Heading, font(t::TYPE_TITLE, W::Bold));
-        s.spacing.window_margin = egui::Margin::same(16);
+        s.spacing.window_margin = if short { egui::Margin::symmetric(16, 8) } else { egui::Margin::same(16) };
         let v = &mut s.visuals;
         v.window_corner_radius = t::radius(24);
         v.window_fill = t::bg();
@@ -1077,6 +1129,64 @@ pub fn sheet<R>(ctx: &Context, s: Sheet, open: &mut bool, body: impl FnOnce(&mut
     out
 }
 
+// ── Questions ────────────────────────────────────────────────────────────────
+
+/// A question in the middle of the screen, over everything else: a title, what
+/// `body` says, and buttons under each other (side by side on a phone held
+/// sideways, if their words fit). Returns the button that was pressed.
+pub fn ask(ctx: &Context, id: &str, title: &str, body: impl FnOnce(&mut Ui), buttons: &[(&str, Kind)]) -> Option<usize> {
+    let screen = ctx.content_rect();
+    let low = screen.height() < 480.0 && screen.width() > 560.0;
+    let w = if low { 500.0 } else { 380.0f32 }.min(screen.width() - 64.0);
+    let frame = egui::Frame::new()
+        .fill(t::bg())
+        .stroke(Stroke::new(0.75, t::border()))
+        .corner_radius(t::radius(26))
+        .shadow(egui::Shadow { offset: [0, 8], blur: 44, spread: 0, color: Color32::from_black_alpha(120) })
+        .inner_margin(egui::Margin::same(20));
+    let mut picked = None;
+    egui::Modal::new(Id::new(id)).frame(frame).backdrop_color(Color32::from_black_alpha(if theme::is_dark() { 150 } else { 90 })).show(ctx, |ui| {
+        ui.set_width(w);
+        touch_style(ui.style_mut());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let g = galley(ui.painter(), title, t::TYPE_TITLE, W::Bold, t::text(), w, 4);
+        let (r, _) = ui.allocate_exact_size(vec2(w, g.size().y), Sense::hover());
+        ui.painter().galley(r.min, g, t::text());
+        ui.add_space(8.0);
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.visuals_mut().override_text_color = Some(t::text_dim());
+            body(ui);
+        });
+        ui.add_space(18.0);
+        let gap = 10.0;
+        let each = (w - gap * (buttons.len() as f32 - 1.0)) / buttons.len().max(1) as f32;
+        let fits = low && buttons.iter().all(|(s, _)| galley(ui.painter(), s, t::TYPE_HEADING - 0.5, W::Semibold, t::text(), f32::INFINITY, 1).size().x + 30.0 <= each);
+        let mut one = |ui: &mut Ui, w: f32, i: usize| {
+            if button_h(ui, vec2(w, 48.0), None, buttons[i].0, buttons[i].1).clicked() {
+                haptic(HapticKind::Tick);
+                picked = Some(i);
+            }
+        };
+        if fits {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for i in (0..buttons.len()).rev() {
+                    one(ui, each, i);
+                }
+            });
+        } else {
+            for i in 0..buttons.len() {
+                if i > 0 {
+                    ui.add_space(gap);
+                }
+                one(ui, w, i);
+            }
+        }
+    });
+    picked
+}
+
 // ── Large-title pages ────────────────────────────────────────────────────────
 
 /// A scrolling page with a large title that collapses into the bar.
@@ -1118,16 +1228,21 @@ pub fn page<R>(ui: &mut Ui, id: &str, title: &str, pad: f32, top: f32, bottom: f
     let p = ui.ctx().layer_painter(layer);
     let bar = Rect::from_min_size(full.min, vec2(full.width(), bar_h));
     if a > 0.0 {
-        let c = t::bg();
-        p.rect_filled(Rect::from_min_max(bar.min, pos2(bar.right(), bar.bottom() - 14.0)), 0, c.gamma_multiply(0.94 * a));
-        scroll_edge(&p, Rect::from_min_max(pos2(bar.left(), bar.bottom() - 14.0), pos2(bar.right(), bar.bottom() + 12.0)), true, c.gamma_multiply(0.94 * a));
+        // All of it: at less, bright titles and buttons showed through as smudges.
+        let c = t::bg().gamma_multiply(a);
+        p.rect_filled(Rect::from_min_max(bar.min, pos2(bar.right(), bar.bottom() - 4.0)), 0, c);
+        scroll_edge(&p, Rect::from_min_max(pos2(bar.left(), bar.bottom() - 4.0), pos2(bar.right(), bar.bottom() + 14.0)), true, c);
     }
     let b = ((y - 34.0) / 22.0).clamp(0.0, 1.0);
     if b > 0.0 {
         text(&p, pos2(full.center().x, full.top() + top + 24.0), Align2::CENTER_CENTER, title, t::TYPE_HEADING, W::Semibold, t::text().gamma_multiply(b));
     }
     egui::Area::new(Id::new(("rush_page_trail", id))).order(egui::Order::Middle).fixed_pos(pos2(full.left(), full.top() + top)).constrain(false).show(ui.ctx(), |ui| {
-        ui.ctx().move_to_top(ui.layer_id());
+        if egui::containers::fit::windows_up(ui.ctx()) {
+            ui.ctx().move_to_bottom(ui.layer_id());
+        } else {
+            ui.ctx().move_to_top(ui.layer_id());
+        }
         let r = Rect::from_min_size(pos2(full.left() + pad, full.top() + top), vec2(full.width() - pad * 2.0, 48.0));
         trailing(ui, r);
     });

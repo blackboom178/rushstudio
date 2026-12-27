@@ -9,14 +9,24 @@ use crate::*;
 use super::scroll_area::{DragScroll, ScrollBarVisibility, ScrollSource};
 use super::{Area, Frame, Resize, ScrollArea, area, resize};
 
-static TOUCH: std::sync::RwLock<Option<std::sync::Arc<Style>>> = std::sync::RwLock::new(None);
+#[derive(Clone)]
+struct Touch(std::sync::Arc<Style>);
 
 /// RushStudio patch: while set, every window is drawn in this style, with its
 /// title on the left and a close button a finger can hit.
-pub fn set_touch_windows(style: Option<std::sync::Arc<Style>>) {
-    if let Ok(mut now) = TOUCH.write() {
-        *now = style;
-    }
+pub fn set_touch_windows(ctx: &Context, style: Option<std::sync::Arc<Style>>) {
+    let id = Id::new("rush_touch_windows");
+    ctx.data_mut(|d| match style {
+        Some(s) => {
+            d.insert_temp(id, Touch(s));
+        }
+        None => d.remove::<Touch>(id),
+    });
+}
+
+/// The style they were given, if any.
+pub(crate) fn touch_style(ctx: &Context) -> Option<std::sync::Arc<Style>> {
+    ctx.data(|d| d.get_temp::<Touch>(Id::new("rush_touch_windows"))).map(|t| t.0)
 }
 
 /// Where the user can drag to move a [`Window`].
@@ -634,7 +644,7 @@ impl Window<'_> {
             None
         };
 
-        let touch = TOUCH.read().ok().and_then(|s| s.clone()).filter(|_| with_title_bar);
+        let touch = touch_style(ctx).filter(|_| with_title_bar);
         let style = touch.clone().unwrap_or_else(|| ctx.global_style());
         let (frame, title_frame) = if touch.is_some() { (None, None) } else { (frame, title_frame) };
 
@@ -670,7 +680,10 @@ impl Window<'_> {
         let mut resize = resize.id(resize_id);
 
         let on_top = Some(area_layer_id) == ctx.top_layer_id();
-        let mut area = area.begin(ctx);
+        // RushStudio patch: see `fit.rs`.
+        let fit = super::fit::Fit::load(ctx, area_id);
+        let mut area = area.fit_into(&fit).begin(ctx);
+        let scroll = if fit.scroll { scroll.vscroll(true) } else { scroll };
 
         // Title-bar-drag mode: throw away any drag-from-anywhere movement
         // `Area::begin` may have applied. The title-bar pre-begin step above
@@ -689,6 +702,19 @@ impl Window<'_> {
             }
             state.set_left_top_pos(area::round_area_position(ctx, state.left_top_pos()));
         }
+        if fit.on && touch.is_some() {
+            let now = ctx.cumulative_pass_nr();
+            ctx.data_mut(|d| d.insert_temp(Id::new("rush_windows_up"), now));
+            // A phone held upright has no room to have it anywhere but in the middle.
+            if fit.room.width() < 560.0 {
+                let state = area.state_mut();
+                if let Some(size) = state.size {
+                    let left = fit.local_room().center().x - size.x * 0.5;
+                    let top = state.left_top_pos().y;
+                    state.set_left_top_pos(area::round_area_position(ctx, pos2(left, top)));
+                }
+            }
+        }
 
         area.with_widget_info(|| {
             WidgetInfo::labeled(
@@ -702,7 +728,7 @@ impl Window<'_> {
             // Prevent window from becoming larger than the constrain rect.
             // `resize.max_size` is still in outer-window coordinates here, matching `constrain_rect`.
             let constrain_rect = area.constrain_rect();
-            let room = if touch.is_some() { 16.0 } else { 0.0 };
+            let room = if touch.is_some() && !fit.on { 16.0 } else { 0.0 };
             let max_width = constrain_rect.width() - room;
             let max_height = constrain_rect.height() - room;
             resize.max_size.x = resize.max_size.x.min(max_width);
@@ -729,6 +755,7 @@ impl Window<'_> {
         if let Some(touch) = touch {
             area_content_ui.set_style(touch);
         }
+        fit.style(&mut area_content_ui);
 
         if is_open {
             // `Area` already takes care of fade-in animations,
@@ -806,6 +833,7 @@ impl Window<'_> {
                 );
             }
             // END FRAME --------------------------------
+            fit.done(ctx, area_id, area_layer_id, outer_rect.size());
 
             collapsing.store(ctx);
 
@@ -1359,6 +1387,7 @@ fn title_ui(
     {
         first_text.shrink = true;
     }
+    let words = title.text().map(|t| t.into_owned());
     atoms.extend_right(title);
 
     atoms.push_right(Atom::grow());
@@ -1370,6 +1399,18 @@ fn title_ui(
     let spacing = ui.spacing().item_spacing.x;
 
     let mut child_ui = ui.new_child(UiBuilder::new());
+
+    // RushStudio patch: a long title gets smaller before it loses words.
+    if touch && let Some(words) = words {
+        let font = TextStyle::Heading.resolve(child_ui.style());
+        let whole = child_ui.fonts_mut(|f| f.layout_no_wrap(words, font.clone(), Color32::WHITE).size().x);
+        let width = if auto_sized { ui.response().rect.width() } else { child_ui.available_width() };
+        let room = width - frame.inner_margin.sum().x - 48.0 - spacing * 2.0;
+        if room > 80.0 && whole > room {
+            let size = font.size * (room / whole).max(0.7) - 0.2;
+            child_ui.style_mut().text_styles.insert(TextStyle::Heading, crate::FontId::new(size, font.family));
+        }
+    }
 
     let mut layout = AtomLayout::new(atoms)
         .gap(spacing)

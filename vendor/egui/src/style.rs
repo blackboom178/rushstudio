@@ -339,6 +339,11 @@ pub struct Style {
 
     /// Use a more compact style for menus.
     pub compact_menu_style: bool,
+
+    /// RushStudio patch: rows break and widths give way, inside a window that
+    /// is wider than the phone. See `containers/fit.rs`.
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub narrow: bool,
 }
 
 #[test]
@@ -1445,6 +1450,7 @@ impl Default for Style {
             always_scroll_the_only_direction: false,
             scroll_animation: ScrollAnimation::default(),
             compact_menu_style: true,
+            narrow: false,
         }
     }
 }
@@ -1803,6 +1809,7 @@ impl Style {
             always_scroll_the_only_direction,
             scroll_animation,
             compact_menu_style,
+            narrow: _,
         } = self;
 
         crate::Grid::new("_options").show(ui, |ui| {

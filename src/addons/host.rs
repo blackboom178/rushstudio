@@ -2224,7 +2224,7 @@ impl AddonHost {
                 .default_size(egui::vec2(width, height))
                 .min_size(egui::vec2(260.0, 140.0))
                 .max_size(egui::vec2(
-                    (screen.width() - 32.0).max(320.0),
+                    (screen.width() - 32.0).max(crate::rush::kit::floor(320.0)),
                     (screen.height() - 32.0).max(240.0),
                 ))
                 .show(ctx, |ui| {
@@ -6043,6 +6043,22 @@ fn fingerprint_runtime(rt: &AddonRuntimeFiles) -> u64 {
         v.hash(&mut h);
     }
     h.finish()
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl AddonHost {
+    pub(crate) fn sample_prompt(&mut self) {
+        self.pending_prompts.push_back(PendingPermissionPrompt {
+            addon_id: "a-long-addon-name".into(),
+            addon_name: "An addon with a long name for a phone".into(),
+            version: "1.2.3".into(),
+            author: "a_builder_with_a_long_name".into(),
+            source_label: "/storage/emulated/0/Documents/RushStudio/addons/a-long-addon-name".into(),
+            requested: rustudio_addons::Capability::ALL.iter().copied().collect(),
+            newly_added: Default::default(),
+        });
+    }
 }
 
 #[cfg(test)]

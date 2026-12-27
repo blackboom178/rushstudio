@@ -1,8 +1,8 @@
 //! Frame container
 
 use crate::{
-    InnerResponse, Response, Sense, Style, Ui, UiBuilder, UiKind, UiStackInfo, epaint,
-    layers::ShapeIdx,
+    Align, Id, InnerResponse, Response, Sense, Style, Ui, UiBuilder, UiKind, UiStackInfo, epaint,
+    layers::ShapeIdx, pos2, vec2,
 };
 use epaint::{Color32, CornerRadius, Margin, MarginF32, Rect, Shadow, Shape, Stroke};
 
@@ -366,6 +366,9 @@ pub struct Prepared {
 
     /// Add your widgets to this UI so it ends up within the frame.
     pub content_ui: Ui,
+
+    /// Where it remembers how tall its content is, and what it took that to be.
+    badge: Option<(Id, f32)>,
 }
 
 impl Frame {
@@ -385,6 +388,20 @@ impl Frame {
         max_content_rect.max.x = max_content_rect.max.x.max(max_content_rect.min.x);
         max_content_rect.max.y = max_content_rect.max.y.max(max_content_rect.min.y);
 
+        // RushStudio patch: a row on a phone is as tall as a finger, and a badge in it
+        // became as tall as the row. It gets the height its words had, in the middle.
+        let mut badge = None;
+        if ui.layout().is_horizontal() && ui.layout().vertical_align() == Align::Center && !ui.layout().vertical_justify() && super::fit::in_touch_window(ui) {
+            let id = ui.next_auto_id().with("rush_badge");
+            let known = ui.ctx().data(|d| d.get_temp::<f32>(id));
+            let height = known.unwrap_or(14.0);
+            badge = Some((id, height));
+            if height < max_content_rect.height() {
+                let top = max_content_rect.center().y - height * 0.5;
+                max_content_rect = Rect::from_min_size(pos2(max_content_rect.min.x, top), vec2(max_content_rect.width(), height));
+            }
+        }
+
         let content_ui = ui.new_child(
             UiBuilder::new()
                 .ui_stack_info(UiStackInfo::new(UiKind::Frame).with_frame(self))
@@ -395,6 +412,7 @@ impl Frame {
             frame: self,
             where_to_put_background,
             content_ui,
+            badge,
         }
     }
 
@@ -484,6 +502,13 @@ impl Prepared {
     ///
     /// Returns the outer rect, i.e. including the outer margin.
     pub fn end(self, ui: &mut Ui) -> Response {
+        if let Some((id, taken)) = self.badge {
+            let height = self.content_ui.min_rect().height();
+            if (height - taken).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(id, height));
+                ui.ctx().request_discard("a badge on a phone");
+            }
+        }
         self.paint(ui);
         self.allocate_space(ui)
     }

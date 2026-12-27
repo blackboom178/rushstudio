@@ -40,6 +40,15 @@ mod rush_home;
 pub use rush_home::{HomeSheet, HomeState, HomeTab};
 pub(crate) use rush_home::{mode_art, picture, ring, template_picture};
 pub mod template_prefs;
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_opening(&mut self, name: &str) {
+        self.start.opening = Some(OpeningTemplate { name: name.into(), universe_id: 0, started: Instant::now(), painted: false });
+    }
+}
+
 #[cfg(test)]
 mod studio_diff;
 pub mod templates;
@@ -1117,11 +1126,11 @@ impl Editor {
         let modal_w = (ctx.content_rect().width() - 48.0).clamp(240.0, 360.0);
         egui::Modal::new(egui::Id::new("start_opening_modal"))
             .frame(
-                egui::Frame::new()
+                crate::rush::kit::dialog_frame(egui::Frame::new()
                     .fill(theme::panel_dark())
                     .stroke(Stroke::new(1.0, theme::divider()))
                     .corner_radius(CornerRadius::same(8))
-                    .inner_margin(22.0),
+                    .inner_margin(22.0)),
             )
             .show(ctx, |ui| {
                 ui.set_width(modal_w);
@@ -1146,6 +1155,8 @@ impl Editor {
                         } else {
                             format!("Opening {name}…")
                         };
+                        // (The name is right above; a long one wouldn't fit twice.)
+                        let status = if name.chars().count() > 22 { if parsing { "Loading…".into() } else { "Opening…".into() } } else { status };
                         let text_w = ui.fonts_mut(|f| {
                             f.layout_no_wrap(status.clone(), egui::FontId::proportional(14.0), theme::text()).size().x
                         });

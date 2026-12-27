@@ -17,6 +17,8 @@ use rustudio_account::{
     SaveOutcome, TeamCreateStatus, VersionType,
 };
 
+#[allow(unused_imports)]
+use crate::rush::kit;
 use crate::app::{Editor, Level, PendingAction};
 use rustudio_core::doc::{DocKind, Document};
 use rustudio_engine::theme;
@@ -5088,6 +5090,23 @@ impl Editor {
     fn tc_confirm_modal(&mut self, ctx: &egui::Context) {
         let Some(origin) = self.cloud.tc_confirm.clone() else { return; };
         let mut choice: Option<&str> = None;
+        if kit::touch() {
+            let picked = kit::ask(
+                ctx,
+                "tc_confirm_modal",
+                "This game has Team Create on",
+                |ui| {
+                    ui.label(RichText::new(&origin.experience).color(theme::text()));
+                    ui.label(
+                        "Joining the live session from RushStudio is unofficial. Roblox could act against your account, \
+                         and edits may not always arrive. A copy is safe: nobody else sees what you change in it.",
+                    );
+                    ui.checkbox(&mut self.cloud.tc_dont_show_again, "Don't ask again");
+                },
+                &[("Open a copy (safe)", kit::Kind::Primary), ("Join the live session anyway", kit::Kind::Danger), ("Cancel", kit::Kind::Quiet)],
+            );
+            choice = picked.map(|i| ["copy", "join", "cancel"][i]);
+        } else {
         egui::Window::new("Team Create Warning")
             .id(egui::Id::new("tc_confirm_modal"))
             .collapsible(false)
@@ -5131,6 +5150,7 @@ impl Editor {
                     }
                 });
             });
+        }
         match choice {
             Some("join") => {
                 self.cloud.tc_confirm = None;
@@ -5363,6 +5383,23 @@ impl Editor {
     fn conflict_modal(&mut self, ctx: &egui::Context) {
         let Some(c) = self.cloud.conflict else { return };
         let mut pick: Option<u8> = None;
+        if kit::touch() {
+            let live = self.cloud.status.as_ref().is_some_and(|(_, s)| s.enabled == Some(true));
+            let theirs = format!("Open version {} instead", c.server);
+            let picked = kit::ask(
+                ctx,
+                "cloud_conflict",
+                "Someone saved this place since you opened it",
+                |ui| {
+                    ui.label(format!("You opened version {}, and Roblox now has version {}. Saving puts your version on top of theirs. Opening theirs drops your unsaved changes.", c.opened, c.server));
+                    if live {
+                        ui.label(RichText::new("Team Create is on for this game. Open the live session again to bring both together.").color(theme::warn()));
+                    }
+                },
+                &[("Save mine on top", kit::Kind::Danger), (&theirs, kit::Kind::Quiet), ("Cancel", kit::Kind::Quiet)],
+            );
+            pick = picked.map(|i| i as u8);
+        } else {
         egui::Modal::new(egui::Id::new("cloud_conflict")).show(ctx, |ui| {
             ui.set_max_width(440.0);
             ui.label(RichText::new("Someone saved this place since you opened it").strong());
@@ -5393,6 +5430,7 @@ impl Editor {
                 }
             });
         });
+        }
         match pick {
             Some(0) => {
                 self.cloud.conflict = None;
@@ -5422,6 +5460,19 @@ impl Editor {
         let Some(vt) = self.cloud.confirm_copy_save else { return };
         let exp = self.game.doc.cloud.as_ref().map(|o| o.experience.clone()).unwrap_or_default();
         let mut pick: Option<bool> = None;
+        if kit::touch() {
+            let publish = vt == VersionType::Published;
+            let picked = kit::ask(
+                ctx,
+                "cloud_copy_save",
+                "This is a copy",
+                |ui| {
+                    ui.label(format!("Other people may be working on {exp}. {} replaces what's on Roblox with your copy.", if publish { "Publishing" } else { "Saving" }));
+                },
+                &[(if publish { "Publish mine anyway" } else { "Save mine anyway" }, kit::Kind::Danger), ("Cancel", kit::Kind::Quiet)],
+            );
+            pick = picked.map(|i| i == 0);
+        } else {
         egui::Modal::new(egui::Id::new("cloud_copy_save")).show(ctx, |ui| {
             ui.set_max_width(460.0);
             ui.label(RichText::new("This is a local copy").strong());
@@ -5439,6 +5490,7 @@ impl Editor {
                 }
             });
         });
+        }
         if let Some(go) = pick {
             self.cloud.confirm_copy_save = None;
             if go {
@@ -5451,6 +5503,23 @@ impl Editor {
         let Some(e) = self.cloud.save_error.clone() else { return };
         let mut close = false;
         let mut save_as = false;
+        if kit::touch() {
+            let local = e == rustudio_core::local_assets::LOCAL_SAVE_WARNING;
+            let mut all = vec![("Save to a file instead", kit::Kind::Tinted), ("OK", kit::Kind::Quiet)];
+            if local {
+                all.insert(0, ("Open Local Assets", kit::Kind::Primary));
+            }
+            let picked = kit::ask(ctx, "cloud_save_error", "Not saved to Roblox", |ui| { ui.label(&e); }, &all);
+            match picked.map(|i| i + usize::from(!local)) {
+                Some(0) => {
+                    self.open_local_assets();
+                    close = true;
+                }
+                Some(1) => save_as = true,
+                Some(_) => close = true,
+                None => {}
+            }
+        } else {
         egui::Modal::new(egui::Id::new("cloud_save_error")).show(ctx, |ui| {
             ui.set_max_width(460.0);
             ui.label(RichText::new("Not saved to Roblox").strong());
@@ -5468,6 +5537,7 @@ impl Editor {
                 }
             });
         });
+        }
         if close || save_as {
             self.cloud.save_error = None;
         }
@@ -5496,8 +5566,10 @@ impl Editor {
         let mut open = true;
         let mut todo: Vec<PickerDo> = Vec::new();
         let screen = ctx.content_rect();
-        let max_size = (screen.size() - egui::vec2(32.0, 48.0)).max(egui::vec2(360.0, 320.0));
-        let def_size = egui::vec2(720.0, 560.0).min(max_size);
+        let touch = kit::touch();
+        let least = if touch { egui::vec2(240.0, 220.0) } else { egui::vec2(360.0, 320.0) };
+        let max_size = (screen.size() - if touch { egui::vec2(16.0, 60.0) } else { egui::vec2(32.0, 48.0) }).max(least);
+        let def_size = egui::vec2(720.0, if touch { 720.0 } else { 560.0 }).min(max_size);
         let def_pos = screen.center() - def_size * 0.5;
         let window_frame = egui::Frame::window(&ctx.global_style())
             .fill(theme::panel())
@@ -5581,19 +5653,23 @@ impl Editor {
         let c = &mut self.cloud;
         let dark = theme::is_dark();
         let header_bg = if dark { theme::panel_dark() } else { theme::faint_bg() };
+        let header_bg = if kit::touch() { egui::Color32::TRANSPARENT } else { header_bg };
         let footer_bg = header_bg;
         let card_bg = if dark { theme::panel_dark() } else { theme::faint_bg() };
         let card_border = theme::divider().gamma_multiply(if dark { 0.72 } else { 0.85 });
 
         let full = ui.available_rect_before_wrap();
-        let full_w = full.width().max(480.0);
-        let full_h = full.height().max(320.0);
+        let touch = kit::touch();
+        let full_w = full.width().max(if touch { 220.0 } else { 480.0 });
+        let full_h = full.height().max(if touch { 200.0 } else { 320.0 });
         let full = egui::Rect::from_min_size(full.min, egui::vec2(full_w, full_h));
+        // A phone held upright: tabs that scroll, buttons under the names.
+        let narrow = touch && full_w < PICKER_NARROW;
         ui.allocate_rect(full, egui::Sense::hover());
 
         let has_err = c.url_error.is_some() || c.open_error.is_some();
         let header_h = 46.0;
-        let footer_h = if has_err { 74.0 } else { 52.0 };
+        let footer_h = if has_err { 74.0 } else { 52.0 } + if touch { 8.0 } else { 0.0 };
         let header_rect = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), header_h));
         let footer_rect = egui::Rect::from_min_max(
             egui::pos2(full.min.x, (full.max.y - footer_h).max(header_rect.max.y + 120.0)),
@@ -5617,22 +5693,40 @@ impl Editor {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         header_ui.spacing_mut().item_spacing.x = 6.0;
-        for t in PickerTab::ALL {
-            let selected = c.tab == t;
-            let tab_icon = match t {
-                PickerTab::Recent => "clock",
-                PickerTab::Mine => "world",
-                PickerTab::Groups => "users",
-                PickerTab::Shared => "share",
-            };
-            if picker_tab_pill(&mut header_ui, tab_icon, t.label(), selected).clicked() {
-                todo.push(PickerDo::Tab(t));
+        let mut tabs = |ui: &mut egui::Ui| {
+            for t in PickerTab::ALL {
+                let selected = c.tab == t;
+                let tab_icon = match t {
+                    PickerTab::Recent => "clock",
+                    PickerTab::Mine => "world",
+                    PickerTab::Groups => "users",
+                    PickerTab::Shared => "share",
+                };
+                if picker_tab_pill(ui, tab_icon, t.label(), selected).clicked() {
+                    todo.push(PickerDo::Tab(t));
+                }
             }
+        };
+        if narrow {
+            let busy = if c.busy() { 24.0 } else { 0.0 };
+            egui::ScrollArea::horizontal()
+                .id_salt("cloud_picker_tabs")
+                .max_width(header_ui.available_width() - 42.0 - busy)
+                .auto_shrink([false, true])
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                .show(&mut header_ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        tabs(ui);
+                    });
+                });
+        } else {
+            tabs(&mut header_ui);
         }
         header_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let busy = c.busy();
             let (rr, r_resp) = ui.allocate_exact_size(
-                egui::vec2(82.0, 28.0),
+                egui::vec2(if narrow { 34.0 } else { 82.0 }, 28.0),
                 if busy { egui::Sense::hover() } else { egui::Sense::click() },
             );
             let hovered = !busy && r_resp.hovered();
@@ -5654,17 +5748,19 @@ impl Editor {
             );
             let fg = if busy { theme::text_dim() } else { theme::text() };
             let ir = egui::Rect::from_center_size(
-                egui::pos2(rr.min.x + 16.0, rr.center().y),
+                egui::pos2(rr.min.x + if narrow { 17.0 } else { 16.0 }, rr.center().y),
                 egui::Vec2::splat(13.5),
             );
             rustudio_engine::ti::paint(p, ir, "refresh", fg);
-            p.text(
-                egui::pos2(ir.max.x + 5.0, rr.center().y),
-                egui::Align2::LEFT_CENTER,
-                "Refresh",
-                egui::FontId::proportional(12.5),
-                fg,
-            );
+            if !narrow {
+                p.text(
+                    egui::pos2(ir.max.x + 5.0, rr.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    "Refresh",
+                    egui::FontId::proportional(12.5),
+                    fg,
+                );
+            }
             if hovered {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
@@ -5692,6 +5788,14 @@ impl Editor {
                 .corner_radius(egui::CornerRadius::same(8))
                 .inner_margin(egui::Margin::symmetric(12, 8))
                 .show(&mut body_ui, |ui| {
+                    if narrow {
+                        ui.label(RichText::new("Sign in to Roblox to see your experiences. Until then, only places you already opened on this phone can open.").size(12.5).color(theme::text()));
+                        ui.add_space(4.0);
+                        if ui.button("Sign in").clicked() {
+                            todo.push(PickerDo::Account);
+                        }
+                        return;
+                    }
                     ui.horizontal(|ui| {
                         let (ir, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
                         rustudio_engine::ti::paint(ui.painter(), ir, "alert-triangle", theme::warn());
@@ -5861,17 +5965,23 @@ impl Editor {
                     ui.horizontal(|ui| {
                         let (ir, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
                         rustudio_engine::ti::paint(ui.painter(), ir, "history", theme::accent());
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(format!("Versions of {name}"))
-                                    .size(13.0)
-                                    .strong()
-                                    .color(theme::text()),
-                            )
-                            .truncate(),
-                        );
+                        let room = ui.available_width() - 34.0;
+                        ui.scope(|ui| {
+                            if touch {
+                                ui.set_max_width(room.max(40.0));
+                            }
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(format!("Versions of {name}"))
+                                        .size(13.0)
+                                        .strong()
+                                        .color(theme::text()),
+                                )
+                                .truncate(),
+                            );
+                        });
                         let cached = c.cache.cached_versions(p_id);
-                        if !cached.is_empty() {
+                        if !cached.is_empty() && !narrow {
                             let list: Vec<String> = cached.iter().take(4).map(|v| format!("v{v}")).collect();
                             ui.label(
                                 RichText::new(format!("· cached: {}", list.join(", ")))
@@ -5968,11 +6078,11 @@ impl Editor {
                     }
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Version #:").size(12.0).color(theme::text_dim()));
+                        ui.label(RichText::new(if narrow { "Version" } else { "Version #:" }).size(12.0).color(theme::text_dim()));
                         ui.add(
                             egui::TextEdit::singleline(&mut c.version_input)
-                                .desired_width(78.0)
-                                .hint_text("e.g. 42"),
+                                .desired_width(if narrow { 44.0 } else { 78.0 })
+                                .hint_text(if narrow { "42" } else { "e.g. 42" }),
                         );
                         let v = c.version_input.trim().parse::<u64>().ok().filter(|v| *v > 0);
                         if ui
@@ -5998,13 +6108,15 @@ impl Editor {
         footer_ui.horizontal(|ui| {
             let (ir, _) = ui.allocate_exact_size(egui::vec2(15.0, 15.0), egui::Sense::hover());
             rustudio_engine::ti::paint(ui.painter(), ir, "link", theme::text_dim());
+            if !narrow {
             ui.label(RichText::new("Place ID or URL").size(12.5).color(theme::text_dim()));
+            }
             let open_btn_w = 78.0;
             let input_w = (ui.available_width() - open_btn_w - 10.0).max(120.0);
             let r = ui.add(
                 egui::TextEdit::singleline(&mut c.url_input)
-                    .hint_text("roblox.com/games/… or place ID")
-                    .desired_width(input_w),
+                    .hint_text(if narrow { "Place ID or URL" } else { "roblox.com/games/… or place ID" })
+                    .desired_width(if touch { (input_w - 12.0).max(60.0) } else { input_w }),
             );
             let can_open = !c.url_input.trim().is_empty();
             let accent = theme::accent();
@@ -6054,9 +6166,17 @@ enum PickerDo {
 }
 
 const PICKER_ROW_H: f32 = 64.0;
+/// Below this a window is as wide as a phone held upright.
+const PICKER_NARROW: f32 = 480.0;
+
+/// (height of a row, its buttons go under the name)
+fn picker_row_h(w: f32) -> (f32, bool) {
+    let under = kit::touch() && w < PICKER_NARROW - 28.0;
+    (if under { PICKER_ROW_H + 48.0 } else { PICKER_ROW_H }, under)
+}
 const PICKER_THUMB_SZ: f32 = 46.0;
 
-fn picker_elide(p: &egui::Painter, text: &str, font: &egui::FontId, max_w: f32) -> String {
+pub(crate) fn picker_elide(p: &egui::Painter, text: &str, font: &egui::FontId, max_w: f32) -> String {
     if max_w <= 8.0 || text.is_empty() {
         return String::new();
     }
@@ -6142,7 +6262,7 @@ fn paint_picker_thumb(p: &egui::Painter, r: egui::Rect, c: &CloudUi, universe: u
     );
 }
 
-fn picker_tab_pill(ui: &mut egui::Ui, icon: &str, label: &str, selected: bool) -> egui::Response {
+pub(crate) fn picker_tab_pill(ui: &mut egui::Ui, icon: &str, label: &str, selected: bool) -> egui::Response {
     let font = egui::FontId::proportional(12.5);
     let text_w = ui.painter().layout_no_wrap(label.to_string(), font.clone(), theme::text()).size().x;
     let icon_sz = 14.0;
@@ -6200,7 +6320,7 @@ fn picker_empty_state(ui: &mut egui::Ui, icon: &str, title: &str, subtitle: &str
         ui.add_space(10.0);
         ui.label(RichText::new(title).size(14.5).strong().color(theme::text()));
         ui.add_space(4.0);
-        ui.set_max_width(380.0);
+        ui.set_max_width(ui.available_width().min(380.0));
         ui.add(egui::Label::new(RichText::new(subtitle).size(12.5).color(theme::text_dim())).wrap());
     });
 }
@@ -6230,7 +6350,9 @@ fn picker_row_card(
 ) -> bool {
     let dark = theme::is_dark();
     let row_w = ui.available_width();
-    let (row_rect, _) = ui.allocate_exact_size(egui::vec2(row_w, PICKER_ROW_H), egui::Sense::empty());
+    let (row_h, under) = picker_row_h(row_w);
+    let (whole, _) = ui.allocate_exact_size(egui::vec2(row_w, row_h), egui::Sense::empty());
+    let row_rect = whole.with_max_y(whole.min.y + PICKER_ROW_H);
 
     let pad_x = 10.0;
     let thumb_rect = egui::Rect::from_min_size(
@@ -6241,7 +6363,12 @@ fn picker_row_card(
         egui::pos2((row_rect.max.x - pad_x - actions_w).max(thumb_rect.max.x + 24.0), row_rect.min.y),
         egui::pos2(row_rect.max.x - pad_x, row_rect.max.y),
     );
-    let body_hit_rect = egui::Rect::from_min_max(row_rect.min, egui::pos2(actions_rect.min.x - 4.0, row_rect.max.y));
+    let (actions_rect, text_end) = if under {
+        (egui::Rect::from_min_max(egui::pos2(row_rect.min.x + pad_x, row_rect.max.y - 4.0), whole.max - egui::vec2(pad_x, 10.0)), whole.max.x)
+    } else {
+        (actions_rect, actions_rect.min.x)
+    };
+    let body_hit_rect = egui::Rect::from_min_max(row_rect.min, egui::pos2(text_end - 4.0, row_rect.max.y));
     let body_resp = ui.interact(body_hit_rect, ui.id().with(id_salt), egui::Sense::click());
     let hovered = ui.rect_contains_pointer(row_rect);
 
@@ -6259,14 +6386,14 @@ fn picker_row_card(
         theme::divider().gamma_multiply(if dark { 0.65 } else { 0.85 })
     };
     let p = ui.painter();
-    p.rect_filled(row_rect, cr, fill);
-    p.rect_stroke(row_rect, cr, egui::Stroke::new(1.0, stroke_col), egui::StrokeKind::Inside);
+    p.rect_filled(whole, cr, fill);
+    p.rect_stroke(whole, cr, egui::Stroke::new(1.0, stroke_col), egui::StrokeKind::Inside);
 
     paint_picker_thumb(p, thumb_rect, c, universe, title);
 
     // Strictly bounded middle text zone: NEVER overlaps the right action buttons.
     let text_left = thumb_rect.max.x + 12.0;
-    let text_right = (actions_rect.min.x - 12.0).max(text_left + 16.0);
+    let text_right = (text_end - 12.0).max(text_left + 16.0);
     let text_rect = egui::Rect::from_min_max(
         egui::pos2(text_left, row_rect.min.y + 8.0),
         egui::pos2(text_right, row_rect.max.y - 8.0),
@@ -6368,7 +6495,7 @@ fn experience_list(
         }
         return;
     }
-    let row_stride = PICKER_ROW_H + 6.0;
+    let row_stride = picker_row_h(ui.available_width()).0 + 6.0;
     let mut visible: Vec<u64> = Vec::new();
     for e in exps {
         let expanded = c.expanded.contains(&e.id);
@@ -6955,6 +7082,50 @@ pub(crate) fn saved_place_terrain_of_place(bytes: &[u8]) -> Option<SavedPlaceTer
 #[cfg(test)]
 pub(crate) fn smooth_grid_of_place(bytes: &[u8]) -> Option<Vec<u8>> {
     saved_place_terrain_of_place(bytes)?.smooth_grid
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl CloudUi {
+    pub(crate) fn sample_saving(&mut self) {
+        self.save_pending = true;
+    }
+    pub(crate) fn sample_upload(&mut self, doc: u64, mode: VersionType, error: Option<String>) {
+        self.upload_mode = Some((doc, mode));
+        self.upload_result = error.map(Err);
+    }
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_cloud(&mut self, what: &str) {
+        let me = crate::rush::show::origin(true);
+        let exp = |id: u64, name: &str, team| Experience {
+            id,
+            name: name.into(),
+            root_place_id: Some(id),
+            creator_type: rustudio_account::CreatorKind::User,
+            creator_id: 1,
+            creator_name: me.creator_name.clone(),
+            updated: "2026-12-27T08:15:31Z".into(),
+            team_create: Some(team),
+        };
+        match what {
+            "team-create" => self.cloud.tc_confirm = Some(me),
+            _ => {
+                self.cloud.open = true;
+                self.cloud.tab = PickerTab::Mine;
+                self.cloud.lists.insert(
+                    ExperienceSource::Mine,
+                    Paged { list: Some(Ok(vec![exp(1, &me.experience, true), exp(2, "My Obby", false)])), more: false, ..Default::default() },
+                );
+                if what == "versions" {
+                    self.cloud.versions_of = Some((me.place_id, me.experience));
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

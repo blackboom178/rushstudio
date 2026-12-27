@@ -1391,7 +1391,7 @@ impl Editor {
         );
         let narrow_screen = safe.width() < 720.0;
         let pad = if narrow_screen { Vec2::splat(12.0) } else { Vec2::splat(40.0) };
-        let max_size = (safe.size() - pad).max(Vec2::new(260.0, 260.0));
+        let max_size = (safe.size() - pad).max(Vec2::splat(crate::rush::kit::floor(260.0)));
         let def_size = Vec2::new(940.0, 630.0).min(max_size);
         let min_size = Vec2::new(720.0, 460.0).min(max_size);
         let def_pos = safe.center() - def_size * 0.5;
@@ -1418,7 +1418,7 @@ impl Editor {
                 let compact = avail.width() < 720.0;
                 let full = Rect::from_min_size(
                     avail.min,
-                    Vec2::new(avail.width().max(260.0), avail.height().max(240.0)),
+                    Vec2::new(avail.width().max(crate::rush::kit::floor(260.0)), avail.height().max(crate::rush::kit::floor(240.0))),
                 );
                 ui.allocate_rect(full, Sense::hover());
 
@@ -1433,7 +1433,7 @@ impl Editor {
                 );
 
                 let content_outer = if compact {
-                    let tab_h = if crate::rush::kit::touch() { 104.0 } else { 74.0_f32.min((body_h * 0.35).max(58.0)) };
+                    let tab_h = if crate::rush::kit::low(ui.ctx()) { 56.0 } else if crate::rush::kit::touch() { 104.0 } else { 74.0_f32.min((body_h * 0.35).max(58.0)) };
                     let tab_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), tab_h));
                     let top_sep = Rect::from_min_size(
                         Pos2::new(full.min.x, tab_rect.max.y),
@@ -1542,7 +1542,7 @@ impl Editor {
                             .id_salt(("gs_scroll", self.game_settings.page))
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                ui.set_width((content_inner.width() - 12.0).max(200.0));
+                                ui.set_width((content_inner.width() - 12.0).max(120.0));
                                 self.draw_page_content(
                                     ui,
                                     &mut trigger_retry,
@@ -1731,7 +1731,8 @@ impl Editor {
                     .corner_radius(CornerRadius::same(3))
                     .inner_margin(egui::Margin::symmetric(6, 2))
                     .show(ui, |ui| {
-                        ui.label(RichText::new(badge).size(10.5).color(pill_fg));
+                        ui.spacing_mut().interact_size.y = 0.0;
+                    ui.label(RichText::new(badge).size(10.5).color(pill_fg));
                     });
             });
 
@@ -1789,6 +1790,14 @@ impl Editor {
     }
 
     fn draw_compact_tabs(&mut self, ui: &mut egui::Ui) {
+        // On a phone's side there's no room for the name above the tabs.
+        if !crate::rush::kit::low(ui.ctx()) {
+            self.draw_compact_name(ui);
+        }
+        self.draw_compact_tab_row(ui);
+    }
+
+    fn draw_compact_name(&mut self, ui: &mut egui::Ui) {
         let (title, badge, is_cloud) = match &self.game.doc.cloud {
             Some(o) => {
                 let name = if !o.experience.is_empty() {
@@ -1825,12 +1834,15 @@ impl Editor {
                 .corner_radius(CornerRadius::same(3))
                 .inner_margin(egui::Margin::symmetric(6, 2))
                 .show(ui, |ui| {
+                    ui.spacing_mut().interact_size.y = 0.0;
                     ui.label(RichText::new(badge).size(10.5).color(pill_fg));
                 });
             ui.add(egui::Label::new(RichText::new(title).strong().size(12.5).color(theme::text())).truncate());
         });
         ui.add_space(4.0);
+    }
 
+    fn draw_compact_tab_row(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::horizontal()
             .id_salt("gs_compact_tabs")
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
@@ -2219,7 +2231,7 @@ impl Editor {
 
             // Experience Icon
             setting_row(ui, "Game Icon", |ui| {
-                ui.horizontal(|ui| {
+                side_by_side(ui, |ui| {
                     let tex = pending_icon_tex.as_ref().or(remote_icon_tex.as_ref());
                     egui::Frame::NONE
                         .fill(theme::panel_dark())
@@ -2298,8 +2310,8 @@ impl Editor {
                         .corner_radius(CornerRadius::same(5))
                         .inner_margin(egui::Margin::same(8))
                         .show(ui, |ui| {
-                            ui.set_width(420.0);
-                            ui.horizontal(|ui| {
+                            ui.set_width(ui.available_width().min(420.0));
+                            side_by_side(ui, |ui| {
                                 let preview_size = Vec2::new(112.0, 63.0);
                                 if let Some(tex) = t.image_id.and_then(|id| remote_textures.get(&id)) {
                                     ui.image(egui::load::SizedTexture::new(tex.id(), preview_size));
@@ -2355,8 +2367,8 @@ impl Editor {
                         .corner_radius(CornerRadius::same(5))
                         .inner_margin(egui::Margin::same(8))
                         .show(ui, |ui| {
-                            ui.set_width(420.0);
-                            ui.horizontal(|ui| {
+                            ui.set_width(ui.available_width().min(420.0));
+                            side_by_side(ui, |ui| {
                                 if let Some(Some(tex)) = pending_thumb_tex.get(pi) {
                                     ui.image(egui::load::SizedTexture::new(tex.id(), Vec2::new(80.0, 45.0)));
                                 }
@@ -2394,7 +2406,7 @@ impl Editor {
                     .corner_radius(CornerRadius::same(5))
                     .inner_margin(egui::Margin::same(12))
                     .show(ui, |ui| {
-                        ui.set_width(420.0);
+                        ui.set_width(ui.available_width().min(420.0));
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("Experience Genre:").size(12.0).color(theme::text_dim()));
                             let raw_genre = snap
@@ -2513,13 +2525,10 @@ impl Editor {
                     .corner_radius(CornerRadius::same(5))
                     .inner_margin(egui::Margin::same(12))
                     .show(ui, |ui| {
-                        ui.set_width(420.0);
-                        egui::Grid::new("gs_place_details").num_columns(2).spacing([16.0, 5.0]).show(ui, |ui| {
-                            let mut kv = |k: &str, v: String| {
-                                ui.label(RichText::new(k).size(12.0).color(theme::text_dim()));
-                                ui.label(RichText::new(v).size(12.0));
-                                ui.end_row();
-                            };
+                        ui.set_width(ui.available_width().min(420.0));
+                        let mut facts: Vec<(&str, String)> = Vec::new();
+                        {
+                            let mut kv = |k: &'static str, v: String| facts.push((k, v));
                             kv("Place", format!("{} ({})", origin.name, origin.place_id));
                             kv("Universe ID", origin.universe_id.to_string());
                             kv(
@@ -2551,7 +2560,23 @@ impl Editor {
                                     None => "Unknown".into(),
                                 },
                             );
-                        });
+                        }
+                        if ui.available_width() < 380.0 {
+                            // One under the other: a grid doesn't break its lines.
+                            for (k, v) in facts {
+                                ui.label(RichText::new(k).size(11.5).color(theme::text_dim()));
+                                ui.label(RichText::new(v).size(12.5));
+                                ui.add_space(4.0);
+                            }
+                        } else {
+                            egui::Grid::new("gs_place_details").num_columns(2).spacing([16.0, 5.0]).show(ui, |ui| {
+                                for (k, v) in facts {
+                                    ui.label(RichText::new(k).size(12.0).color(theme::text_dim()));
+                                    ui.label(RichText::new(v).size(12.0));
+                                    ui.end_row();
+                                }
+                            });
+                        }
                         ui.add_space(6.0);
                         ui.label(
                             RichText::new(snap.team_create.describe())
@@ -2615,7 +2640,7 @@ impl Editor {
                         .corner_radius(CornerRadius::same(5))
                         .inner_margin(egui::Margin::symmetric(12, 10))
                         .show(ui, |ui| {
-                            ui.set_width(420.0);
+                            ui.set_width(ui.available_width().min(420.0));
                             ui.horizontal(|ui| {
                                 if ui.radio(active, "").clicked() {
                                     radio_clicked = true;
@@ -2658,7 +2683,7 @@ impl Editor {
                     .corner_radius(CornerRadius::same(5))
                     .inner_margin(egui::Margin::same(12))
                     .show(ui, |ui| {
-                        ui.set_width(420.0);
+                        ui.set_width(ui.available_width().min(420.0));
                         ui.label(
                             RichText::new(format!("Owner: {}", origin.creator_label()))
                                 .size(12.5)
@@ -3850,10 +3875,15 @@ fn setting_row(ui: &mut egui::Ui, label: &str, body: impl FnOnce(&mut egui::Ui))
         );
         ui.add_space(10.0);
         ui.vertical(|ui| {
-            ui.set_max_width(ui.available_width().max(160.0));
+            ui.set_max_width(ui.available_width().max(crate::rush::kit::floor(160.0).min(ui.available_width().max(80.0))));
             body(ui);
         });
     });
+}
+
+/// A picture beside what belongs to it, or over it on a narrow phone.
+fn side_by_side<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if ui.available_width() < 380.0 { ui.vertical(add).inner } else { ui.horizontal(add).inner }
 }
 
 fn toggle_row(ui: &mut egui::Ui, value: &mut bool, description: &str) {
@@ -3902,6 +3932,27 @@ fn link_button(ui: &mut egui::Ui, text: &str) -> bool {
             .frame(false),
     )
     .clicked()
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_experience(&mut self, what: &str) {
+        let me = crate::rush::show::origin(false);
+        let mut s = GameSettingsSnapshot { can_manage_config: true, has_published_version: true, ..Default::default() };
+        s.config.name = me.experience.clone();
+        s.config.description = "A long description of the game, with everything a player should know before the first round starts.".into();
+        s.monetization.dev_products = (1..4).map(|i| rustudio_account::game_settings::DeveloperProduct { name: format!("{} coins for the shop in the lobby", i * 500), ..Default::default() }).collect();
+        let g = &mut self.game_settings;
+        g.cloud_draft = Some(CloudDraft::from_snapshot(&s));
+        g.snapshot = Some(s);
+        g.loaded_universe = Some(me.universe_id);
+        g.loading = false;
+        g.confirm_discard = what.ends_with("discard");
+        g.confirm_console = what.ends_with("console");
+        g.page = what.rsplit('-').next().and_then(|n| n.parse::<usize>().ok()).and_then(|n| SettingsPage::ALL.get(n).copied()).unwrap_or(SettingsPage::BasicInfo);
+        self.cloud.settings_open = true;
+    }
 }
 
 #[cfg(test)]

@@ -984,6 +984,9 @@ fn line_break(
                 row_start_idx = last_kept_index + 1;
                 row_start_x = paragraph.glyphs[row_start_idx].pos.x;
                 row_break_candidates.forget_before_idx(row_start_idx);
+                // RushStudio patch: only the first row is pushed in. (A long word further
+                // on was moved back by it once more, out of the window at the left.)
+                first_row_indentation = 0.0;
             } else {
                 // Found no place to break, so we have to overrun wrap_width.
             }

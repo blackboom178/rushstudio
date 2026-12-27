@@ -70,6 +70,10 @@ pub struct ShellState {
 }
 
 impl ShellState {
+    #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+    pub(crate) fn on_add_tab(&mut self, tab: usize) {
+        self.add_tab = tab;
+    }
     pub fn show(&mut self, s: ShellSheet) {
         self.sheet = Some(s);
         self.sheet_open = true;
@@ -139,7 +143,7 @@ fn word_cell(ui: &mut Ui, r: Rect, key: &str, icon: &str, name: &str, on: bool, 
         let col = if on { t::accent_ink() } else { t::text() };
         let p = ui.painter();
         ti::paint(p, Rect::from_center_size(pos2(r.center().x, r.center().y - size * 0.68), Vec2::splat(size * 2.0)), icon, col);
-        kit::text_in(p, pos2(r.center().x, r.center().y + size * 1.22), Align2::CENTER_CENTER, name, size, if on { W::Semibold } else { W::Medium }, col, r.width() + 4.0);
+        kit::text_in(p, pos2(r.center().x, r.center().y + size * 1.22), Align2::CENTER_CENTER, name, kit::fit_size(p, name, size, W::Semibold, r.width() - 1.0), if on { W::Semibold } else { W::Medium }, col, r.width() + 4.0);
     });
     resp.clicked()
 }
@@ -537,10 +541,22 @@ impl Editor {
         if pro {
             let h = PRO_TOOLS.len() as f32 * 44.0 + 10.0;
             let y0 = top + TOP;
-            let room = floor - y0;
+            // An open panel takes the lower half: the tools move up beside the game, or
+            // give way when even that is too little. (They covered the panel's name.)
+            let open = self.mobile_ui.open_drawer.filter(|_| portrait);
+            let floor = match open {
+                Some(d) => {
+                    let part = if d.is_wide_bottom_in_landscape() { 0.48 } else { 0.44 };
+                    floor + 2.0 - (screen.height() * part).clamp(160.0, 440.0) - 8.0
+                }
+                None => floor,
+            };
+            let crowded = open.is_some() && (floor - y0 < h || self.mobile_ui.scripts_fullscreen || self.mobile_ui.wide_drawer_fullscreen || crate::android_bridge::ime_height_for(ctx) > 0.0);
+            let room = (floor - y0).max(h);
             let y = if portrait { y0 + ((room - h) * 0.30).max(0.0) } else { y0 + ((room - h) * 0.5).max(0.0) };
-            let r = Rect::from_min_size(pos2(left, y), vec2(54.0, h.min(room)));
-            let covered = wide_bottom || (portrait && self.mobile_ui.open_drawer.is_some() && screen.height() < 780.0);
+            let y = motion::spring(ctx, Id::new("rush_palette_y"), y, Spring::MOVE);
+            let r = Rect::from_min_size(pos2(left, y), vec2(54.0, h.min(bottom - y0)));
+            let covered = wide_bottom || crowded;
             self.rush_palette(ctx, r, presence(ctx, "palette", shown && !covered));
         } else {
             let n = EASY.len() as f32;
@@ -792,7 +808,7 @@ impl Editor {
                     p.rect_filled(d, t::radius(15), kit::pressed_fill(fill, k));
                     let ink = if add || on { t::on_accent() } else { t::text() };
                     ti::paint(p, Rect::from_center_size(d.center(), Vec2::splat(23.0)), j.icon, ink);
-                    kit::text_in(p, pos2(c.center().x, c.bottom() - 9.0), Align2::CENTER_CENTER, j.name, 11.5, if on || add { W::Semibold } else { W::Medium }, t::text(), c.width() + 6.0);
+                    kit::text_in(p, pos2(c.center().x, c.bottom() - 9.0), Align2::CENTER_CENTER, j.name, kit::fit_size(p, j.name, 11.5, W::Semibold, c.width() + 1.0), if on || add { W::Semibold } else { W::Medium }, t::text(), c.width() + 6.0);
                 });
                 if resp.clicked() {
                     hit = Some(j.act);
@@ -939,7 +955,9 @@ impl Editor {
         let shift = if motion::reduced() { Vec2::ZERO } else { from * (1.0 - k) };
         let r = r.translate(shift);
         egui::Area::new(Id::new("rush_paint")).order(Order::Middle).fixed_pos(r.min).constrain(false).interactable(k > 0.5).show(ctx, |ui| {
-            ctx.move_to_top(ui.layer_id());
+            if !egui::containers::fit::windows_up(ctx) {
+                ctx.move_to_top(ui.layer_id());
+            }
             ui.multiply_opacity(k.clamp(0.0, 1.0));
             ui.allocate_rect(r, Sense::click_and_drag());
             kit::glass(ui.painter(), r, 26, Glass::Thick);

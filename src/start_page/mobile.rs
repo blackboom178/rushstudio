@@ -481,7 +481,8 @@ fn empty_state_card(
             .corner_radius(CornerRadius::same(14))
             .inner_margin(Margin::symmetric(20, 26))
             .show(ui, |ui| {
-                ui.set_width((max_w - 40.0).max(180.0));
+                // (The line around it counts too: without that each card is wider than the last.)
+                ui.set_width((max_w - 42.0).max(180.0));
                 ui.vertical_centered(|ui| {
                     let (ir, _) = ui.allocate_exact_size(Vec2::splat(52.0), Sense::hover());
                     ui.painter().circle_filled(ir.center(), 26.0, accent_tint_bg());
@@ -1326,11 +1327,11 @@ impl Editor {
         let modal_w = (ctx.content_rect().width() - 48.0).clamp(280.0, 440.0);
         let modal = egui::Modal::new(egui::Id::new("start_mobile_url_modal"))
             .frame(
-                Frame::new()
+                crate::rush::kit::dialog_frame(Frame::new()
                     .fill(card_bg())
                     .stroke(Stroke::new(1.0, theme::divider()))
                     .corner_radius(CornerRadius::same(14))
-                    .inner_margin(18.0),
+                    .inner_margin(18.0)),
             )
             .show(ctx, |ui| {
                 ui.set_width(modal_w);

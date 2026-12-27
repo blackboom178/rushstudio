@@ -716,6 +716,7 @@ impl Ui {
     /// Set the maximum width of the ui.
     /// You won't be able to shrink it below the current minimum size.
     pub fn set_max_width(&mut self, width: f32) {
+        let width = self.give_way(width);
         self.placer.set_max_width(width);
     }
 
@@ -741,6 +742,7 @@ impl Ui {
             0.0 <= width,
             "Negative width makes no sense, but got: {width}"
         );
+        let width = self.give_way(width);
         self.placer.set_min_width(width);
     }
 
@@ -1338,6 +1340,7 @@ impl Ui {
             desired_size.x >= 0.0 && desired_size.y >= 0.0,
             "Negative desired size: {desired_size:?}"
         );
+        let desired_size = vec2(self.give_way(desired_size.x), desired_size.y);
         let item_spacing = self.spacing().item_spacing;
         let frame_rect = self.placer.next_space(desired_size, item_spacing);
         let child_rect = self.placer.justify_and_align(frame_rect, desired_size);
@@ -2313,7 +2316,8 @@ impl Ui {
     /// See also [`Self::with_layout`] for more options.
     #[inline]
     pub fn horizontal<R>(&mut self, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-        self.horizontal_with_main_wrap_dyn(false, Box::new(add_contents))
+        // RushStudio patch: see `Style::narrow`.
+        self.horizontal_with_main_wrap_dyn(self.style.narrow, Box::new(add_contents))
     }
 
     /// Like [`Self::horizontal`], but allocates the full vertical height and then centers elements vertically.
@@ -2366,6 +2370,13 @@ impl Ui {
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> InnerResponse<R> {
         self.horizontal_with_main_wrap_dyn(true, Box::new(add_contents))
+    }
+
+    /// RushStudio patch: a width that was asked for, inside a window that is
+    /// too wide for the phone. See `Style::narrow`.
+    #[inline]
+    fn give_way(&self, width: f32) -> f32 {
+        if self.style.narrow { width.min(self.max_rect().width().max(0.0)) } else { width }
     }
 
     fn horizontal_with_main_wrap_dyn<'c, R>(
@@ -2472,7 +2483,43 @@ impl Ui {
         layout: Layout,
         add_contents: impl FnOnce(&mut Self) -> R,
     ) -> InnerResponse<R> {
+        let ends = (self.layout().main_dir(), layout.main_dir());
+        if matches!(ends, (Direction::LeftToRight, Direction::RightToLeft) | (Direction::RightToLeft, Direction::LeftToRight))
+            && crate::containers::fit::on()
+        {
+            return self.other_end_dyn(layout, Box::new(add_contents));
+        }
         self.scope_builder(UiBuilder::new().layout(layout), add_contents)
+    }
+
+    /// RushStudio patch: the other end of a row, on a phone. What doesn't fit
+    /// beside what the row starts with goes on a line of its own under it, in
+    /// place of being drawn over it.
+    fn other_end_dyn<'c, R>(&mut self, layout: Layout, add_contents: Box<dyn FnOnce(&mut Self) -> R + 'c>) -> InnerResponse<R> {
+        let id = self.id.with(("rush_other_end", self.next_auto_id_salt));
+        let left = self.available_rect_before_wrap();
+        let need = self.ctx().data(|d| d.get_temp::<f32>(id));
+        let under = need.is_some_and(|need| need > left.width() + 4.0);
+        let mut builder = UiBuilder::new().layout(layout);
+        if under {
+            let row = self.max_rect();
+            let top = self.min_rect().bottom() + self.spacing().item_spacing.y.max(4.0);
+            builder = builder.max_rect(Rect::from_min_size(pos2(row.left(), top), vec2(row.width(), self.spacing().interact_size.y)));
+        }
+        let mut child = self.new_child(builder);
+        let inner = add_contents(&mut child);
+        let response = child.remember_min_rect();
+        let used = child.min_rect();
+        if under {
+            self.placer.expand_to_include_rect(used);
+        } else {
+            self.advance_cursor_after_rect(used);
+            if used.width() > left.width() + 4.0 && !self.is_sizing_pass() {
+                self.ctx().data_mut(|d| d.insert_temp(id, used.width()));
+                self.ctx().request_discard("a row that doesn't fit the phone");
+            }
+        }
+        InnerResponse::new(inner, response)
     }
 
     /// This will make the next added widget centered and justified in the available space.

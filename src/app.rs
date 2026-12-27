@@ -433,7 +433,7 @@ pub struct Editor {
     /// Open / save file dialogs, run off the UI thread (src/file_dialog.rs).
     pub dialogs: crate::file_dialog::Dialogs,
     #[cfg(not(target_arch = "wasm32"))]
-    export_jobs: crate::export_progress::ExportJobs,
+    pub(crate) export_jobs: crate::export_progress::ExportJobs,
     /// Background raw asset export (Sound/Image/Mesh/Animation) completion channel.
     #[cfg(not(target_arch = "wasm32"))]
     pending_asset_export: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
@@ -614,6 +614,16 @@ fn discard_invalid_docks(layout: &mut crate::layout_store::Layout) {
             .is_ok_and(|window| valid_dock_tree(&window.dock)),
         _ => true,
     });
+}
+
+/// See `rush/show.rs`.
+#[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
+impl Editor {
+    pub(crate) fn rush_show_saving(&mut self) {
+        self.game.doc.cloud = Some(crate::rush::show::origin(false));
+        self.cloud.sample_saving();
+        self.confirm_saving = Some(PendingAfterSave { doc_id: self.game.doc.id, action: PendingAction::Close, kind: WaitSaveKind::CloudUpload });
+    }
 }
 
 #[cfg(test)]
@@ -4223,6 +4233,58 @@ impl Editor {
             )
         };
         let upload_busy = self.cloud_upload_pending();
+        if crate::rush::kit::touch() {
+            use crate::rush::kit::{self, Kind};
+            let is_join = matches!(action, PendingAction::JoinTeamCreate(_));
+            match &leave {
+                crate::cloud_ui::live_status::Leave::Ask { lacking, note } if !note.is_empty() => {
+                    let (heading, go) = match &action {
+                        PendingAction::JoinTeamCreate(_) => ("Join without these edits?", "Join anyway"),
+                        PendingAction::ReconnectTeamCreate(_, _) => ("Reconnect without these edits?", "Reconnect anyway"),
+                        _ => ("Leave without these edits?", "Leave anyway"),
+                    };
+                    let picked = kit::ask(ctx, "confirm_discard", heading, |ui| {
+                        ui.label(note);
+                        for item in lacking {
+                            ui.label(format!("• {item}"));
+                        }
+                    }, &[("Save to a file", Kind::Primary), (go, Kind::Danger), ("Cancel", Kind::Quiet)]);
+                    match picked {
+                        Some(0) => self.save_as(),
+                        Some(i) => decided = Some(i == 1),
+                        None => {}
+                    }
+                }
+                _ => {
+                    let body = match (is_join, saves_to_roblox) {
+                        (true, true) => format!("{doc_title} has unsaved changes. Joining loads the version that's on Roblox in place of them."),
+                        (true, false) => format!("{doc_title} has unsaved changes. Joining puts the live version in place of them."),
+                        _ => format!("{doc_title} has changes that aren't saved."),
+                    };
+                    let save = match (is_join, saves_to_roblox) {
+                        (true, true) => "Save to Roblox, then join",
+                        (true, false) => "Save a copy, then join",
+                        _ => "Save first",
+                    };
+                    let busy = saves_to_roblox && upload_busy;
+                    let mut all = vec![(save, Kind::Primary), (if is_join { "Join without saving" } else { "Don't save" }, Kind::Danger), ("Cancel", Kind::Quiet)];
+                    if busy {
+                        all.remove(0);
+                    }
+                    let picked = kit::ask(ctx, "confirm_discard", if is_join { "Save before joining?" } else { "Save your changes?" }, |ui| {
+                        ui.label(body);
+                        if busy {
+                            ui.label("It's being saved to Roblox right now.");
+                        }
+                    }, &all);
+                    match picked.map(|i| i + usize::from(busy)) {
+                        Some(0) => want_save_first = true,
+                        Some(i) => decided = Some(i == 1),
+                        None => {}
+                    }
+                }
+            }
+        } else {
         egui::Modal::new(egui::Id::new("confirm_discard")).show(ctx, |ui| {
             if let crate::cloud_ui::live_status::Leave::Ask { lacking, note } = &leave {
                 if !note.is_empty() {
@@ -4303,6 +4365,7 @@ impl Editor {
                 }
             });
         });
+        }
         if want_save_first {
             self.confirm_discard = None;
             if self.game.play.is_some() {
@@ -8716,7 +8779,7 @@ fn lift_for_keyboard(ctx: &egui::Context) {
     };
     let layers: Vec<egui::LayerId> = ctx.memory(|memory| memory.layer_ids().collect());
     for layer in layers {
-        ctx.set_transform_layer(layer, transform);
+        ctx.set_transform_layer(layer, transform * egui::containers::fit::transform_of(ctx, layer));
     }
 }
 
