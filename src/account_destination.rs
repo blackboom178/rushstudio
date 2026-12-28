@@ -506,6 +506,9 @@ impl Editor {
         if self.cloud_upload_pending() {
             return Err("A Place Publish / Save is already in progress".into());
         }
+        if vt == VersionType::Published && self.mcp.slow.may_be_pressing() {
+            return Err("An AI app was pressing keys here a moment ago, and only you can publish. Wait a few seconds, then press Publish yourself.".into());
+        }
         self.check_beta_publish(vt)
     }
 

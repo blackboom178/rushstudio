@@ -7127,6 +7127,7 @@ impl Game {
         // The in-game menu's Leave stops the session; Reset Character kills
         // the character on the server (Humanoid.Health = 0, as Roblox does).
         if self.play.as_ref().is_some_and(|s| s.any_shutdown_requested()) {
+            self.stop_why.get_or_insert("left");
             self.stop_play(host);
             return true;
         }
@@ -7138,6 +7139,7 @@ impl Game {
                 .and_then(|p| p.server.as_ref())
                 .and_then(|s| t::take_end_request(&s.runtime.lua));
             if let Some(value) = ended {
+                self.stop_why.get_or_insert("test_ended");
                 self.stop_play(host);
                 host.end_test(value, &self.log);
                 return true;

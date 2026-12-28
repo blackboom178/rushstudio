@@ -679,6 +679,7 @@ impl Editor {
                 .on_hover_text(stop_tip);
             self.ui_rects.insert("test.stop", resp.rect);
             if mode.is_some() && resp.clicked() {
+                self.rush.play_watch.why = Some(crate::rush::play_watch::Why::You);
                 self.stop_play();
             }
             if let Some((showing, client_count, viewed_client, multi_client, multi_window, focused_client, client_names, client_open, client_hq, server_hq)) = self

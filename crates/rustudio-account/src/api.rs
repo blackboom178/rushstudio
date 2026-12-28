@@ -269,13 +269,8 @@ fn download_location(a: &ureq::Agent, asset_id: u64, location: &str) -> std::res
             r.status().as_u16()
         )).into());
     }
-    let mut bytes = Vec::new();
-    r.body_mut()
-        .with_config()
-        .limit(256 << 20)
-        .reader()
-        .read_to_end(&mut bytes)
-        .map_err(Error::from)?;
+    let all = r.body().content_length();
+    let mut bytes = crate::progress::read_all(asset_id, all, r.body_mut().with_config().limit(256 << 20).reader()).map_err(Error::from)?;
     if bytes.starts_with(&[0x1f, 0x8b]) {
         let mut out = Vec::new();
         flate2::read::GzDecoder::new(&bytes[..])

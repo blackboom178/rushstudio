@@ -635,6 +635,7 @@ impl Editor {
                 }
             });
         }
+        super::notices::group(ui);
         if super::news::url().is_some() {
             kit::group(ui, "News", "New videos and updates from Rushverse, on Home. Looking for them sends nothing about you.", |ui| {
                 let on = super::news::on();

@@ -13,6 +13,9 @@
 //
 // And it holds the news that the app shows on Home. The owner writes it on the
 // private page too.
+//
+// Games people share by link lie in FILES as well, for 90 days, under ten
+// random letters. Nothing lists them, and nothing says who shared one.
 
 const MOST_BYTES = 16 * 1024; // of one request
 const MOST_LETTERS = 2600; // of one report
@@ -312,7 +315,7 @@ async function newsPicture(env, id) {
 }
 
 /** The eleven letters that name a YouTube video, or null. */
-function video(link) {
+function videoOf(link) {
 	let u;
 	try {
 		u = new URL(link);
@@ -341,7 +344,7 @@ async function publish(env, form) {
 	const words = (k, most) => [...(form.get(k) || "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim()].slice(0, most).join("");
 	const link = words("link", 400);
 	if (link && !web(link)) return "link";
-	const id = link && video(link);
+	const id = link && videoOf(link);
 	const from = id ? await about(id) : {};
 	const title = words("title", 80) || [...String(from.title || "").trim()].slice(0, 80).join("");
 	if (!title) return "title";
@@ -359,6 +362,158 @@ async function publish(env, form) {
 async function unpost(env, id) {
 	const r = await env.DB.prepare("DELETE FROM news WHERE id = ?1 RETURNING picture").bind(id).first();
 	if (r?.picture) await env.FILES.delete("news/" + id);
+}
+
+// ── What a phone looks at for its notifications ─────────────────────────────
+
+const CHANNEL = "UC2CHfG5si-u3ONFhpgBTq6A"; // Rushverse on YouTube
+
+/** The newest video on the channel, from YouTube's own public feed. Asked for once in half an hour, by us and not by phones. */
+async function newestVideo() {
+	try {
+		const r = await fetch("https://www.youtube.com/feeds/videos.xml?channel_id=" + CHANNEL, { signal: AbortSignal.timeout(6000), cf: { cacheTtl: 1800, cacheEverything: true } });
+		if (!r.ok) return undefined;
+		const first = /<entry>([\s\S]*?)<\/entry>/.exec((await r.text()).slice(0, 200000))?.[1] || "";
+		const get = (tag) => new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(first)?.[1] || "";
+		const id = get("yt:videoId");
+		const at = Math.floor(Date.parse(get("published")) / 1000);
+		const plain = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" };
+		const title = get("title").replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, n) => plain[n]).replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+		return /^[\w-]{11}$/.test(id) && at > 0 ? { id, at, title: [...title].slice(0, 120).join("") } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The newest version, piece of news and video, in a few bytes. */
+async function ping(env) {
+	const [r, n, video] = [await newest(env), await env.DB.prepare("SELECT id, title, text, link FROM news ORDER BY id DESC LIMIT 1").first(), await newestVideo()];
+	const own = r?.part > 0;
+	// News about that very video would say it twice.
+	const twice = n && video && n.link && videoOf(n.link) === video.id;
+	return answer(200, {
+		build: own ? r.build : 0,
+		version: own ? r.version : "",
+		notes: own ? r.notes || "" : "",
+		news: n && !twice ? { id: n.id, title: n.title, text: n.text } : undefined,
+		video,
+	});
+}
+
+// ── Games shared by link ────────────────────────────────────────────────────
+//
+// The free plan holds 1 GB and takes 1,000 writes a day, and the app file and
+// the news need some of both. So there are limits, and "full" is an answer.
+
+const GAME_BYTES = 4 * 1024 * 1024;
+const GAMES_EACH = 6; // from one sender in ten minutes
+const GAMES_A_DAY = 400;
+const GAMES_KEPT = 3000;
+const GAMES_BYTES = 600 * 1024 * 1024; // all of them together
+const GAME_DAYS = 90;
+const ENOUGH_REPORTS = 3; // from different senders: it's out of sight until the owner has looked
+const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789"; // 32 of them, none that looks like another
+const CODE = /^[a-z0-9]{10}$/;
+
+const gameKey = (code) => "game/" + code;
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map((b) => LETTERS[b & 31]).join("");
+const game = (env, code) => env.DB.prepare("SELECT code, name, bytes, at, hidden FROM games WHERE code = ?1 AND until > unixepoch()").bind(code).first();
+
+async function shareGame(request, env) {
+	const name = [...(new URL(request.url).searchParams.get("name") || "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").trim()].slice(0, 48).join("");
+	const size = Number(request.headers.get("Content-Length") || 0);
+	if (!name) return answer(400, { error: "no name" });
+	if (size > GAME_BYTES) return answer(413, { error: "too big" });
+	const room = await env.DB.prepare("SELECT count(*) AS n, coalesce(sum(bytes), 0) AS bytes, coalesce(sum(at > unixepoch() - 86400), 0) AS today FROM games WHERE until > unixepoch()").first();
+	if (room.n >= GAMES_KEPT || room.bytes + GAME_BYTES > GAMES_BYTES || room.today >= GAMES_A_DAY) return answer(507, { error: "full" });
+	if (await tooOften(request, env, GAMES_EACH, 2)) return answer(429, { error: "too many" });
+	const body = new Uint8Array(await request.arrayBuffer());
+	if (body.length > GAME_BYTES) return answer(413, { error: "too big" });
+	// A Roblox place starts with these letters. What is in it is looked at on the phone that opens it.
+	if (body.length < 64 || new TextDecoder("latin1").decode(body.subarray(0, 8)) !== "<roblox!") return answer(400, { error: "not a game" });
+	const [code, owner] = [newCode(), secret()];
+	await env.FILES.put(gameKey(code), body, { expirationTtl: GAME_DAYS * 86400 });
+	const row = await env.DB.prepare("INSERT INTO games (code, name, bytes, mark, at, until) VALUES (?1, ?2, ?3, ?4, unixepoch(), unixepoch() + ?5) RETURNING until").bind(code, name, body.length, hex(await sha(owner)), GAME_DAYS * 86400).first();
+	await env.DB.batch([env.DB.prepare("DELETE FROM games WHERE until <= unixepoch()"), env.DB.prepare("DELETE FROM game_reports WHERE code NOT IN (SELECT code FROM games)")]);
+	return new Response(JSON.stringify({ code, key: owner, until: row.until }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+const gone = () => answer(404, { error: "nothing here" });
+/** 0: anyone may open it. 1: reported. A time: the owner is looking at it, so it's there until then. -1: it was looked at. */
+const away = (g) => !g || (g.hidden > 0 && g.hidden < Date.now() / 1000);
+
+async function aboutGame(env, code) {
+	const g = await game(env, code);
+	return !away(g) ? new Response(JSON.stringify({ name: g.name, bytes: g.bytes, at: g.at }), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } }) : gone();
+}
+
+async function gameFile(env, code) {
+	const g = await game(env, code);
+	const body = !away(g) && (await env.FILES.get(gameKey(code), { type: "stream", cacheTtl: 3600 }));
+	if (!body) return gone();
+	await env.DB.prepare("UPDATE games SET opens = opens + 1 WHERE code = ?1").bind(code).run();
+	return new Response(body, { headers: { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="game.rbxl"', "Content-Length": String(g.bytes), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+
+async function dropGame(env, code) {
+	await env.FILES.delete(gameKey(code));
+	await env.DB.batch([env.DB.prepare("DELETE FROM games WHERE code = ?1").bind(code), env.DB.prepare("DELETE FROM game_reports WHERE code = ?1").bind(code)]);
+}
+
+/** Its owner takes it back: only who has the key from when it was shared. */
+async function stopGame(request, env, code) {
+	let owner;
+	try {
+		owner = JSON.parse(await read(request)).key;
+	} catch {}
+	if (typeof owner !== "string" || !/^[0-9a-f]{48}$/.test(owner)) return answer(400, { error: "no key" });
+	const g = await env.DB.prepare("SELECT 1 AS ok FROM games WHERE code = ?1 AND mark = ?2").bind(code, hex(await sha(owner))).first();
+	if (!g) return gone();
+	await dropGame(env, code);
+	return answer(204);
+}
+
+/** Someone says a game is not all right. One sender counts once for one game. */
+async function reportGame(request, env, code) {
+	if (await tooOften(request, env, MOST_EACH, 3)) return answer(429, { error: "too many" });
+	if (!(await game(env, code))) return gone();
+	let from = request.headers.get("CF-Connecting-IP") || "";
+	if (from.includes(":")) from = block(from);
+	const who = hex((await sha(`${code} rushstudio ${from}`)).subarray(0, 4)); // says nothing without knowing both
+	await env.DB.batch([
+		env.DB.prepare("INSERT OR IGNORE INTO game_reports (code, who) VALUES (?1, ?2)").bind(code, who),
+		// (Once the owner of this site said it's fine, `hidden` is -1, and it stays.)
+		env.DB.prepare("UPDATE games SET hidden = 1 WHERE code = ?1 AND hidden = 0 AND (SELECT count(*) FROM game_reports WHERE code = ?1) >= ?2").bind(code, ENOUGH_REPORTS),
+	]);
+	return answer(204);
+}
+
+/** The page behind a link: opens the app, or says where to get it. */
+async function gamePage(env, code) {
+	const g = await game(env, code);
+	if (away(g)) return page({ title: "Shared game", body: `<div class="card"><h2>This game isn't shared any more</h2><p class="dim">Links stop working after 90 days, or when their owner takes them back.</p></div>` }, 404);
+	// Android opens the app with this, or the download page when it isn't there.
+	const way = `intent://g/${code}#Intent;scheme=rushstudio;package=${APP};S.browser_fallback_url=${encodeURIComponent("https://rushstudio-app.pages.dev/get")};end`;
+	return page({
+		title: "Shared game",
+		body: `<div class="card hero"><small>Someone shared a game with you</small><h2 class="big">${safe(g.name)}</h2><small>${g.bytes >= 1e6 ? (g.bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(g.bytes / 1e3)) + " KB"}</small><p>Open it in RushStudio, play it, and make your own version.</p></div>
+<a class="btn main" href="${way}">Open in RushStudio</a>
+<a class="btn" href="/get">Get RushStudio for Android</a>
+<div class="card"><h2>Good to know</h2><p class="dim">A person made this game, not Rushverse. RushStudio keeps its scripts away from the internet, and scripts that look unsafe start switched off. If something in it is wrong, use Report this game in the app.</p></div>`,
+	});
+}
+
+/** Lets Android open these links right in the app (it reads this once, when the app is installed). */
+const assetLinks = () =>
+	answer(200, [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: APP, sha256_cert_fingerprints: [SIGNED_BY.toUpperCase().match(/../g).join(":")] } }]);
+
+/** The owner's card for shared games: how many there are, and the ones people reported. */
+async function games(env) {
+	const all = await env.DB.prepare("SELECT count(*) AS n, coalesce(sum(bytes), 0) AS bytes, coalesce(sum(opens), 0) AS opens FROM games WHERE until > unixepoch()").first();
+	const { results } = await env.DB.prepare("SELECT g.code, g.name, g.hidden, g.opens, count(*) AS reports FROM games g JOIN game_reports r ON r.code = g.code WHERE g.until > unixepoch() AND g.hidden >= 0 GROUP BY g.code ORDER BY g.hidden DESC, reports DESC LIMIT 20").run();
+	const one = (g) =>
+		`<hr><p><b>${safe(g.name)}</b></p><p class="dim">${Number(g.reports)} ${g.reports === 1 ? "report" : "reports"}, opens: ${nice(g.opens)}${away(g) ? ". Hidden until you decide" : ""}</p>${away(g) ? `<form method="post"><input type="hidden" name="code" value="${g.code}"><button class="btn" name="do" value="look">Let me look at it</button></form>` : `<p class="dim">To look at it, paste this in the app under Projects, Open a shared game${g.hidden ? ", within the hour" : ""}: <b>${g.code}</b></p>`}<form method="post"><input type="hidden" name="code" value="${g.code}"><button class="btn" name="do" value="dropgame">Delete it</button><button class="btn" name="do" value="fine">It's fine, keep it</button></form>`;
+	return `<div class="card" id="games"><h2>Shared games: ${nice(all.n)}</h2><p class="dim">${(all.bytes / 1e6).toFixed(1)} MB of ${GAMES_BYTES / 1048576} MB, opens: ${nice(all.opens)}. A game goes after ${GAME_DAYS} days. When ${ENOUGH_REPORTS} people report one, nobody can open it until you decide here.</p>${results.length ? results.map(one).join("") : `<p class="dim">Nobody reported one.</p>`}</div>`;
 }
 
 const safe = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -448,6 +603,12 @@ async function numbers(request, env, origin, post) {
 			if (act === "may") await env.DB.prepare("UPDATE release SET oldest = NULL WHERE build = ?1").bind(build).run();
 			return new Response(null, { status: 303, headers: { Location: "/numbers#app", "Cache-Control": "no-store" } });
 		}
+		if ((act === "dropgame" || act === "fine" || act === "look") && CODE.test(form.get("code") || "")) {
+			if (act === "dropgame") await dropGame(env, form.get("code"));
+			else if (act === "fine") await env.DB.prepare("UPDATE games SET hidden = -1 WHERE code = ?1").bind(form.get("code")).run();
+			else await env.DB.prepare("UPDATE games SET hidden = unixepoch() + 3600 WHERE code = ?1 AND hidden > 0").bind(form.get("code")).run();
+			return new Response(null, { status: 303, headers: { Location: "/numbers#games", "Cache-Control": "no-store" } });
+		}
 		if (act === "post" || act === "unpost") {
 			const said = act === "post" ? await publish(env, form) : (await unpost(env, Number(form.get("id"))), "gone");
 			return new Response(null, { status: 303, headers: { Location: `/numbers?news=${said}#news`, "Cache-Control": "no-store" } });
@@ -473,7 +634,7 @@ async function numbers(request, env, origin, post) {
 		env.DB.prepare("SELECT strftime('%H:%M', 'now', '+330 minutes') AS at"),
 		env.DB.prepare("SELECT id, title, link, picture, date(at, 'unixepoch', '+330 minutes') AS day FROM news ORDER BY id DESC LIMIT ?1").bind(NEWS_SHOWN),
 	]);
-	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link, app(out, draft) + writing(out5.results, new URL(request.url).searchParams.get("news"))));
+	return page(sheet(days.results, all.results[0], reports.results[0].n, now.results[0].at, link, app(out, draft) + writing(out5.results, new URL(request.url).searchParams.get("news")) + (await games(env))));
 }
 
 const LOGO = "data:image/webp;base64,UklGRpQEAABXRUJQVlA4WAoAAAAQAAAAUwAAUwAAQUxQSIsBAAARb6C4bSQ1t889ZmaIiADLPrZANw8ua0DRtkmRU2FmS3OAMCg+AilO7LpI1qvCoDYnYHAMbkkxdJ0mk+quP2Qj+u/IbRtJomef9KmrUnkDWeLNBB+ihjn+dL42VEyK9J1GWcxToMWVd2LYmvisW8FEmJ0SKnUwmWfHXJbZP+fZOZe2j41ZVmSnSHbPqgzLRayMWJPR2hassjoVX6X0Fr/oZUBK/N4RWv2yCDv+ZcGQlH66wagRrgZdXMB49v8D+2MfpYroA6XTVwkrzKGcUaNBiRf1MiwlKzjl+zhVNzg1HzidCZzRFM5iBmc7i7OTx7ks4DwjGZw4Ev/r+Zn38WeuN+RqR+4g5K5E7nRk90B2JGSXQ3ZOZDdGdnjkqQE8iZCnG/LERJ7CyJMdOC0gJxDkVIOclIDTF3KiQ06JwMnzG6ZZooy6cZBgUqtMQvc6wyRqzKruYZGMJvKKjllKtkzmnZ9lZM9E2E2olFzinRiHRjBbTI7pO43KngItpIg3E3yIGub40/nakK2CAABWUDgg4gIAANAQAJ0BKlQAVAA+wVakTiekJ6Ip0Xsw8BgJSI7kC1yGhW7cDncsgr6YZHFbl9XG3nvCYcIrjoVD1WaEMgo3XCcy1q3bCfehc2z0SRvKOOuat+AgHdu964t43Rf1K/BJHooXp/bTbFcnPu0q7K8UV479DHBGRnsEGoZ7sNx7q+ugYrDkkbFpqpLnTUEfbJYQAP78R1omJjtU/m1Qv0N16zYppnwCcNKlkjKL8KOdzPu1Pc0P4fMehtfGCvYRefhJjFTnuiBizMUtSPuomnXegwbfMCQrs1D9DUMmx6R7Yrt+/LLkEU2do978h+w0TiA43fYZnZrFbdxmD16GvC1mQCtlPORM88N14wZBB4gjALPu/aXMsg4Fn//xrLcKJNNA5MEVZH2SqbsPsGtMy4nNUaDotlBjs5mzd390KRTtFFkRBcRSpgFvKXzX2W1OlWfJuiiKvE1C7ukqtYpzijzn1q49+ySjAIiOsjbe6KSelCYAjOUady+B/SvSqfgVDkl1TM/CFIIq8FmnLSctRLpdMZlnZqHTB5gik0ml330MiKwW7b6/jTvHI2kg5BjGyxBoECfjd8MJU3+4b+i7rlNWIr6xD31frUzyq79g39LZzsbVHxaDrx24k6GPtb8syGxFkQrLBR2axeozfqjozX4Km9QYyV7oSMt2PibluhvJa+5Q/7Sn6E26HlxfKnt6gsrSSDggtPgrGMyLbMXpwaRM3bHxIur9XtVsM+dVzTeBs6YUdKXSAv2P+4u8/QhCgUeRQ7nl6aJ8WZKfowM+J6DV/T/kxQfPmwd0aCaZE4NBeF+Jw/v+TmHFhn/w8hlQndFLNzjHdQ3az58eXXB7joXjpSGdCaz+0smnK43c/mZgF1LIR1RN1uaz1ux+3cwOGgq4DsAbFHHOuGSKXnNCpdLUgelWLtr8E92MJIQ3JhKxAZ+9uYVf3oeT1s2AsNRrLzz//kOq8+kaJpSv1RmkKfaiP4gAAA==";
@@ -591,7 +752,7 @@ function app(out, draft) {
 function writing(list, said) {
 	const why = { link: "That link doesn't look right. It has to start with https://", title: "Give it a title. Only a YouTube video brings its own.", out: "It's out.", gone: "It's gone." }[said];
 	const one = (n) => `<hr><div class="news">${n.picture ? `<img src="/news/pic/${Number(n.id)}" alt="" loading="lazy">` : ""}<div><p><b>${safe(n.title)}</b></p><small>${short(n.day)}${n.link ? `, ${safe(new URL(n.link).hostname.replace(/^www\./, ""))}` : ""}</small></div></div><details><summary>Take it down</summary><form method="post"><input type="hidden" name="id" value="${Number(n.id)}"><button class="btn" name="do" value="unpost">Yes, take it down</button></form></details>`;
-	return `<div class="card" id="news"><h2>News on Home</h2><p class="dim">Everyone whose app has news sees the newest one on Home within about three hours. Nobody gets a phone notification.</p>${why ? `<p><b>${why}</b></p>` : ""}
+	return `<div class="card" id="news"><h2>News on Home</h2><p class="dim">Everyone whose app has news sees the newest one on Home within about three hours. People who switched notifications on also get one on their phone, by day. New videos on your channel are told to them by themselves, so you don't have to post those here for that.</p>${why ? `<p><b>${why}</b></p>` : ""}
 <form method="post"><p><label class="dim" for="nl">Link, if there is one. For a YouTube video that's all you need.</label><input id="nl" name="link" maxlength="400" inputmode="url" autocomplete="off" placeholder="https://"></p><p><label class="dim" for="nt">Title</label><input id="nt" name="title" maxlength="80" autocomplete="off"></p><p><label class="dim" for="nx">A few words more, if you like</label><input id="nx" name="text" maxlength="240" autocomplete="off"></p><button class="btn main" name="do" value="post">Post it for everyone</button></form>${list.map(one).join("")}</div>`;
 }
 
@@ -675,6 +836,17 @@ const site = {
 			if (is("/count", "POST")) return await count(request, env);
 			if (is("/get", "GET")) return await get(env);
 			if (is("/news", "GET")) return await news(env, origin);
+			if (is("/ping", "GET")) return await ping(env);
+			if (is("/share", "POST")) return await shareGame(request, env);
+			const g = /^\/(?:share|g)\/([a-z0-9]{10})(\/file|\/stop|\/report)?$/.exec(pathname);
+			if (g) {
+				const [page, what] = [pathname.startsWith("/g/"), g[2]];
+				if (request.method === "GET" && !what) return await (page ? gamePage : aboutGame)(env, g[1]);
+				if (request.method === "GET" && what === "/file" && !page) return await gameFile(env, g[1]);
+				if (request.method === "POST" && what === "/stop" && !page) return await stopGame(request, env, g[1]);
+				if (request.method === "POST" && what === "/report" && !page) return await reportGame(request, env, g[1]);
+			}
+			if (is("/.well-known/assetlinks.json", "GET")) return assetLinks();
 			const pic = /^\/news\/pic\/(\d{1,9})$/.exec(pathname);
 			if (pic && request.method === "GET") return await newsPicture(env, pic[1]);
 			const piece = /^\/part\/([0-9a-f]{64})\/(\d{1,3})$/.exec(pathname);

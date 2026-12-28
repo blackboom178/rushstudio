@@ -37,6 +37,8 @@ pub mod mock;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod progress;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod quick_login;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod session;

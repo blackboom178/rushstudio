@@ -56,6 +56,85 @@ pub fn mark(what: &str) {
     if startup_trace() {
         play_step(what);
     }
+    stage_step(what);
+}
+
+/// RushStudio: how far Play's start is, for the bar on the screen and for an
+/// AI app that asks, and afterwards how long each step took. Always on: it's a
+/// handful of marks per start.
+#[derive(Clone, Debug, Default)]
+pub struct Stage {
+    /// What it is doing now, in words.
+    pub doing: &'static str,
+    /// 0..1, the bar.
+    pub done: f32,
+    /// Since Play was asked for.
+    pub seconds: f32,
+}
+
+/// The mark that ends a step, the step in words, and where the bar is then.
+const STAGES: [(&str, &str, f32); 8] = [
+    ("start asked", "Getting ready", 0.04),
+    ("runtimes made", "Starting the script engine", 0.14),
+    ("server DataModel copied", "Copying the game", 0.24),
+    ("client DataModel replicated", "Making the player's copy", 0.50),
+    ("physics built", "Building the physics", 0.66),
+    ("globals bound", "Connecting scripts to the game", 0.72),
+    ("server queries warmed", "Looking through the map", 0.82),
+    ("DataModels running", "Starting the scripts", 0.92),
+];
+struct Watch {
+    asked: Instant,
+    last: Instant,
+    at: usize,
+    steps: Vec<(&'static str, f32)>,
+}
+static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
+static LAST_START: Mutex<Option<(f32, Vec<(&'static str, f32)>)>> = Mutex::new(None);
+
+/// Play was asked for (before its thread exists: the account may be checked first).
+pub fn stage_begin() {
+    let now = Instant::now();
+    *WATCH.lock().unwrap_or_else(|e| e.into_inner()) = Some(Watch { asked: now, last: now, at: 0, steps: Vec::new() });
+}
+
+fn stage_step(what: &str) {
+    let Some(step) = what.strip_prefix("play: ") else { return };
+    let mut g = WATCH.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(w) = g.as_mut() else { return };
+    let Some(i) = STAGES.iter().position(|s| s.0 == step).filter(|i| *i >= w.at) else { return };
+    let now = Instant::now();
+    w.steps.push((STAGES[i].1, now.duration_since(w.last).as_secs_f32()));
+    (w.last, w.at) = (now, i + 1);
+}
+
+/// The first picture of the running game is there (or the start was given up:
+/// `ok` false). Returns how long it took, step by step.
+pub fn stage_end(ok: bool) -> Option<(f32, Vec<(&'static str, f32)>)> {
+    let mut w = WATCH.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    if !ok {
+        return None;
+    }
+    w.steps.push(("Drawing it", w.last.elapsed().as_secs_f32()));
+    let r = (w.asked.elapsed().as_secs_f32(), w.steps);
+    *LAST_START.lock().unwrap_or_else(|e| e.into_inner()) = Some(r.clone());
+    Some(r)
+}
+
+/// Where Play's start is, if one is under way.
+pub fn stage() -> Option<Stage> {
+    let g = WATCH.lock().unwrap_or_else(|e| e.into_inner());
+    let w = g.as_ref()?;
+    let from = if w.at == 0 { 0.0 } else { STAGES[w.at - 1].2 };
+    let (doing, to) = STAGES.get(w.at).map_or(("Drawing it", 0.99), |s| (s.1, s.2));
+    // Within a step nobody knows how long it takes: it goes on, ever slower.
+    let t = w.last.elapsed().as_secs_f32();
+    Some(Stage { doing, done: from + (to - from) * (1.0 - (-t / 6.0).exp()) * 0.95, seconds: w.asked.elapsed().as_secs_f32() })
+}
+
+/// How long the last start took: in all, and each step.
+pub fn last_start() -> Option<(f32, Vec<(&'static str, f32)>)> {
+    LAST_START.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Android (logcat `RustStdoutStderr`), or RUSTUDIO_STARTUP_TRACE: the
@@ -237,6 +316,28 @@ pub fn assets(meshes: usize, textures_pending: usize, textures: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bar_only_goes_forward_and_the_steps_add_up() {
+        assert!(stage().is_none());
+        stage_begin();
+        let mut last = 0.0;
+        for (mark_name, ..) in STAGES {
+            let s = stage().unwrap();
+            assert!(s.done >= last && s.done < 1.0, "{} {last} {}", s.doing, s.done);
+            last = s.done;
+            mark(&format!("play: {mark_name}"));
+        }
+        // A mark out of order (a second window's) changes nothing.
+        mark("play: runtimes made");
+        assert_eq!(stage().unwrap().doing, "Drawing it");
+        let (all, steps) = stage_end(true).unwrap();
+        assert_eq!(steps.len(), STAGES.len() + 1);
+        assert!((steps.iter().map(|s| s.1).sum::<f32>() - all).abs() < 0.05);
+        assert!(stage().is_none() && last_start().is_some());
+        stage_begin();
+        assert!(stage_end(false).is_none() && stage().is_none());
+    }
 
     #[test]
     fn compile_summary_accumulates_and_resets() {

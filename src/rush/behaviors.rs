@@ -357,6 +357,12 @@ pub fn all() -> &'static [Behavior] {
 // ── Templates ────────────────────────────────────────────────────────────────
 
 /// Helpers every template shares (kept in each script so it stands alone).
+/// A game script with the shared pieces it asks for ("--@sounds") put in.
+pub(super) fn whole(source: &str) -> String {
+    let base = format!("local function setting(name, default)\n\tlocal v = script:GetAttribute(name)\n\treturn if v == nil then default else v\nend\n{PRELUDE}");
+    source.replace("--@base\n", &base).replace("--@sounds\n", SOUND).replace("--@enemy\n", ENEMY).replace("--@weapon\n", &format!("{WEAPON}\n"))
+}
+
 const PRELUDE: &str = r#"local Players = game:GetService("Players")
 
 local function playerFromHit(hit)
@@ -424,6 +430,8 @@ pub const TRACKS: &[&str] = &["Happy", "Upbeat", "Adventure", "Battle", "Relaxed
 pub const EFFECTS: &[&str] = &["Coin", "Win", "Hurt", "Jump", "Boost", "Checkpoint", "Click", "Buy", "Swing", "Smash", "Shoot", "Squish", "Heal"];
 
 pub const PETS: &[&str] = &["Dog", "Cat", "Dragon", "Robot"];
+pub const ANIMATIONS: &[&str] = &["Wave", "Dance", "Sit", "Attack"];
+pub const ANIMATE_WHEN: &[&str] = &["Always", "When someone is near", "When tapped"];
 pub const QUESTS: &[&str] = &["None", "Collect", "Defeat enemies", "Reach a place", "Talk to someone"];
 
 pub const PASS_GIVES: &[&str] = &["Speed shoes", "Jump boots", "Shield", "Double coins", "VIP door", "Sword", "Hammer", "Blaster"];
@@ -1295,6 +1303,23 @@ end)
         screen: Some(include_str!("luau/talk_screen.luau")),
     },
     Behavior {
+        id: "character_animation",
+        name: "Animation",
+        summary: "This character waves, dances, sits or attacks. Nothing to upload.",
+        icon: "man",
+        category: Category::People,
+        params: &[
+            choice("Animation", "Animation", "", ANIMATIONS, "Wave"),
+            choice("When", "When", "Tapped: players get a button next to the character.", ANIMATE_WHEN, "Always"),
+            num("Speed", "Speed", "1 is normal.", 1.0, 0.25, 3.0, 0.25, "x"),
+            num("Near", "How near", "Only for \u{201c}When someone is near\u{201d}.", 14.0, 4.0, 100.0, 1.0, "studs"),
+        ],
+        part_tweaks: &[PartTweak::Anchored(true)],
+        lib: &[],
+        body: include_str!("luau/character_animation.luau"),
+        screen: None,
+    },
+    Behavior {
         id: "pet",
         name: "Pet",
         summary: "Players adopt a pet here, and it follows them.",
@@ -1415,11 +1440,11 @@ mod tests {
 
     #[test]
     fn behaviors_have_unique_ids() {
-        assert_eq!(ALL.len(), 30);
+        assert_eq!(ALL.len(), 31);
         let mut ids: Vec<_> = ALL.iter().map(|b| b.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 30);
+        assert_eq!(ids.len(), 31);
         for b in ALL {
             assert!(by_id(b.id).is_some());
             assert!(b.script_name().starts_with("Rush_"));

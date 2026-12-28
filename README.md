@@ -30,8 +30,9 @@ free, and open source.
 
 ## What you can do
 
-**Start from a game that already plays.** Thirteen templates, built offline:
-obbies, a tycoon, racing, survival with enemies at night, an open world and more.
+**Start from a game that already plays.** Sixteen templates, built offline:
+tower defense, a horror house, a battle arena, obbies, a tycoon, racing, survival
+with enemies at night, an open world and more.
 
 **Easy mode: no code.** Drop in ready-made pieces and change what they do with
 sliders and switches: coins, checkpoints, doors, teleporters, enemies and
@@ -42,6 +43,11 @@ can open and learn from.
 **Rounds and Robux, also without code.** A lobby, a timer, a winner, and again.
 Game passes, coin packs and a VIP door that sell for Robux once you give them
 their number from Roblox.
+
+**Characters that move.** Wave, dance, sit and attack, picked from a list.
+
+**Share a game by link.** Your friend opens it in RushStudio and makes their own
+version of it.
 
 **Pro mode: everything.** Explorer, Properties, a Luau editor with autocomplete,
 terrain, animation, plugins, a profiler, and 24 ready-made scripts to put in.
@@ -57,7 +63,7 @@ and after a fresh install RushStudio brings them back.
 
 **Your AI helper, if you want one.** Switch on MCP and Claude, or another AI app,
 can look at the open game and change it. It is off until you turn it on, and
-nothing gets in without your yes.
+nothing gets in without your yes. It can ask to publish, and you press the button.
 
 <p align="center">
   <img src="docs/images/features.jpg" alt="A character with a quest, a wave of zombies, the pieces to add, the screen maker, ready-made scripts and the game check">
@@ -110,9 +116,10 @@ two small services whose code is here:
 
 - [`tools/rush/service`](tools/rush/service): is there a newer version, the
   app file itself for an update you tapped, the
-  problem reports you choose to send, the news on Home, and a count of how many people used the app
-  today. The count says nothing about you or your phone, the app asks first, and
-  Settings has a switch for it.
+  problem reports you choose to send, the news on Home, the games you choose to
+  share by link (kept for 90 days, without a word about who shared them), and a
+  count of how many people used the app today. The count says nothing about you
+  or your phone, the app asks first, and Settings has a switch for it.
 - [`tools/rush/mcp`](tools/rush/mcp): the way in for AI apps, only while you have
   MCP switched on. It passes calls on and keeps none of them.
 

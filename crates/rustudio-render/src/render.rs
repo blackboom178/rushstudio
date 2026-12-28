@@ -5808,6 +5808,8 @@ impl Renderer {
         let studs_view = Self::studs_texture(device, queue, 1, 1, &[128, 128, 128, 128]);
         let materials = MaterialArrays::new(device, 1, 1, full_mat);
         let allow_aniso = !cfg!(any(target_os = "android", target_os = "ios"))
+            // (measuring as a phone draws)
+            && std::env::var_os("RUSTUDIO_NO_ANISOTROPY").is_none()
             && caps.downlevel.contains(wgpu::DownlevelFlags::ANISOTROPIC_FILTERING);
         let tex_aniso = if allow_aniso { rustudio_core::mech::TEXTURE_ANISOTROPY } else { 1 };
         let low_aniso = if allow_aniso { 2 } else { 1 };
@@ -7721,7 +7723,11 @@ impl Renderer {
         self.materials.cpu.push(maps.clone());
         self.materials.layers.insert(maps.pack, layer);
         let low_vram = crate::gpu_caps::is_low_vram_global();
-        let target_size = if cfg!(any(target_os = "ios", target_os = "android")) {
+        // RushStudio: the ready-made worlds use twenty materials and more, 3.5 MB
+        // each at 512. A phone with little memory gets them at half the size.
+        let target_size = if crate::gpu_caps::small_materials() {
+            crate::matpack::LAYER_SIZE.min(256)
+        } else if cfg!(any(target_os = "ios", target_os = "android")) {
             // iOS already sets matpack::LAYER_SIZE = 512 so CPU decode and GPU arrays match 1:1.
             crate::matpack::LAYER_SIZE
         } else if low_vram {

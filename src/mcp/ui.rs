@@ -561,6 +561,7 @@ impl Editor {
         #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
         self.mcp_auth_ui(ctx);
         self.mcp_confirm_ui(ctx);
+        self.mcp_publish_ui(ctx);
     }
 
     fn mcp_draw_sidebar(&mut self, ui: &mut egui::Ui) {

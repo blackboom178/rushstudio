@@ -10,7 +10,7 @@ pub(crate) const ALL: &[&str] = &[
     "discard", "discard-roblox", "saving", "recovery", "autosaves", "about", "settings", "settings-reset", "debug", "debug-sent", "addons", "addon-permission",
     "theme", "plugins", "plugin-remove", "plugin-import", "plugin-http", "plugin-publish", "experience", "experience-1", "experience-2", "experience-3", "experience-4",
     "experience-5", "experience-6", "experience-discard", "experience-console", "collaborators", "collaborators-out", "collaborators-local", "publish", "publish-out", "publish-new",
-    "publish-error", "mcp", "mcp-call", "avatar", "find", "toolbox-buy", "toolbox-get", "folder", "place", "bulk", "save-to-roblox", "export", "opening",
+    "publish-error", "mcp", "mcp-call", "mcp-publish", "mcp-publish-new", "play-starting", "play-failed", "avatar", "find", "toolbox-buy", "toolbox-get", "folder", "place", "bulk", "save-to-roblox", "export", "opening",
     "account", "account-add", "toast",
 ];
 
@@ -20,6 +20,7 @@ pub(crate) const ALL: &[&str] = &[
 pub(crate) fn screens() -> Vec<String> {
     let mut all: Vec<String> = ["Home", "Projects", "Roblox", "Templates", "Learn", "Settings"].iter().map(|s| format!("home-{s}")).collect();
     all.extend(super::settings::Cat::ALL.iter().map(|c| format!("home-set-{c:?}")));
+    all.extend(["share", "share-sending", "share-link", "share-type", "share-found", "share-off", "share-sorry"].iter().map(|s| format!("home-{s}")));
     all.extend(["rename", "backups", "delete", "template", "trash", "lesson", "news", "project"].iter().map(|s| format!("home-sheet-{s}")));
     for m in ["easy", "pro"] {
         all.extend(["editor", "selected", "add", "add-1", "add-3", "add-5", "add-7", "more", "rename", "versions", "ready", "check", "check-roblox", "scripts", "script", "paint", "settings", "screens"].iter().map(|s| format!("{m}-{s}")));
@@ -72,6 +73,11 @@ impl Editor {
                 h.tab = HomeTab::Settings;
                 let Some(c) = super::settings::Cat::ALL.into_iter().find(|x| format!("{x:?}") == c) else { return false };
                 self.rush.settings.open_on(c);
+                return true;
+            }
+            if let Some(p) = super::share::sample(what) {
+                h.tab = HomeTab::Projects;
+                self.rush.share.show(p);
                 return true;
             }
             if let Some(sheet) = what.strip_prefix("sheet-") {
@@ -226,6 +232,10 @@ impl Editor {
             }
             "mcp" => self.mcp.panel_open = true,
             "mcp-call" => self.rush_show_mcp(),
+            "mcp-publish" => self.mcp_show_publish(false),
+            "mcp-publish-new" => self.mcp_show_publish(true),
+            "play-starting" => self.rush.play_watch.show_bar = true,
+            "play-failed" => self.rush.play_watch.failed = Some(rustudio_core::time::Instant::now()),
             "avatar" => self.avatar_settings_open = true,
             "find" => self.scripts.global_find.open = true,
             "toolbox-buy" | "toolbox-get" => {

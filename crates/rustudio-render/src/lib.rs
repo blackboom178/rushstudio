@@ -39,6 +39,7 @@ pub mod lightocc;
 pub mod lshadow;
 pub mod light_cells;
 pub mod matpack;
+pub mod standin;
 pub mod grass_temporal;
 pub mod effects;
 pub mod lighting;

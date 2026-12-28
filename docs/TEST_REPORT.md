@@ -1,36 +1,39 @@
 # Test report
 
-Date: 2026-12-27 · RushStudio 0.11.2-rush.11 · Machine: Linux x86_64, 4 vCPU,
+Date: 2026-12-28 · RushStudio 0.11.2-rush.12 · Machine: Linux x86_64, 4 vCPU,
 16 GB RAM, no GPU (Mesa llvmpipe/lavapipe under Xvfb), plus Google's Android
 11 and 14 emulators without hardware acceleration.
 
 Everything below ran, and the results are copied from the tools' output.
 **Nothing here ran on a physical phone or tablet** (see "Not tested").
 
-rush.11 makes every window, screen and panel fit the phone. The automated tests and
-all game runs ran again on it, the update on Android did not (see 5). Sections that say
-rush.10 or earlier are from those versions and were not repeated.
+rush.12 rebuilds the worlds of the templates, adds three big ones, animations,
+notifications, sharing by link, and what AI apps need for big games. The automated
+tests and the game runs ran on it. Sections that say an earlier version were not
+repeated.
 
 ## 1. Automated tests
 
 | Suite | Result |
 |---|---|
-| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1094 passed**, 0 failed, 22 ignored (upstream's ignores) |
-| of these, `rush::` (the RushStudio layer) | ✅ **121 passed**, 0 failed |
-| `cargo test -p rustudio-core -p rustudio-addons -p rustudio-account` | ✅ core **402** (12 ignored), addons **34**, account **112** (23 ignored), 0 failed |
+| `cargo test -p rustudio --lib` (whole app crate, upstream and RushStudio) | ✅ **1107 passed**, 0 failed, 23 ignored |
+| `rustudio-engine`, `rustudio-player`, `rustudio-render` | ✅ **956**, **330** and **283** passed, 0 failed (7, 0 and 8 ignored) |
+| `rustudio-core`, `rustudio-account` | ✅ **403** and **113** passed, 0 failed (12 and 23 ignored) |
+| the service: `tools/rush/service/*.test.mjs` | ✅ 23 passed |
 | whole-app tests in `tests/`, last run on rush.7 (autosave, dragging, duplicating while dragging, menus, settings kept after a restart, fonts) | ✅ 12 passed, 0 failed (three of them need a display: use `xvfb-run`) |
 | `rustudio-core/examples/bad_files.rs`: 2,250 deliberately damaged place files | ✅ no crash, no runaway memory |
 
 ## 2. Templates and behaviors, run in the engine
 
 Each game was played by a script that moves the character around and checks
-what the game does. All 15 runs were repeated on rush.11: no check failed.
+what the game does, in the new worlds of rush.12. A few checks that watch the clock
+failed while the machine was busy and passed when run alone.
 
 | Template | Checked |
 |---|---|
 | Tower Obby | stage, coin, summit |
 | Tycoon | claiming a plot, ore pays, all 5 purchases |
-| Racing | sitting in a kart, one full lap (20.6 s) |
+| Racing | sitting in a kart, one full lap (30 s) |
 | Survival | tree prompt, sword, campfire sign, slimes come at night and bite |
 | Parkour | reaching the helipad wins |
 | Showcase | 6 tour points |
@@ -40,11 +43,17 @@ what the game does. All 15 runs were repeated on rush.11: no check failed.
 | Grow | eating grows the character |
 | Classic Obby | checkpoint, lava, respawn, win |
 | Coin Simulator | coins, upgrade |
+| Tower Defense | placing, upgrading and selling, waves, a tower shoots, the base loses health |
+| The Manor | the three keys, a wardrobe hides you, the gate opens |
+| Battle Arena | lobby, a round starts and ends, health pack, jump pad |
 | Baseplate | builds, opens, saves (nothing to play) |
 
-All 30 behaviors ran in Play inside these games and in the test places for the
+All 31 behaviors ran in Play inside these games and in the test places for the
 ready-made pieces (teleporter, speed and jump pads, spinner, mover, door,
 button, spawn point, vanishing platform).
+
+Wave, Dance, Sit and Attack played on 16 characters: both kinds of players' bodies and
+the ready-made ones, all the time, near a player and on a tap.
 
 ### A fighting game made only of pieces
 
@@ -168,6 +177,34 @@ Off until switched on. The service in `tools/rush/mcp` runs at
 
 Not tried: the Claude app itself, or any AI app other than the test client.
 
+### Big games and AI apps (new in rush.12)
+
+| Check | Result |
+|---|---|
+| Play in a made-up city of 18,252 objects (a map with HD Admin's size of scripts), from the press to scripts running | rush.11: 1.69 and 1.55 s; rush.12: 0.59 and 0.52 s |
+| of that, making the player's copy, which grew with the square of the map | 1.30 and 1.15 s; now 0.09 s |
+| Play asked for over MCP while the window isn't drawn | ✅ starts and runs scripts |
+| A script that outlives its call: `check_progress` gives its output and what it returned | ✅ |
+| `publish`: nothing is sent before Publish is pressed, even with every other question off; Not now, another game opened, a new and an existing experience | ✅ against a made-up Roblox |
+| Taps and menu actions from an AI app can't publish | ✅ |
+| A model that finishes downloading goes in where it was asked for; if that place is gone, nowhere | ✅ with a model from this machine, not from Roblox |
+| `screenshot` in the background answers at once | ✅ |
+| Why Play stopped: you, an AI app, a crash of the game's own thread, another project | ✅ |
+| The app killed during Play: the next start says so | ✅ on this machine, where nothing says why |
+
+Not tried: a real publish and a real download (Roblox can't be reached from here), what
+Android says after a memory kill, and how long the city takes on a phone.
+
+### Sharing a game by link and notifications (new in rush.12)
+
+| Check | Result |
+|---|---|
+| A game goes to a local copy of the service and comes back the same, two games | ✅ |
+| Scripts that load other code, or hide it, start switched off; pass numbers are gone; HTTP is off | ✅ |
+| The service: limits, taking a link back, reports, the owner's look, links that end | ✅ `tools/rush/service/games.test.mjs`, 8 tests |
+
+Not tried: opening a link from another app on a phone, and a notification arriving.
+
 ### User count and the private page (rush.6)
 
 | Check | Result |
@@ -218,9 +255,9 @@ mouse fed in as a finger (touch events, drags that scroll, long presses):
   looped and played
 - projects: rename, duplicate, delete and undo, checked on disk
 
-### Everything fits the phone (new in rush.11)
+### Everything fits the phone
 
-`src/rush/fit_tests.rs` opens all 61 windows and warnings, and every screen, sheet
+`src/rush/fit_tests.rs` opens all 65 windows and warnings, and every screen, sheet
 and panel, on six sizes: 360x780, 320x568, 412x892, 780x360 (sideways), 800x1200,
 and 277x600, which is what a phone has left with very large text. It fails when
 anything lies outside the screen, words are cut off, or words are drawn over
@@ -304,8 +341,7 @@ outside penetration test.
 ## 7. Not tested
 
 - **This version on a real phone.** The arm64 app cannot run on this machine.
-  rush.5 does run on real phones: a recording shows the 3D view, the
-  Roblox sign-in and publishing working.
+  rush.11 does run on real phones: its owner tried it before it went out.
 - **Any sound on Roblox**, and by ear in the app (see 2).
 - **Play with Roblox's character, camera and joystick.** They are downloaded
   from Roblox on the first start, and this machine isn't allowed to reach
@@ -321,6 +357,11 @@ Checklist for a phone:
 - [ ] "Counting users" comes up once; then look at your numbers page
 - [ ] Add, Fight: drop in Slimes and a Sword, press Play, fight; listen to the sounds and the music
 - [ ] Settings, Updates and problems: send a report
+- [ ] Share a small game by link, open the link on another phone
+- [ ] Settings: switch notifications on; Android asks once
+- [ ] A character: Wave, Dance, Sit, Attack
+- [ ] Open the biggest game you have and press Play: the bar moves, and the Output says how long it took
+- [ ] With MCP on, ask the AI app to publish: the question comes up on the phone
 - [ ] Wait for the download, press Play, walk and jump, Stop
 - [ ] Settings, Graphics: Lighter graphics On, then Off, then Automatic
 - [ ] Add, move, turn, resize and paint; two fingers, pinch, hold

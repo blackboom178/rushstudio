@@ -67,12 +67,16 @@ impl Editor {
             "bee_inspect" | "bee_open" | "bee_edit" | "bee_sample" | "bee_seek" | "bee_clip" =>
                 self.mcp_writable().and_then(|_| self.mcp_bee(tool, a)).map(|j| ToolResult::text(j.to_string()).into()),
             "session_info" => Ok(self.mcp_session_info().into()),
+            "check_progress" => self.mcp_check_progress(a).map(Into::into),
+            "insert_asset" => self.mcp_insert_from_roblox(a),
+            "publish" => self.mcp_publish(a),
             "get_tree" => self.mcp_get_tree(a).map(Into::into),
             "get_properties" => self.mcp_get_properties(a).map(Into::into),
             "get_source" => self.mcp_get_source(a).map(Into::into),
             "get_bytecode" => self.mcp_get_bytecode(a).map(Into::into),
             "grep_scripts" => self.mcp_grep(a).map(Into::into),
             "read_output" => Ok(self.mcp_read_output(a).into()),
+            "screenshot" if self.app_suspended => Err(super::slow::IN_BACKGROUND.into()),
             "screenshot" => Ok(Step::Wait(
                 Op::Shot {
                     save: s(a, "path").map(PathBuf::from),
@@ -143,7 +147,7 @@ impl Editor {
     }
 
     /// Edit-DataModel writes need edit mode.
-    fn mcp_writable(&self) -> R<()> {
+    pub(super) fn mcp_writable(&self) -> R<()> {
         if self.game.play.is_some() {
             return Err("Play is running: an edit now would land in the Play DataModel and be lost at Stop. Call stop first, or use run_luau with target \"server\" / \"client\" to change the running game.".into());
         }
@@ -153,7 +157,7 @@ impl Editor {
         Ok(())
     }
 
-    fn mcp_resolve(&self, p: &str) -> R<Ref> {
+    pub(super) fn mcp_resolve(&self, p: &str) -> R<Ref> {
         tree::resolve(&self.game.doc, p)
     }
 
@@ -210,6 +214,8 @@ impl Editor {
             "mode": self.mcp_mode(),
             "datamodel": self.mcp_datamodel(),
             "loading": self.place_loading(),
+            "in_background": self.app_suspended,
+            "play": self.mcp_play_progress(),
             "unsaved_changes": doc.dirty(),
             "can_undo": doc.can_undo(),
             "instances": doc.dom.descendants().count(),
@@ -651,7 +657,7 @@ impl Editor {
         Ok(Step::Wait(Op::Eval { side, id, out_from, done }, timeout))
     }
 
-    fn mcp_eval_poll(&mut self, side: Option<Side>, id: u64) -> Option<J> {
+    pub(super) fn mcp_eval_poll(&mut self, side: Option<Side>, id: u64) -> Option<J> {
         match side {
             None => {
                 #[cfg(not(target_arch = "wasm32"))]
@@ -940,6 +946,10 @@ impl Editor {
 
     fn mcp_ui_action(&mut self, a: &J) -> R<ToolResult> {
         let name = req(a, "action")?;
+        // Publishing is the person's to say yes to, each time.
+        if matches!(name, "publish" | "publish_as") {
+            return Err("Use the publish tool: it asks the person on their phone each time, and says whether it goes to a new or an existing experience.".into());
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(t) = crate::plugin_host::Trigger::parse(name) {
             match t {
@@ -974,14 +984,24 @@ impl Editor {
             }
             m => return Err(format!("mode must be play, run, or server_clients (not {m:?})")),
         };
+        if self.game.is_play_starting() || self.play_waits_for_place() {
+            return Ok(Step::Wait(Op::Play { want: true }, super::slow::PATIENCE));
+        }
         self.start_run(t);
-        Ok(Step::Wait(Op::Play { want: true }, Duration::from_secs(120)))
+        Ok(Step::Wait(Op::Play { want: true }, super::slow::PATIENCE))
     }
 
     fn mcp_stop(&mut self) -> R<Step> {
+        self.cloud.play_when_loaded = None;
+        if self.game.is_play_starting() {
+            self.rush.play_watch.cancelled = true;
+            self.game.cancel_play_start();
+            return Ok(Step::Done(ToolResult::text("Play was still starting; it was cancelled")));
+        }
         if self.game.play.is_none() {
             return Ok(Step::Done(ToolResult::text("Not playing")));
         }
+        self.rush.play_watch.why = Some(crate::rush::play_watch::Why::AiApp);
         // As the Stop button: BindToClose callbacks get up to the shutdown
         // deadline (30 s) before the session ends.
         self.request_stop();
@@ -999,6 +1019,9 @@ impl Editor {
     #[cfg(not(target_arch = "wasm32"))]
     fn mcp_send_input(&mut self, a: &J) -> R<Step> {
         use crate::app::HarnessAction as H;
+        if self.mcp.slow.asks() || !self.mcp.confirm.is_empty() {
+            return Err("RushStudio is asking the person something right now, and only they can answer. Try again when it's gone (check_progress).".into());
+        }
         let steps = a.get("steps").and_then(|s| s.as_array()).ok_or("steps: a list")?;
         let now = self.harness.run.now().ok_or("The input clock isn't running (a --from-play run before Play)")?;
         let mut out = Vec::new();
@@ -1033,6 +1056,7 @@ impl Editor {
             }
             until = until.max(at);
         }
+        self.mcp.slow.input_until = Some(Instant::now() + Duration::from_secs_f32(until - now + 10.0));
         self.harness.run.input.actions.extend(out);
         Ok(Step::Wait(Op::Input { until: until + 0.1 }, Duration::from_secs_f32(until - now + 30.0)))
     }
@@ -1565,11 +1589,24 @@ impl Editor {
                 let playing = self.game.play.is_some();
                 if playing == *want && (!*want || !self.place_loading()) {
                     let mut st = self.mcp_play_state();
+                    if *want {
+                        st["start"] = self.mcp_play_progress()["last_start"].clone();
+                    } else {
+                        self.play_watch_tick();
+                        st["why"] = self.mcp_play_progress()["last_stop"].clone();
+                    }
                     st["output_errors"] = json!(self.mcp.output.lines.iter().rev().take(200).filter(|l| l.kind == "error").map(|l| l.text.clone()).take(10).collect::<Vec<_>>());
                     return Some(ToolResult::json(&st));
                 }
+                // It won't come: say so now, not when the time is up.
+                if *want && !self.game.is_play_starting() && !self.play_waits_for_place() && !self.place_loading() {
+                    let errors = self.mcp.output.lines.iter().rev().filter(|l| l.kind == "error").map(|l| l.text.clone()).take(5).collect::<Vec<_>>();
+                    return Some(ToolResult::error(format!("Play didn't start. The last errors in the Output: {}", if errors.is_empty() { "none".into() } else { errors.join(" / ") })));
+                }
                 None
             }
+            Op::Insert { asset } => self.mcp_poll_insert(*asset),
+            Op::Publish => self.mcp_poll_publish(),
             #[cfg(not(target_arch = "wasm32"))]
             Op::Input { until } => (self.harness.run.now().unwrap_or(f32::MAX) >= *until).then(|| ToolResult::text("Input sent")),
             #[cfg(target_arch = "wasm32")]
@@ -1808,29 +1845,20 @@ impl Editor {
 
     pub(crate) fn mcp_timeout(&mut self, op: &Op) -> ToolResult {
         match op {
+            // It isn't forgotten: check_progress gives what it returns.
             Op::Eval { side, id, out_from, .. } => {
-                match side {
-                    None => {
-                        #[cfg(not(target_arch = "wasm32"))]
-                        {
-                            let _ = self.plugins.with_edit_vm(&mut self.game.doc, |rt| rustudio_player::luau_eval::forget(&rt.lua, *id));
-                            self.game.doc.commit_pending_script_changes("Run Luau (MCP)");
-                        }
-                    }
-                    Some(side) if self.game.is_playing() => self.game.mcp_eval_forget(*side, *id),
-                    Some(_) => {}
-                }
+                self.mcp.slow.scripts.push(super::slow::SlowScript { id: *id, side: *side, out_from: *out_from, since: Instant::now(), done: None });
                 let output = self.mcp.output.text_since(*out_from, 200);
-                let mut r = ToolResult::json(&json!({ "error": "still running at the timeout; it keeps running in RushStudio, its return values are dropped", "output": output }));
-                r.is_error = true;
-                r
+                ToolResult::json(&json!({ "still_going": true, "script": id, "output": output, "next": format!("It keeps running. check_progress with script {id} gives its output and what it returns.") }))
             }
+            Op::Insert { asset } => self.mcp_insert_goes_on(*asset),
+            Op::Publish => self.mcp_publish_goes_on(),
             Op::Shot { .. } => ToolResult::error(if self.app_suspended {
                 "The screenshot didn't come back because RushStudio is in the background; bring RushStudio to the foreground and retry"
             } else {
                 "The screenshot didn't come back"
             }),
-            Op::Play { want: true } => ToolResult::error(format!("Play didn't start in 2 minutes ({}); read_output may say why", self.mcp_mode())),
+            Op::Play { want: true } => ToolResult::json(&json!({ "still_going": true, "play": self.mcp_play_progress(), "next": "Play is still starting, which is normal for a big game. Ask check_progress in a while; don't call play again." })),
             Op::Play { want: false } => ToolResult::error("Play didn't stop in a minute"),
             Op::Input { .. } => ToolResult::error("The input wasn't all sent in time"),
             Op::Load { live, .. } => ToolResult::error(if *live { "Still joining the Team Create session (it keeps going; session_info shows when it's in)" } else { "The place is still loading (it keeps going; session_info shows when it's in)" }),

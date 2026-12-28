@@ -171,6 +171,44 @@ pub fn pre2022_pack(pack: u64) -> bool {
 /// Studio's tables end at Pavement (22); the newer slots (`terrain::MATERIAL_SLOTS`)
 /// draw with a classic material of a similar look and surface (an estimate)
 /// until Studio's terrain tables carry them.
+/// The Enum.Material number a terrain pack's picture shows. RushStudio draws
+/// its own stand-in for a pack it can't get, and needs to know of what.
+pub fn part_material_of_pack(pack: u64) -> Option<u32> {
+    if pack == 0 {
+        return None;
+    }
+    let t = tables();
+    let m = t.v2022.iter().chain(&t.pre2022).find(|m| m.faces.iter().flatten().any(|f| f.pack == pack))?;
+    // (the sides and the underside of grass are bare earth)
+    if m.name.ends_with("Grass") && m.faces[0].as_ref().is_some_and(|top| top.pack != pack) {
+        return Some(1360);
+    }
+    Some(match m.name.as_str() {
+        "Grass" => 1280,
+        "LeafyGrass" => 1284,
+        "Slate" => 800,
+        "Concrete" => 816,
+        "Brick" => 848,
+        "Sand" => 1296,
+        "WoodPlanks" => 528,
+        "Rock" => 896,
+        "Glacier" => 1552,
+        "Snow" => 1328,
+        "Sandstone" => 912,
+        "Mud" => 1344,
+        "Basalt" => 788,
+        "Ground" => 1360,
+        "CrackedLava" => 804,
+        "Asphalt" => 1376,
+        "Cobblestone" => 880,
+        "Ice" => 1536,
+        "Salt" => 1392,
+        "Limestone" => 820,
+        "Pavement" => 836,
+        _ => return None,
+    })
+}
+
 pub fn material(m: u8, use2022: bool) -> Option<&'static Material> {
     const STAND_IN: [u8; 8] = [
         11, // Cardboard: Sandstone

@@ -128,6 +128,9 @@ fn template_jpg(tpl: RushTemplate) -> &'static [u8] {
         RushTemplate::Clicker => pic!("clicker"),
         RushTemplate::Collect => pic!("collect"),
         RushTemplate::Grow => pic!("grow"),
+        RushTemplate::TowerDefense => pic!("tower-defense"),
+        RushTemplate::Horror => pic!("horror"),
+        RushTemplate::Arena => pic!("arena"),
     }
 }
 
@@ -529,6 +532,7 @@ impl Editor {
             });
         }
         self.rush_copies_home(ui);
+        self.rush_notices_home(ui);
         if !self.autosave.pending_recoveries.is_empty() {
             let n = self.autosave.pending_recoveries.len();
             let words = if n == 1 { "1 project has unsaved work".to_string() } else { format!("{n} projects have unsaved work") };
@@ -916,8 +920,12 @@ impl Editor {
         ui.add_space(14.0);
         let gone = self.rush.library.trash.len();
         let import_row = !self.rush.library.items.is_empty();
-        if gone > 0 || import_row {
+        let shared = crate::rush::share::any();
+        if gone > 0 || import_row || shared {
             kit::group(ui, "", "", |ui| {
+                if shared && kit::row(ui, Some(("link", t::accent())), "Open a shared game", "Paste a link a friend sent you", Trail::Chevron, gone == 0 && !import_row).clicked() {
+                    self.rush.share.show(crate::rush::share::Page::Type(String::new(), None));
+                }
                 if import_row && kit::row(ui, Some(("file-import", t::accent())), "Import a file", "A .rbxl or .rbxlx place", Trail::Chevron, gone == 0).clicked() {
                     todo.push(Do::OpenFile(None));
                 }
@@ -1157,6 +1165,10 @@ impl Editor {
             if kit::row(ui, Some(("copy", blue)), "Duplicate", "", Trail::None, false).clicked() {
                 *open = false;
                 self.rush_duplicate_project(file);
+            }
+            if crate::rush::share::any() && kit::row(ui, Some(("share-3", blue)), "Share by link", "A friend opens it and makes their own version", Trail::None, false).clicked() {
+                *open = false;
+                self.rush_share(file);
             }
             if kit::row(ui, Some(("file-export", blue)), "Export", "Save a .rbxl copy for Roblox Studio", Trail::None, false).clicked() {
                 *open = false;

@@ -35,6 +35,7 @@ pub mod server;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod sessions;
 pub mod settings;
+mod slow;
 pub mod tools;
 pub mod tree;
 pub mod ui;
@@ -264,6 +265,10 @@ pub(crate) enum Op {
         readback: Option<Receiver<Result<(u32, u32, Vec<u8>), String>>>,
     },
     Play { want: bool },
+    /// A model from Roblox on its way in (slow.rs).
+    Insert { asset: u64 },
+    /// The person decides on their phone (slow.rs).
+    Publish,
     Input { until: f32 },
     /// A place opening (live: a Team Create join).
     Load { live: bool, frames: u32 },
@@ -320,6 +325,7 @@ pub struct Mcp {
     pub(crate) pending: Vec<Pending>,
     /// Calls waiting for the person: (job, activity id, asked at).
     pub(crate) confirm: VecDeque<(Job, u64, Instant)>,
+    pub(crate) slow: slow::Slow,
     pub panel_open: bool,
     pub tab: ui::Tab,
     pub output: OutputMirror,
@@ -359,6 +365,7 @@ impl Default for Mcp {
             activity: VecDeque::new(),
             pending: Vec::new(),
             confirm: VecDeque::new(),
+            slow: Default::default(),
             panel_open: false,
             tab: ui::Tab::Settings,
             output: OutputMirror::default(),
@@ -727,7 +734,7 @@ impl Mcp {
 
     /// Calls still running or waiting for the person to allow them.
     pub(crate) fn has_work(&self) -> bool {
-        !self.pending.is_empty() || !self.confirm.is_empty()
+        !self.pending.is_empty() || !self.confirm.is_empty() || self.slow.busy()
     }
 }
 
@@ -782,6 +789,8 @@ impl crate::app::Editor {
                 }
             }
         }
+        // (RushStudio's own assistant uses these tools without a server.)
+        self.mcp_slow_tick();
         let mut any_transport = false;
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -832,7 +841,7 @@ impl crate::app::Editor {
         }
         if !self.mcp.pending.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(16));
-        } else if !self.mcp.confirm.is_empty() {
+        } else if !self.mcp.confirm.is_empty() || self.mcp.slow.busy() {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
         #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
@@ -848,6 +857,7 @@ impl crate::app::Editor {
 
     /// Runs a call (allowed, confirmed).
     pub(crate) fn mcp_run(&mut self, job: Job, act: u64) {
+        self.mcp.slow.client.clone_from(&job.client);
         let step = self.mcp_call(&job.tool, &job.args);
         match step {
             Step::Done(r) => self.mcp_finish(job.reply, act, r),

@@ -5246,6 +5246,7 @@ impl Editor {
             android_bridge::haptic(HapticKind::Double);
             self.mobile_ui.play_editor_ui_open = false;
             self.close_mobile_transient_popups();
+            self.rush.play_watch.why = Some(crate::rush::play_watch::Why::You);
             self.stop_play();
             return;
         }

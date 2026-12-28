@@ -3056,7 +3056,10 @@ impl Game {
                 let is_override = ovr.is_some();
                 let tex = ovr.or_else(|| t.faces[face as usize].clone()).unwrap_or_default();
                 if self.terrain_present[m as usize] && tex.pack != 0 {
-                    match rustudio_render::matpack::terrain_pack_maps(tex.pack, 0xff80_8080) {
+                    // (The colour is what our own stand-in averages to when the
+                    // pack can't be had: the table's, so it's as bright as the pack.)
+                    let [r, g, b] = t.avg_albedo;
+                    match rustudio_render::matpack::terrain_pack_maps(tex.pack, u32::from_le_bytes([r, g, b, 255])) {
                         rustudio_render::matpack::Lookup::Ready(maps) => {
                             layer = renderer.material_layer(&device, &queue, &maps) as f32;
                             waiting |= layer < 0.0;
@@ -4320,6 +4323,17 @@ impl Game {
         if bytes.len() != 6 {
             self.lighting.sky_job = None;
             self.apply_sky(None);
+            // The sky's pictures can't be had (no internet yet): ours meanwhile.
+            if rustudio_render::matpack::enabled() {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let _ = rustudio_core::task::spawn_named("sky-stand-in", move || {
+                    let size = if cfg!(any(target_os = "android", target_os = "ios", target_arch = "wasm32")) { 256 } else { 1024 };
+                    let base = std::sync::Arc::new(SkyFaces { size, cube: rustudio_render::standin::sky(size) });
+                    let sky = turn_sky(&base, orient);
+                    let _ = tx.send(Some((base, orient, sky)));
+                });
+                self.lighting.sky_job = Some((key, rx));
+            }
             return;
         }
         let (tx, rx) = std::sync::mpsc::channel();

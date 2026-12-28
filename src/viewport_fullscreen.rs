@@ -236,6 +236,7 @@ impl Editor {
             Some(Action::Exit) => self.leave_viewport_fullscreen(ctx),
             Some(Action::Stop) => {
                 if self.game.is_playing() {
+                    self.rush.play_watch.why = Some(crate::rush::play_watch::Why::You);
                     self.stop_play();
                 }
                 self.leave_viewport_fullscreen(ctx);

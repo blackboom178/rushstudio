@@ -10,6 +10,12 @@ One Cloudflare Pages project (`rushstudio-app`), one D1 database
 | `GET /RushStudio.apk` | the newest version as one file, for a browser |
 | `GET /part/<sha256>/<n>` | one part of it, for the app |
 | `GET /news`, `GET /news/pic/<id>` | the newest five pieces of news for Home, and their pictures |
+| `GET /ping` | the newest version, news and video in a few bytes, for notifications |
+| `POST /share?name=` | keeps one game for 90 days, answers its code and its owner's key |
+| `GET /share/<code>`, `/share/<code>/file` | what a shared game is, and the game |
+| `POST /share/<code>/stop`, `/report` | its owner takes it back; someone reports it |
+| `GET /g/<code>` | the page behind a link: opens the app, or says where to get it |
+| `GET /.well-known/assetlinks.json` | lets Android open such links in the app |
 | `POST /problem` | keeps one report: its text and the time |
 | `POST /count` | adds one to today's counters: `{"new": bool, "once": "32 hex letters"}` |
 | `GET /numbers` | the private page with the user count |
@@ -40,6 +46,17 @@ download itself fails. Older builds don't know about this and keep working.
 **A download somewhere else:** a row in `release` with `link` (an https address)
 and without `part` still works as before: the app opens the page in a browser.
 
+**Shared games:** the private page has a card **Shared games**: how many there
+are and which were reported. Three reports from different people hide a game
+until you press **It's fine, keep it** or **Delete it**; **Let me look at it**
+opens it for an hour, for you to paste its code in the app. A game holds at most
+4 MB, one sender can share six in ten minutes, a day takes 400, and all of them
+together 600 MB, so the app file and the news always have room. They go after 90
+days. Nothing is kept about who shared or opened one.
+
+**Notifications:** phones ask `/ping` about four times a day. The newest video
+comes from YouTube's public feed, asked for by the service, never by phones.
+
 **What it can carry:** the free KV plan gives 1 GB and 100,000 reads a day. A
 download is about eleven reads, so roughly 9,000 downloads a day. When that runs
 out the app says the download isn't answering and nobody is locked out.
@@ -59,7 +76,7 @@ in D1 run
 
 `DELETE FROM doors` signs every device out.
 
-**Test:** `node --test tools/rush/service/test.mjs` and `files.test.mjs` (it wants
+**Test:** `node --test tools/rush/service/test.mjs`, `games.test.mjs` and `files.test.mjs` (it wants
 `miniflare`; set `APK` to a finished app to read a real one). `worker.js` goes up
 as the project's `_worker.js`, with the database bound as `DB` and the KV store as
 `FILES`.

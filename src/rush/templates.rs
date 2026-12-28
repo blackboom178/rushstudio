@@ -32,6 +32,9 @@ pub enum RushTemplate {
     Clicker,
     Collect,
     Grow,
+    TowerDefense,
+    Horror,
+    Arena,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,7 +77,10 @@ impl Genre {
 
 impl RushTemplate {
     /// In browsing order.
-    pub const ALL: [RushTemplate; 13] = [
+    pub const ALL: [RushTemplate; 16] = [
+        Self::TowerDefense,
+        Self::Horror,
+        Self::Arena,
         Self::TowerObby,
         Self::Racing,
         Self::OpenWorld,
@@ -106,6 +112,9 @@ impl RushTemplate {
             Self::Clicker => "clicker",
             Self::Collect => "collect",
             Self::Grow => "grow",
+            Self::TowerDefense => "tower-defense",
+            Self::Horror => "horror",
+            Self::Arena => "arena",
         }
     }
 
@@ -124,6 +133,9 @@ impl RushTemplate {
             Self::Clicker => "Clicker",
             Self::Collect => "Collect & Upgrade",
             Self::Grow => "Grow a Character",
+            Self::TowerDefense => "Tower Defense",
+            Self::Horror => "The Manor",
+            Self::Arena => "Battle Arena",
         }
     }
 
@@ -142,6 +154,9 @@ impl RushTemplate {
             Self::Clicker => "Tap the crystal, buy stronger taps and an auto miner, then rebirth for a bonus.",
             Self::Collect => "Fill your backpack with gems, sell them, upgrade, and open the gates to two richer zones.",
             Self::Grow => "Eat candy to grow. The bigger you are, the slower you run, and you can eat smaller players.",
+            Self::TowerDefense => "Build and upgrade towers along the road, and hold the castle for ten waves and two bosses.",
+            Self::Horror => "Find five keys in an old house at night and get out, while something walks the halls looking for you.",
+            Self::Arena => "Fight in a colosseum with sword, hammer and blaster. Knights fill in when friends are missing.",
         }
     }
 
@@ -149,7 +164,7 @@ impl RushTemplate {
         match self {
             Self::Baseplate | Self::Obby | Self::TowerObby | Self::Showcase => Difficulty::Beginner,
             Self::Simulator | Self::Parkour | Self::OpenWorld | Self::Clicker | Self::Collect | Self::Grow => Difficulty::Intermediate,
-            Self::Tycoon | Self::Racing | Self::Survival => Difficulty::Advanced,
+            Self::Tycoon | Self::Racing | Self::Survival | Self::TowerDefense | Self::Horror | Self::Arena => Difficulty::Advanced,
         }
     }
 
@@ -157,7 +172,7 @@ impl RushTemplate {
         match self {
             Self::Obby | Self::TowerObby | Self::Parkour => Genre::Jump,
             Self::Tycoon | Self::Simulator | Self::Clicker | Self::Collect => Genre::Earn,
-            Self::Racing | Self::Survival | Self::Grow => Genre::Action,
+            Self::Racing | Self::Survival | Self::Grow | Self::TowerDefense | Self::Horror | Self::Arena => Genre::Action,
             Self::Baseplate | Self::Showcase | Self::OpenWorld => Genre::World,
         }
     }
@@ -178,6 +193,9 @@ impl RushTemplate {
             Self::Clicker => &["Tap to earn", "Upgrades", "Auto miner", "Rebirth"],
             Self::Collect => &["Backpack", "Sell pad", "Upgrades", "Locked zones"],
             Self::Grow => &["Grow by eating", "Eat smaller players", "Size leaderboard"],
+            Self::TowerDefense => &["Three towers", "Upgrades", "Enemy waves", "Bosses", "Coins"],
+            Self::Horror => &["A monster that hunts", "Hidden keys", "Hiding places", "Flashlight", "Flickering lights"],
+            Self::Arena => &["Rounds", "Three weapons", "Computer knights", "Health packs", "Lava"],
         }
     }
 
@@ -196,6 +214,9 @@ impl RushTemplate {
             Self::Clicker => "diamond",
             Self::Collect => "backpack",
             Self::Grow => "candy",
+            Self::TowerDefense => "shield",
+            Self::Horror => "ghost",
+            Self::Arena => "swords",
         }
     }
 
@@ -222,6 +243,9 @@ impl RushTemplate {
             Self::Clicker => worlds::clicker(&mut dom),
             Self::Collect => worlds::collect(&mut dom),
             Self::Grow => worlds::grow(&mut dom),
+            Self::TowerDefense => super::battles::tower_defense(&mut dom),
+            Self::Horror => super::battles::horror(&mut dom),
+            Self::Arena => super::battles::arena(&mut dom),
         }
         let mut doc = Document::from_template_dom(dom, self.name().to_string());
         upstream::strip_template_root_metadata(&mut doc);

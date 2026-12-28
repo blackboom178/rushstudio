@@ -2167,7 +2167,7 @@ fn part_shade(in: PartOut) -> vec4<f32> {
                 // that makes a wall read as brick or wood). No normal map, surface
                 // map, emission or detail layer: those are the extra taps and the
                 // tangent-frame maths the full path pays for.
-                let a = textureSampleGrad(mat_albedo, studs_sampler, muv * mp0.w, layer, mdx, mdy);
+                let a = textureSampleGrad(mat_albedo, low_material_sampler, muv * mp0.w, layer, mdx, mdy);
                 let tint = select(1.0, a.a, mp1.w > 0.5 && st != 10u && st != 11u);
                 base = sq(mix(vec3<f32>(1.0), sqrt(max(base, vec3<f32>(0.0))), vec3<f32>(tint)) * a.rgb);
             }

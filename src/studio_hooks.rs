@@ -346,6 +346,7 @@ impl Editor {
         if !self.game.is_playing() {
             return;
         }
+        self.rush.play_watch.why.get_or_insert(crate::rush::play_watch::Why::You);
         self.with_game_host(|game, host| game.request_stop(host));
         if !self.game.is_playing() {
             self.stop_play();
@@ -357,6 +358,7 @@ impl Editor {
     /// A close that finished ends the session.
     fn finish_close(&mut self) {
         if self.game.close_finished() {
+            self.rush.play_watch.why.get_or_insert(crate::rush::play_watch::Why::You);
             self.stop_play();
         }
     }

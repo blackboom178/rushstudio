@@ -32,8 +32,8 @@ pub(crate) fn cut_off(out: &egui::FullOutput, screen: Rect) -> Vec<String> {
         for t in all {
             let r = t.visual_bounding_rect();
             let words = t.galley.text();
-            // A line being typed in scrolls, and so do these rows of tabs.
-            if !t.galley.job.break_on_newline || ["More", "Communication", "Monetization", "Physics & Character", "Shared with Me", "Group Experiences", "My Experiences", "Module 0", "Local 0", "Drivable karts, Lap counter, Gates in order"].contains(&words) || words.starts_with("-- ") || words.contains("no wgpu device") || words.chars().filter(|c| c.is_alphanumeric()).count() < 2 || t.opacity_factor < 0.05 || t.fallback_color.a() == 0 && t.override_text_color.is_some_and(|c| c.a() == 0) {
+            // A line being typed in scrolls, and so do these rows of tabs and of games.
+            if !t.galley.job.break_on_newline || ["More", "Communication", "Monetization", "Physics & Character", "Shared with Me", "Group Experiences", "My Experiences", "Module 0", "Local 0", "Drivable karts, Lap counter, Gates in order", "The Manor", "A monster that hunts, Hidden keys, Hiding places", "Battle Arena", "Rounds, Three weapons, Computer knights"].contains(&words) || words.starts_with("-- ") || words.contains("no wgpu device") || words.chars().filter(|c| c.is_alphanumeric()).count() < 2 || t.opacity_factor < 0.05 || t.fallback_color.a() == 0 && t.override_text_color.is_some_and(|c| c.a() == 0) {
                 continue;
             }
             let seen = r.intersect(clip);
@@ -185,7 +185,7 @@ fn check(names: &[&str], part: usize, parts: usize) {
         let (_alone, _others) = if what.starts_with("plugin-") { (ASKS.write().ok(), None) } else { (None, ASKS.read().ok()) };
         for (n, (phone, size)) in PHONES.into_iter().enumerate() {
             // Over the home screen on some, over the editor on the others.
-            let home = if what.starts_with("home-") || ["opening", "toast"].contains(what) { true } else { n % 2 == 0 && !["easy-", "pro-", "find", "toolbox", "avatar"].iter().any(|s| what.starts_with(s)) };
+            let home = if what.starts_with("home-") || ["opening", "toast"].contains(what) { true } else { n % 2 == 0 && !["easy-", "pro-", "find", "toolbox", "avatar", "play-"].iter().any(|s| what.starts_with(s)) };
             let mut p = Phone::new(size, home);
             let before = words(&p.settle());
             assert!(p.app.ed.rush_show(what), "{what} isn't known");

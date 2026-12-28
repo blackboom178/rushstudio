@@ -75,6 +75,9 @@ public class RushStudioActivity extends NativeActivity {
     private static final int REQ_SAVE_DIALOG = 41003;
     private static final int REQ_COPIES_DIALOG = 41004;
     private static final int REQ_COPIES_ALLOW = 41005;
+    private static final int REQ_NOTICES = 41006;
+    /** RushStudio is in front of the person right now. */
+    static volatile boolean onScreen = false;
 
     private final AtomicBoolean lowMemoryFlag = new AtomicBoolean(false);
     private final AtomicBoolean inputBlurred = new AtomicBoolean(false);
@@ -766,6 +769,7 @@ public class RushStudioActivity extends NativeActivity {
 
     @Override
     protected void onPause() {
+        onScreen = false;
         releaseHardwareMouseCapture(false);
         super.onPause();
     }
@@ -786,6 +790,9 @@ public class RushStudioActivity extends NativeActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            onScreen = true;
+        }
         if (hasFocus) {
             applyPreferredRefreshRate();
             if (!imeDesired && lastImeHeightDp <= 10.0f) {
@@ -930,6 +937,12 @@ public class RushStudioActivity extends NativeActivity {
         }
         String action = intent.getAction();
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
+            String shared = sharedGame(intent.getData());
+            if (shared != null) {
+                pendingOpenPath.set("rushshare:" + shared);
+                safeNativePendingOpenDirty();
+                return;
+            }
             // Another app hands over a file through a content provider. A path
             // (file://) could name this app's own private files instead.
             String copied = "content".equalsIgnoreCase(intent.getData().getScheme())
@@ -939,6 +952,81 @@ public class RushStudioActivity extends NativeActivity {
                 safeNativePendingOpenDirty();
             }
         }
+    }
+
+    /** The code in a link to a shared game, https://…/g/CODE or rushstudio://g/CODE. */
+    private static String sharedGame(Uri link) {
+        String scheme = String.valueOf(link.getScheme());
+        java.util.List<String> path = link.getPathSegments();
+        String code = null;
+        if ("rushstudio".equals(scheme) && "g".equals(link.getHost()) && path.size() == 1) {
+            code = path.get(0);
+        } else if ("https".equals(scheme) && path.size() == 2 && "g".equals(path.get(0))) {
+            code = path.get(1);
+        }
+        return code != null && code.matches("[a-z0-9]{10}") ? code : null;
+    }
+
+    // ── Notifications ────────────────────────────────────────────────────
+
+    /**
+     * Two lines: "ask" (they switched it on just now, so Android may ask them)
+     * or "", and the address to look at. No address switches it off.
+     */
+    public void noticesSet(String what) {
+        String[] a = what.split("\n", -1);
+        if (a.length != 2) {
+            return;
+        }
+        try {
+            NewsJob.set(getApplicationContext(), a[1]);
+        } catch (Exception e) {
+            Log.w(TAG, "noticesSet", e);
+        }
+        if (a[0].equals("ask") && !noticesAllowed()) {
+            runOnUiThread(() -> {
+                String name = "android.permission.POST_NOTIFICATIONS";
+                // Said no before: Android won't ask again, but its settings can.
+                boolean never = Build.VERSION.SDK_INT < 33
+                    || (getPreferences(MODE_PRIVATE).getBoolean("asked_notices", false) && !shouldShowRequestPermissionRationale(name));
+                if (never) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (Exception e) {
+                        Log.w(TAG, "notification settings", e);
+                    }
+                    return;
+                }
+                getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notices", true).apply();
+                requestPermissions(new String[] { name }, REQ_NOTICES);
+            });
+        }
+    }
+
+    /** Why this app's last process ended, after `since` (seconds): "reason|status", or "". */
+    public String lastExit(String since) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return "";
+        }
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            long after = Long.parseLong(since) * 1000L;
+            for (android.app.ApplicationExitInfo x : am.getHistoricalProcessExitReasons(getPackageName(), 0, 5)) {
+                if (x.getProcessName().equals(getPackageName()) && x.getTimestamp() >= after) {
+                    return x.getReason() + "|" + x.getStatus();
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "last exit", e);
+        }
+        return "";
+    }
+
+    /** Does Android let this app show notifications? */
+    public boolean noticesAllowed() {
+        android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        return nm != null && nm.areNotificationsEnabled();
     }
 
     private void extractBundledResources() {

@@ -3131,6 +3131,57 @@ fn surface_joint_spec(sb: u32, sa: u32) -> Option<(&'static str, bool)> {
     None
 }
 
+/// Boxes sorted into squares of the ground, to find the ones near a box.
+struct Near {
+    squares: std::collections::HashMap<(i32, i32), Vec<u32>>,
+    /// Boxes over too many squares (the ground itself): near everything.
+    wide: Vec<u32>,
+    n: usize,
+}
+
+impl Near {
+    const SIDE: f32 = 24.0;
+    const MOST: i64 = 64;
+
+    fn squares_of(min: Vec3, max: Vec3) -> Option<(i32, i32, i32, i32)> {
+        let f = |v: f32| (v / Self::SIDE).floor().clamp(-1e9, 1e9) as i32;
+        let (x0, x1, z0, z1) = (f(min.x), f(max.x), f(min.z), f(max.z));
+        ((x1 as i64 - x0 as i64 + 1).saturating_mul(z1 as i64 - z0 as i64 + 1) <= Self::MOST).then_some((x0, x1, z0, z1))
+    }
+
+    fn new(boxes: impl Iterator<Item = (Vec3, Vec3)>) -> Self {
+        let mut me = Near { squares: Default::default(), wide: Vec::new(), n: 0 };
+        for (i, (min, max)) in boxes.enumerate() {
+            me.n += 1;
+            match Self::squares_of(min, max) {
+                Some((x0, x1, z0, z1)) => {
+                    for x in x0..=x1 {
+                        for z in z0..=z1 {
+                            me.squares.entry((x, z)).or_default().push(i as u32);
+                        }
+                    }
+                }
+                None => me.wide.push(i as u32),
+            }
+        }
+        me
+    }
+
+    /// All that may touch this box, in their order, each once.
+    fn of(&self, min: Vec3, max: Vec3) -> Vec<usize> {
+        let Some((x0, x1, z0, z1)) = Self::squares_of(min, max) else { return (0..self.n).collect() };
+        let mut out = self.wide.clone();
+        for x in x0..=x1 {
+            for z in z0..=z1 {
+                out.extend(self.squares.get(&(x, z)).into_iter().flatten());
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out.into_iter().map(|i| i as usize).collect()
+    }
+}
+
 /// Auto-creates legacy surface joints (`Rotate` for `Hinge=6`, `RotateV` for
 /// `Motor=7`, `RotateP` for `SteppingMotor=8`, `Weld` for `Weld=2`, `Glue` for
 /// `Glue=1`, and `Snap` for `Studs=3`/`Inlet=4`/`Universal=5`) between touching
@@ -3201,10 +3252,13 @@ pub fn make_explicit_surface_joints_in_doc(d: &mut Document) {
         return;
     }
     let mut specs: Vec<(&'static str, Ref, Ref, Xform, Xform, f32, f32)> = Vec::new();
-    let n = all_parts.len();
+    // RushStudio: only parts near each other are compared. Every part with
+    // every other took most of Play's start in a big map (18,000 parts: over
+    // 300 million pairs).
+    let near = Near::new(all_parts.iter().map(|p| (p.2, p.3)));
     for &i in &joinable_indices {
         let (b, ob, b_min, b_max, sb_arr, _) = &all_parts[i];
-        for j in 0..n {
+        for j in near.of(*b_min, *b_max) {
             if j == i {
                 continue;
             }
@@ -4273,5 +4327,33 @@ mod tests {
             child.Parent = m
             assert(m.Origin == child, "Model.Origin should resolve child named Origin")
         "#).exec().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod near_tests {
+    use super::*;
+
+    #[test]
+    fn finds_everything_that_touches() {
+        let mut seed = 7u32;
+        let mut f = |a: f32, b: f32| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            a + (b - a) * (seed >> 8) as f32 / 16777216.0
+        };
+        let boxes: Vec<(Vec3, Vec3)> = (0..900)
+            .map(|i| {
+                let c = Vec3::new(f(-300.0, 300.0), f(-20.0, 60.0), f(-300.0, 300.0));
+                let h = if i % 90 == 0 { Vec3::new(f(100.0, 900.0), 1.0, 400.0) } else { Vec3::new(f(0.1, 30.0), f(0.1, 10.0), f(0.1, 30.0)) };
+                (c - h, c + h)
+            })
+            .collect();
+        let near = Near::new(boxes.iter().copied());
+        let touch = |a: &(Vec3, Vec3), b: &(Vec3, Vec3)| a.0.cmple(b.1).all() && b.0.cmple(a.1).all();
+        for b in &boxes {
+            let all: Vec<usize> = (0..boxes.len()).filter(|j| touch(b, &boxes[*j])).collect();
+            let got: Vec<usize> = near.of(b.0, b.1).into_iter().filter(|j| touch(b, &boxes[*j])).collect();
+            assert_eq!(all, got);
+        }
     }
 }

@@ -64,6 +64,15 @@ pub const COUNT_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/count
 /// `None` = no news anywhere.
 pub const NEWS_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/news");
 
+/// What the phone itself looks at for notifications (`src/rush/notices.rs`): an
+/// https address that answers `{"build", "version", "notes", "news", "video"}`.
+/// `None` = no notifications anywhere.
+pub const PING_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/ping");
+/// Where games are shared by link (`src/rush/share.rs`). The links themselves
+/// are on the same site, `…/g/<code>`; `AndroidManifest.xml` names that site
+/// too. `None` = no sharing anywhere.
+pub const SHARE_URL: Option<&str> = Some("https://rushstudio-app.pages.dev/share");
+
 /// Where a debug report (Studio Settings > Diagnostics) can be sent: an https
 /// address that takes the text in a POST. `None` = the report can only be
 /// copied, saved or shared, and nothing is uploaded.

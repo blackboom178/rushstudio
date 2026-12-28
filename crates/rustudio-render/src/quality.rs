@@ -88,7 +88,7 @@ impl Profile {
     }
     pub fn grass(self) -> usize {
         // (weak-GPU mode: off below level 4, where sun shadows start)
-        if self.0 <= 3 && rustudio_core::rustudio_settings::weak_gpu() {
+        if (self.0 <= 3 && rustudio_core::rustudio_settings::weak_gpu()) || (self.0 <= 2 && cfg!(any(target_os = "android", target_os = "ios"))) {
             2
         } else if cfg!(target_arch = "wasm32") {
             // Keep grass density constant across automatic levels on wasm32 so

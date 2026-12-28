@@ -724,6 +724,11 @@ impl CloudApi {
         Ok(bytes)
     }
 
+    /// Makes a private experience; its universe and first place.
+    pub fn create_experience(&self, name: &str, description: &str, group: Option<u64>) -> Result<(u64, u64)> {
+        create_experience(&self.session, &self.ep, name, description, group)
+    }
+
     /// Which experience a place belongs to, its name and creator: apis
     /// `universes/v1/places/{id}/universe`, develop `v1/universes/{id}`,
     /// games `v1/games/multiget-place-details` (any place, even private).

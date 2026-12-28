@@ -33,6 +33,8 @@ enum Cmd {
     Select(Ref),
     /// A library card was tapped with no part selected.
     NeedPart,
+    /// What the character around this part does ("" = nothing).
+    Animate(Ref, &'static str),
 }
 
 impl Editor {
@@ -101,6 +103,51 @@ impl Editor {
         None
     }
 
+    /// The part that moves the selected character: the root of a rig, or the
+    /// body of a character made of blocks. None when it isn't a character.
+    fn rush_character(&self) -> Option<Ref> {
+        let doc = &self.game.doc;
+        let [mut at] = doc.selection[..] else { return None };
+        loop {
+            let i = doc.dom.get_by_ref(at)?;
+            if i.class == "Model" {
+                let child = |name: &str| i.children().iter().copied().find(|&c| doc.dom.get_by_ref(c).is_some_and(|c| c.name == name && rustudio_core::doc::is_a(&c.class, "BasePart")));
+                if doc.find_child(at, "Humanoid").is_some() {
+                    return child("HumanoidRootPart").or_else(|| child("Torso")).or_else(|| child("Body"));
+                }
+                // Ours: a body with a head, two arms and two legs of loose blocks around it.
+                let blocks = i.children().iter().filter(|&&c| doc.dom.get_by_ref(c).is_some_and(|c| c.class == "Part" && c.name == "Look")).count();
+                if blocks >= 8 {
+                    return child("Body");
+                }
+            }
+            at = i.parent();
+        }
+    }
+
+    /// "What does it do?" for a character: one tap, no code.
+    fn rush_animation_group(&self, ui: &mut egui::Ui, cmds: &mut Vec<Cmd>) {
+        let Some(root) = self.rush_character() else { return };
+        let on = self.rush_attached(root).into_iter().find(|a| a.1.id == "character_animation");
+        let now = on.as_ref().and_then(|a| match a.1.read(&a.2).get("Animation") {
+            Some(Value::Text(s)) => Some(s.clone()),
+            _ => None,
+        });
+        kit::group(ui, "Animation", "It moves when you press Play. No upload to Roblox needed.", |ui| {
+            for (name, icon) in [("Wave", "hand-stop"), ("Dance", "music"), ("Sit", "armchair"), ("Attack", "sword")] {
+                if kit::row(ui, Some((icon, category_color(Category::People))), name, "", kit::Trail::Check(now.as_deref() == Some(name)), false).clicked() {
+                    cmds.push(Cmd::Animate(root, name));
+                }
+            }
+            if kit::row(ui, Some(("ban", t::text_dim())), "None", "", kit::Trail::Check(now.is_none()), on.is_none()).clicked() {
+                cmds.push(Cmd::Animate(root, ""));
+            }
+            if on.is_some() && kit::row(ui, Some(("adjustments", t::accent())), "When and how fast", "", kit::Trail::Chevron, true).clicked() {
+                cmds.push(Cmd::Select(root));
+            }
+        });
+    }
+
     fn rush_attached(&self, part: Ref) -> Vec<(Ref, &'static Behavior, Attributes, bool)> {
         let doc = &self.game.doc;
         let Some(inst) = doc.dom.get_by_ref(part) else { return Vec::new() };
@@ -147,6 +194,7 @@ impl Editor {
             ui.add_space(6.0);
             let Some(part) = self.rush_target_part() else {
                 // A group is selected: offer the parts inside it.
+                self.rush_animation_group(ui, &mut cmds);
                 let inside = self.rush_parts_inside();
                 if !inside.is_empty() {
                     let n = inside.len();
@@ -262,6 +310,8 @@ impl Editor {
                 return;
             }
 
+            self.rush_animation_group(ui, &mut cmds);
+
             // ── On this part ───────────────────────────────────────────────
             let attached = self.rush_attached(part);
             if !attached.is_empty() {
@@ -328,6 +378,31 @@ impl Editor {
         }
     }
 
+    fn rush_animate(&mut self, root: Ref, name: &'static str) {
+        let keep = self.game.doc.selection.clone();
+        let on = self.rush_attached(root).into_iter().find(|a| a.1.id == "character_animation");
+        let b = behaviors::by_id("character_animation").expect("built in");
+        match (on, name) {
+            (None, "") => return,
+            (Some((r, ..)), "") => {
+                self.game.doc.remove(&[r]);
+            }
+            (Some((r, _, mut attrs, _)), _) => {
+                attrs.insert("Animation".into(), Variant::String(name.into()));
+                self.game.doc.set_props("Animation", vec![(r, ustr("Attributes"), Variant::Attributes(attrs))], None);
+            }
+            (None, _) => {
+                let mut v = b.defaults();
+                v.insert("Animation", Value::Text(name.into()));
+                self.game.doc.insert(root, b.script(&v));
+                self.game.doc.set_props("Animation setup", vec![(root, ustr("Anchored"), Variant::Bool(true))], None);
+            }
+        }
+        self.game.doc.selection = keep;
+        let said = if name.is_empty() { "No animation".to_string() } else { format!("{name}: press Play to see it") };
+        self.show_mobile_toast("man", said, crate::mobile_ui::ActionToastTone::Neutral);
+    }
+
     fn rush_behaviors_apply(&mut self, c: Cmd) {
         if let Cmd::InsertPart = c {
             self.insert_part(rustudio_render::render::MeshKind::Block);
@@ -341,9 +416,13 @@ impl Editor {
             self.show_mobile_toast("hand-click", "Select a part first", crate::mobile_ui::ActionToastTone::Neutral);
             return;
         }
+        if let Cmd::Animate(root, name) = c {
+            self.rush_animate(root, name);
+            return;
+        }
         let Some(part) = self.rush_target_part() else { return };
         match c {
-            Cmd::InsertPart | Cmd::NeedPart | Cmd::Select(_) => {}
+            Cmd::InsertPart | Cmd::NeedPart | Cmd::Select(_) | Cmd::Animate(..) => {}
             Cmd::Add(b, v) => {
                 self.game.doc.insert(part, b.script(&v));
                 let tweaks: Vec<(Ref, rbx_dom_weak::Ustr, Variant)> = b

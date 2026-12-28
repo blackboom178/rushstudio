@@ -780,6 +780,23 @@ pub fn free_space() -> u64 {
     call_string("getFreeSpace").and_then(|s| s.parse().ok()).unwrap_or(0)
 }
 
+/// Lets the phone look at `url` a few times a day and show what is new there;
+/// none switches that off. `ask`: they switched it on just now, so Android may
+/// ask them, or show its own settings when they said no before.
+pub fn notices_set(url: Option<&str>, ask: bool) {
+    call_void_str("noticesSet", &format!("{}\n{}", if ask { "ask" } else { "" }, url.unwrap_or("")));
+}
+/// Does Android let the app show notifications?
+pub fn notices_allowed() -> bool {
+    call_bool("noticesAllowed")
+}
+
+/// Why the app's last process ended, if that was after `since` (seconds since
+/// 1970): Android's reason number and the exit status, "3|0". Android 11+.
+pub fn last_exit(since: u64) -> Option<String> {
+    call_string_str("lastExit", &since.to_string()).filter(|s| !s.is_empty())
+}
+
 /// Where copies of the games may go: "store", "ask", or a folder.
 pub fn copies_place() -> String {
     call_string("copiesPlace").unwrap_or_default()

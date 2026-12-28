@@ -5938,7 +5938,7 @@ impl RustudioApp {
     }
 
     fn tick_mcp_between_frames(&mut self, now: Instant) -> Option<Instant> {
-        if self.ed.place_loading() || !self.ed.mcp.is_background_active() {
+        if !self.ed.mcp.is_background_active() {
             return None;
         }
         let ctx = self.egui_ctx.clone()?;
@@ -5977,12 +5977,18 @@ impl RustudioApp {
             || ed.harness.run.screenshot.is_some()
             || ed.harness.run.bench.is_some()
             || ed.harness.selftest.is_some()
-            || ed.place_loading()
         {
             return None;
         }
+        if ed.place_loading() {
+            // An AI app that opened a place waits for it, wherever the
+            // person is. Without one it opens when they are back.
+            return ed.mcp.has_work().then_some(HIDDEN_LIVE_INTERVAL);
+        }
         if ed.game.play.is_some() {
             Some(HIDDEN_PLAY_INTERVAL)
+        } else if ed.game.is_play_starting() {
+            Some(HIDDEN_LIVE_INTERVAL)
         } else {
             ed.live_session_open().then_some(HIDDEN_LIVE_INTERVAL)
         }
@@ -6002,10 +6008,14 @@ impl RustudioApp {
             ed.last_frame = now;
             ed.game.poll_assets();
             ed.flush_output_changes();
+            // Play goes on starting in the background: an AI app may have
+            // asked for it while the person is somewhere else.
+            ed.poll_play_start();
             if ed.game.play.is_some() {
                 let step = ed.game.play_step(dt);
                 ed.play_tick_hidden(step);
             }
+            ed.play_watch_tick();
             if let Some(ctx) = self.egui_ctx.clone() {
                 // (no overlays: nothing is drawn until the window shows)
                 ed.hud.viewport_drawn = false;
@@ -6102,6 +6112,11 @@ impl RustudioApp {
         #[cfg(target_os = "android")]
         {
             while let Some(p) = rustudio_core::android_ffi::take_pending_open_url() {
+                // (Not a file: the code of a game someone shared.)
+                if let Some(code) = p.to_str().and_then(|p| p.strip_prefix("rushshare:")) {
+                    ed.rush_open_shared(&ctx, code);
+                    continue;
+                }
                 ed.open_mobile_file(p);
             }
             static LAST_TRIM: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
@@ -6333,6 +6348,7 @@ impl RustudioApp {
             let _p = rustudio_core::bench::scope("play_tick");
             ed.play_tick(&ctx, step);
         }
+        ed.play_watch_tick();
         self.watchdog.stage("Play tick", "plugins");
         if ctx.input(|i| i.viewport().visible() != Some(false)) {
             // While interactive Play starts or runs, pause periodic Edit-mode
@@ -7276,7 +7292,7 @@ impl RustudioApp {
         #[cfg(not(target_arch = "wasm32"))]
         ed.export_jobs.modal(&ctx, rustudio_core::rustudio_settings::mobile_ui());
         finish_mobile_ime_and_clipboard(&ctx);
-        if ed.game.is_play_starting() {
+        if ed.game.is_play_starting() || ed.rush.play_watch.show_bar {
             let screen = ctx.content_rect();
             let mobile = rustudio_core::rustudio_settings::mobile_ui();
             let compact = mobile && screen.height() > screen.width();
@@ -7309,16 +7325,30 @@ impl RustudioApp {
                         color: egui::Color32::from_black_alpha(140),
                     })
                     .show(ui, |ui| {
+                        let s = rustudio_core::load_trace::stage().unwrap_or(rustudio_core::load_trace::Stage { doing: "Connecting scripts to the game", done: 0.42, seconds: 12.0 });
+                        let w = (screen.width() - 72.0).clamp(180.0, 300.0);
+                        ui.set_width(w);
+                        ui.spacing_mut().item_spacing.y = 4.0;
                         ui.horizontal(|ui| {
-                            ui.spinner();
                             ui.label(egui::RichText::new("Starting Play…").strong());
-                            if ui.small_button("Cancel").clicked() {
-                                ed.game.cancel_play_start();
-                            }
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                if ui.small_button("Cancel").clicked() {
+                                    ed.rush.play_watch.cancelled = true;
+                                    ed.game.cancel_play_start();
+                                }
+                            });
                         });
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(w, 5.0), egui::Sense::hover());
+                        ui.painter().rect_filled(r, 2.5, crate::rush::tokens::border());
+                        let mut full = r;
+                        full.set_width((w * s.done).max(5.0));
+                        ui.painter().rect_filled(full, 2.5, crate::rush::tokens::accent());
+                        let doing = if s.seconds >= 3.0 { format!("{}, {} s", s.doing, s.seconds as u32) } else { s.doing.to_string() };
+                        ui.label(egui::RichText::new(doing).size(12.0).color(crate::rush::tokens::text_dim()));
                     });
             });
         }
+        ed.play_failed_card(&ctx);
         crate::christmas::paint_overlay(&ctx);
         ed.harness_tick(&ctx);
         #[cfg(unix)]

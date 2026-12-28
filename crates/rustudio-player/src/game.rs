@@ -52,6 +52,9 @@ pub struct Game {
     pub(crate) play_origin: Option<(u64, u64)>,
     /// Stop without the "■ Stopped" line (a teleport's session change).
     pub(crate) quiet_stop: bool,
+    /// What ended the last session, when the game itself did: "left",
+    /// "test_ended" or "crashed" (rush/play_watch.rs tells it).
+    pub stop_why: Option<&'static str>,
     pub(crate) play_input_pose_due: bool,
     /// Fixed frame time for deterministic self-tests.
     pub fixed_dt: Option<f32>,
@@ -455,6 +458,7 @@ impl Game {
             teleport_job: None,
             teleport_to: None,
             quiet_stop: false,
+            stop_why: None,
             play_origin: None,
             play_input_pose_due: false,
             fixed_dt: None,

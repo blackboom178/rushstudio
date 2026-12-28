@@ -1489,6 +1489,9 @@ impl Publication {
             PublishedFrame::Updated(frame) => frame,
             PublishedFrame::Reuse => return None,
             PublishedFrame::Stopped => {
+                if game.play.as_ref().is_some_and(|s| s.closing.is_none()) {
+                    game.stop_why.get_or_insert(if self.end_test.is_some() { "test_ended" } else { "left" });
+                }
                 game.stop_play(host);
                 if let Some(value) = self.end_test {
                     host.end_test(value, &game.log);
@@ -1661,6 +1664,7 @@ impl Game {
     /// Cancels an in-flight non-blocking Play startup without blocking the UI thread.
     pub fn cancel_play_start(&mut self) {
         if let Some(PendingPlayStart(pending)) = self.play_starting.take() {
+            rustudio_core::load_trace::stage_end(false);
             if let PendingPlayStartInner::WaitWorker { worker, .. } = pending {
                 // Join/drop the booting worker off the UI thread so cancelling
                 // mid-startup never stalls input handling.
@@ -1720,6 +1724,7 @@ impl Game {
             return;
         }
         self.edit_audio.stop_playback();
+        rustudio_core::load_trace::stage_begin();
         let wait_account = mode == RunMode::Play && multi_clients.is_none();
         if wait_account {
             let max = if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -1806,6 +1811,7 @@ impl Game {
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.error("Play worker stopped during startup");
+                    rustudio_core::load_trace::stage_end(false);
                     false
                 }
             },
@@ -1945,6 +1951,7 @@ impl Game {
             self.log_drained = 0;
         }
         if matches!(startup.frame, PublishedFrame::Stopped) {
+            rustudio_core::load_trace::stage_end(false);
             self.append_play_output(startup.log);
             return;
         }
@@ -2013,6 +2020,7 @@ impl Game {
             deferred_dt: 0.0,
             queued_edits: None,
         });
+        rustudio_core::load_trace::stage_end(true);
     }
 
     fn start_play_threaded_inner(
@@ -2131,6 +2139,7 @@ impl Game {
             }
             Err(_) => {
                 self.error("Play worker stopped before accepting its next frame");
+                self.stop_why = Some("crashed");
                 self.stop_play(host);
             }
         }
@@ -2165,7 +2174,7 @@ impl Game {
     /// Runs `f` on the Play worker's game (editor edits flushed to it
     /// first, as for a Luau command) and waits for its answer. None when
     /// Play isn't threaded or the worker is gone.
-    pub(crate) fn on_play_worker<R: Send + 'static>(&mut self, f: impl FnOnce(&mut Game) -> R + Send + 'static) -> Option<R> {
+    pub fn on_play_worker<R: Send + 'static>(&mut self, f: impl FnOnce(&mut Game) -> R + Send + 'static) -> Option<R> {
         self.play_thread.as_ref()?;
         let edits = EditorEdits::take(self);
         let worker = self.play_thread.as_mut()?;
@@ -2236,6 +2245,7 @@ impl ThreadedPlay {
             self.pending = None;
             let Some((frame, source)) = result else {
                 main.error("Play worker stopped before publishing its frame");
+                main.stop_why = Some("crashed");
                 main.stop_play(host);
                 return Receive::Stopped;
             };
@@ -2263,6 +2273,7 @@ impl Game {
             (Publication::capture(game, &mut source, None, true, ui), source)
         }) else {
             self.error("Play worker stopped before changing sides");
+            self.stop_why = Some("crashed");
             self.stop_play(host);
             return;
         };
@@ -2287,6 +2298,7 @@ impl Game {
             (Publication::capture(game, &mut source, None, true, ui), source)
         }) else {
             self.error("Play worker stopped before adding client");
+            self.stop_why = Some("crashed");
             self.stop_play(host);
             return None;
         };
@@ -2318,6 +2330,7 @@ impl Game {
             (Publication::capture(game, &mut source, None, true, ui), source)
         }) else {
             self.error("Play worker stopped before removing client");
+            self.stop_why = Some("crashed");
             self.stop_play(host);
             return false;
         };

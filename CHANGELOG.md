@@ -3,6 +3,70 @@
 RushStudio is a modified version of Rustudio 0.11.2. This file lists what was
 changed, and when, as the GPL asks.
 
+## RushStudio 0.11.2-rush.12 (2026-12-28), Rushverse
+
+### Added
+- **Three big templates.** Tower Defense (three towers you place, upgrade and
+  sell, eight waves and a boss), The Manor (a horror house: a flashlight, three
+  keys, and something that hunts you, with wardrobes to hide in) and Battle
+  Arena (a lobby, rounds against each other, pickups and jump pads).
+- **Animation without code.** Tap a character: Wave, Dance, Sit or Attack. It
+  can play all the time, when a player comes near, or when it's tapped, as fast
+  as you like. It works on players' bodies of both kinds and on the ready-made
+  characters.
+- **Share a game by link.** Share by link on a project makes a link for a friend.
+  They open it in RushStudio, see what is in the game, and get a copy of their
+  own to change. A link works for 90 days or until you take it back.
+- **Phone notifications**, off until you switch them on: a new version, news from
+  Rushverse, a new video. At most one of each kind at a time, never at night.
+
+### Changed
+- **The templates look new.** Every world was rebuilt: real ground with
+  hills, paths and water, textured walls, wood, stone and metal, roofs, trees
+  and props with shape to them, their own light and sky for each game.
+- The ready-made materials have their own textures, drawn for RushStudio, that
+  show without internet as well.
+- Performance quality draws far textures in a cheaper way, and leaves out grass
+  blades.
+
+### Big games
+- **Play starts faster in a big map.** Finding which bricks touch compared every
+  one with every other; it now looks only at neighbours. A city of 18,252
+  objects started in about a third of the time on the computer we measured on.
+- **A bar while Play starts**, with what it is doing. If it can't start, a
+  message says so. A start of more than five seconds writes its longest steps in
+  the Output.
+- **Why Play stopped** is in the Output: you, an AI app, the game's own Leave, a
+  script that ended the test, or a crash. If RushStudio itself was closed while a
+  game ran, the next start says why, as far as the phone knows (memory, a crash,
+  swiped away; Android 11 and newer).
+
+### Fixed
+- An error inside a module shows the scripts it came through again, and built-in
+  functions look built in to a script, as on Roblox. The change of names in rush.8
+  had broken both.
+
+### For AI apps (MCP)
+- Play goes on starting when RushStudio is in the background. Before, it stood
+  still until you came back, and the AI app gave up after two minutes.
+- `check_progress` tells how far the slow things are: Play, a place that loads, a
+  model that downloads, a script that outlived its call.
+- `insert_asset` downloads a big model beside the app, with its megabytes so far.
+- `publish` sends the game to a new or an existing experience, after you press
+  Publish on the phone, every time. Taps and menu actions sent by an AI app can't
+  publish any more.
+- `screenshot` says at once that it needs RushStudio on the screen, instead of
+  waiting 40 seconds in the background.
+
+### Safety of shared games
+- What arrives is checked before it is opened: its kind, its size, how much it
+  unpacks to and how many things it holds. HTTP requests are switched off in it.
+- Scripts that load code from elsewhere, or that look made to hide something,
+  start switched off, and the app says which and why. Game pass and product
+  numbers of the sender are taken out.
+- Anyone can report a game. Three reports from different people hide it until
+  the owner of the service has looked.
+
 ## RushStudio 0.11.2-rush.11 (2026-12-27), Rushverse
 
 ### Fixed

@@ -123,8 +123,41 @@ matter for a public release.
 
 ## News
 
-- The app looks about every three hours while Home is open. Nobody gets a
-  notification. Versions before rush.10 don't show news.
+- The app looks about every three hours while Home is open. Versions before
+  rush.10 don't show news.
+
+## Notifications
+
+- They are off until someone switches them on, and Android 13 and newer asks once
+  more. The phone looks about every six hours, when it has internet, and Android
+  may put that off to save battery: a notification can come hours late.
+- Nothing comes between 10 at night and 8 in the morning. What was new then comes
+  the next day.
+- Some phones stop apps in the background (often Xiaomi, Oppo, Vivo, Realme). There
+  the app has to be allowed to start by itself, in the phone's own settings.
+- They were tried on a computer and against a stand-in for the service, not on
+  every kind of phone.
+
+## Games shared by link
+
+- A link goes to whoever has it, so whoever gets it can pass it on, and everyone who
+  opens it gets a full copy, scripts included. Don't share what you want to keep to
+  yourself. Taking a link back stops it, but doesn't take back copies.
+- A game may have 4 MB. Pictures, meshes and sounds from Roblox stay on Roblox, and
+  only show for people who may see them there.
+- Checking the scripts of a shared game catches the usual tricks, not every one.
+  Scripts run inside the app's own engine: they can't read your files, your Roblox
+  sign-in or the internet.
+- The service holds about 600 MB of games and takes 400 a day. When it is full,
+  the app says so.
+- Android opens a link in the app by itself only once it has checked the app's
+  signature with the service. Until then the link opens a page with a button.
+
+## Animations
+
+- They move the joints of a character by script, the same way in the app and on
+  Roblox, and need no uploaded animation. **Not tried on Roblox itself.** A
+  character with an Animate script of its own can fight with them.
 
 ## Engine (inherited from Rustudio)
 
@@ -153,8 +186,24 @@ the credit to its original developer.
 - Claude and other AI apps reach the phone through a small service
   (`tools/rush/mcp`). On Cloudflare's free plan it serves a limited number of
   requests a day; past that it answers with errors until the next day.
-- Android stops an app in the background, so RushStudio has to stay on the
-  screen while an AI app works.
+- While MCP is on, RushStudio keeps working in the background, but some phones
+  still close it to save battery. On the screen is the safe way.
+
+## MCP while RushStudio is in the background
+
+- There are no pictures: Android gives an app that isn't on the screen nothing to
+  draw on. `screenshot` and `inspect_pixel` say so at once.
+- Play starts and runs, but a phone that saves battery may slow it down or close
+  the app. The next start says so if the phone knows why.
+- `publish` waits up to ten minutes for a press on the phone, which needs
+  RushStudio on the screen.
+- `insert_asset` shows megabytes only where Roblox says how big the model is.
+  LoadAsset in `run_luau` still holds the app up while it downloads.
+
+## Why Play stopped
+
+- Android 10 and older don't say why an app was closed, so it reads "the phone
+  doesn't say why". Some phones report a lack of memory only as "killed".
 
 ## Security: known and left as they are
 

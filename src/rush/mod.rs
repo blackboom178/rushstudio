@@ -20,6 +20,8 @@ pub mod check;
 pub mod contact;
 pub mod copies;
 pub mod news;
+pub mod notices;
+pub mod share;
 pub mod robux;
 pub mod count;
 pub mod kit;
@@ -29,6 +31,7 @@ pub mod mode;
 pub mod motion;
 pub mod onboarding;
 pub mod orientation;
+pub mod play_watch;
 pub mod screens;
 pub mod script_library;
 pub mod settings;
@@ -41,6 +44,8 @@ pub mod templates;
 pub mod terrain;
 pub mod tokens;
 pub mod update;
+mod scenery;
+mod battles;
 mod worlds;
 
 use crate::app::Editor;
@@ -67,6 +72,8 @@ pub struct RushState {
     pub shell: shell::ShellState,
     pub screens: screens::ScreensState,
     pub library: library::LibraryState,
+    pub share: share::ShareState,
+    pub play_watch: play_watch::PlayWatch,
     /// The project just deleted, while its Undo is on offer.
     pub undo_delete: Option<library::Deleted>,
     /// A short message on the home screens, and when it came up.
@@ -92,6 +99,8 @@ impl Default for RushState {
             shell: Default::default(),
             screens: Default::default(),
             library: Default::default(),
+            share: Default::default(),
+            play_watch: Default::default(),
             undo_delete: None,
             count_sheet: false,
             note: None,
@@ -152,12 +161,17 @@ impl Editor {
             self.ui.studio_settings.open = false;
             return;
         }
+        if self.rush.share.open {
+            self.rush.share.open = false;
+            return;
+        }
         if self.start.visible {
             if !self.rush_home_back() {
                 #[cfg(target_os = "android")]
                 rustudio_core::android_ffi::go_to_background();
             }
         } else if self.mobile_client_playing() {
+            self.rush.play_watch.why = Some(crate::rush::play_watch::Why::You);
             self.stop_play();
         } else if !self.mobile_handle_back() {
             self.rush_go_home();
@@ -228,6 +242,8 @@ impl Editor {
         self.rush_show_from_env();
         self.rush_onboarding_ui(ctx);
         self.rush_count_ui(ctx);
+        notices::tick();
+        self.rush_share_ui(ctx);
         self.rush_academy_ui(ctx);
         self.rush_coach_ui(ctx);
         if self.rush.behaviors_window && !self.start.visible {

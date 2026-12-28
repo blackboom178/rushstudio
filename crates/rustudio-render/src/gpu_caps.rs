@@ -738,6 +738,20 @@ pub fn is_low_vram_global() -> bool {
     GLOBAL_LOW_VRAM.load(Ordering::Relaxed)
 }
 
+/// Material pictures at 256 instead of 512: phones that have 3 GB or less, or
+/// say themselves that they are short of memory. `RUSTUDIO_SMALL_MATERIALS=1`
+/// asks for it on a computer.
+pub fn small_materials() -> bool {
+    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *S.get_or_init(|| {
+        #[cfg(target_os = "android")]
+        if android_is_low_ram() || android_total_ram_bytes().is_some_and(|b| b <= 3 * 1024 * 1024 * 1024) {
+            return true;
+        }
+        std::env::var_os("RUSTUDIO_SMALL_MATERIALS").is_some()
+    })
+}
+
 /// Process-wide GPU memory budget (bytes) for GUI & 3D effect textures.
 pub fn gui_vram_budget() -> usize {
     if let Ok(v) = std::env::var("RUSTUDIO_GUI_VRAM_MB") {

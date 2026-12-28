@@ -121,7 +121,7 @@ const char* lua_setlocal(lua_State* L, int level, int n)
 bool luaG_isengineproto(const Proto* p)
 {
     const TString* s = p ? p->source : NULL;
-    return s && s->len >= 10 && memcmp(getstr(s), "=rustudio.", 10) == 0;
+    return s && s->len >= 12 && memcmp(getstr(s), "=rushstudio.", 12) == 0;
 }
 
 bool luaG_isengine(const Closure* cl)

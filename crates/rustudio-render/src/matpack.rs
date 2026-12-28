@@ -927,6 +927,31 @@ fn is_surface_appearance_pack(pack: u64) -> bool {
 }
 
 fn build_pixels(pack_id: u64, color: u32) -> Result<([bool; 5], Pixels), String> {
+    // (a terrain view calls this again for the pack itself, which is where
+    // its stand-in comes from)
+    fetched_pixels(pack_id, color).or_else(|why| stand_in(pack_id, color).ok_or(why))
+}
+
+/// RushStudio's own picture of the material, for a pack that can't be had.
+fn stand_in(pack_id: u64, color: u32) -> Option<([bool; 5], Pixels)> {
+    if pack_id & (TERRAIN_BIT | SURFACE_APPEARANCE_BIT) != 0 {
+        return None;
+    }
+    let m = crate::standin::maps(pack_id, color, LAYER_SIZE)?;
+    let spread = |one: &[u8]| -> Vec<u8> { one.iter().flat_map(|v| [*v; 4]).collect() };
+    Some(([true; 5], Pixels {
+        size: LAYER_SIZE,
+        size_y: LAYER_SIZE,
+        source_maps: None,
+        albedo: mip_chain(&m.albedo, true),
+        surface: mip_chain(&m.surface, false),
+        height: mip_chain(&spread(&m.height), false).into_iter().step_by(4).collect(),
+        emission_tint: mip_chain(&spread(&m.glow), false).chunks_exact(4).flat_map(|p| [p[0], 0]).collect(),
+        _held: Held::new(),
+    }))
+}
+
+fn fetched_pixels(pack_id: u64, color: u32) -> Result<([bool; 5], Pixels), String> {
     if pack_id == PLASTIC_LOCAL_DETAIL_PACK {
         let bytes = rustudio_core::assets::read_studio_file("PlatformContent/pc/textures/plastic/normaldetail.dds")
             .ok_or_else(|| "plastic/normaldetail.dds not found".to_string())?;

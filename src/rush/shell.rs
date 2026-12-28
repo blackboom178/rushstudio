@@ -1372,6 +1372,15 @@ impl Editor {
                     *next = Some(ShellSheet::Versions);
                 }
             }
+            if library && super::share::any() && kit::row(ui, Some(("share-3", blue)), "Share by link", "A friend opens it and makes their own version", Trail::None, false).clicked() {
+                *open = false;
+                if !playing {
+                    self.rush_save(true);
+                }
+                if let Some(file) = self.game.doc.path.clone() {
+                    self.rush_share(&file);
+                }
+            }
             if kit::row(ui, Some(("file-export", blue)), "Export a copy", "A .rbxl file for Roblox Studio", Trail::None, false).clicked() {
                 *open = false;
                 self.rush_export_open(&ctx);

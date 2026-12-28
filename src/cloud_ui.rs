@@ -438,7 +438,7 @@ pub struct CloudUi {
     /// Play pressed while the opened place was still loading: it starts once
     /// the place (and so its PlaceId / GameId) is in, as Studio only lets Play
     /// run on a loaded DataModel.
-    play_when_loaded: Option<rustudio_engine::runtime::RunMode>,
+    pub(crate) play_when_loaded: Option<rustudio_engine::runtime::RunMode>,
     /// The live session that ended while its document stays open.
     ended_live: Option<live_status::EndedLive>,
     /// Automatic reconnect state after a transient Team Create disconnect
@@ -4855,6 +4855,19 @@ impl Editor {
             }
         }
         self.start_cloud_save(universe, place, vt, false, true, None);
+        Ok(())
+    }
+
+    /// Publishes the open game to a place the person just said yes to
+    /// (mcp/slow.rs).
+    pub(crate) fn publish_to(&mut self, universe: u64, place: u64) -> Result<(), String> {
+        self.check_cloud_submission(VersionType::Published)?;
+        self.cloud.last_saved = None;
+        let linked = self.live_team_create_ids().or_else(|| self.game.doc.cloud.as_ref().map(|o| (o.universe_id, o.place_id)));
+        if linked == Some((universe, place)) {
+            return self.save_linked_cloud(VersionType::Published, false, false);
+        }
+        self.start_cloud_save(universe, place, VersionType::Published, false, false, None);
         Ok(())
     }
 

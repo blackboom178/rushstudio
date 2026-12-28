@@ -850,13 +850,20 @@ impl Session {
         Ok(r)
     }
 
-    fn read_bytes(mut r: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>> {
+    fn read_bytes(r: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>> {
+        Self::read_asset_bytes(0, r)
+    }
+
+    /// `read_bytes`, counted for `progress::downloads` when it's an asset.
+    fn read_asset_bytes(asset: u64, mut r: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
-        r.body_mut()
-            .with_config()
-            .limit(1 << 30)
-            .reader()
-            .read_to_end(&mut bytes)?;
+        let all = r.body().content_length();
+        let mut from = r.body_mut().with_config().limit(1 << 30).reader();
+        if asset == 0 {
+            from.read_to_end(&mut bytes)?;
+        } else {
+            bytes = crate::progress::read_all(asset, all, from)?;
+        }
         if bytes.starts_with(&[0x1f, 0x8b]) {
             let mut out = Vec::new();
             flate2::read::GzDecoder::new(&bytes[..]).read_to_end(&mut out)?;
@@ -1165,7 +1172,7 @@ impl Session {
             return Err(error);
         }
         let status = response.status().as_u16();
-        let bytes = Self::read_bytes(response)?;
+        let bytes = Self::read_asset_bytes(asset_id, response)?;
         if !(200..300).contains(&status) {
             return Err(Error(format!(
                 "asset {asset_id}: download returned HTTP {status}"
@@ -1287,7 +1294,7 @@ impl Session {
             return Err(error);
         }
         let status = response.status().as_u16();
-        let bytes = Self::read_bytes(response)?;
+        let bytes = Self::read_asset_bytes(asset_id, response)?;
         if !(200..300).contains(&status) {
             return Err(Error(format!(
                 "asset {asset_id}: download returned HTTP {status}"
