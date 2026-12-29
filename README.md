@@ -79,6 +79,7 @@ The exact source of each version that was handed out:
 
 | App file | Version | Source | SHA-256 of the file |
 |---|---|---|---|
+| RushStudio-dec28.apk | 0.11.2-rush.12 | [`9c5da06`](../../tree/9c5da06e8327d2af0a2625e2b0de145fe121f8af) | `940cf165…6b3088` |
 | RushStudio-dec27.apk | 0.11.2-rush.11 | [`3f4aa29`](../../tree/3f4aa29822fcd60d3a1539f16a6642e3dfd745a5) | `b9d6df70…21aff278` |
 | RushStudio-dec26.apk | 0.11.2-rush.10 | [`b4f9dd5`](../../tree/b4f9dd5210894e11bdbe09edf445474ac42400f6) | `ec536e33…b0c73f4` |
 | RushStudio-dec25b.apk | 0.11.2-rush.9 | [`15acfbf`](../../tree/15acfbf40acf1e82fbd06ff4d5f03cf3a083f8fa) | `e5187508…c608a4d` |

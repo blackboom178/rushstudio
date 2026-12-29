@@ -270,6 +270,11 @@ the same windows with real answers from Roblox, and on a real phone.
 
 ## 5. Android
 
+rush.12: the arm64 file for phones is 45,122,461 bytes, versionCode 1102028, signed
+with the same key. It asks for one permission more than rush.11, to look for news
+again after a restart of the phone, if notifications are switched on. **It was not
+started on Android by us**, for the reason below.
+
 rush.11: the arm64 file for phones is 43,651,591 bytes, versionCode 1102027, signed
 with the same key as rush.10, with the same permissions. **It was not started on
 Android.** Both emulators failed while starting up (Android's own system process
